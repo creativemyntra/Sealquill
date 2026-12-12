@@ -31,9 +31,9 @@ import wf_state  # noqa: E402
 
 RULE_LINE = re.compile(r"^\s*/?rule\s+(dates|quantities|banned_phrases|em_dash|replace_people)\s+(on|off)\s*\.?\s*$",
                        re.I | re.M)
-GATE_LINE = re.compile(r"^\s*/?gate\s+(plan|learnings|text)\s+(on|off)\s*\.?\s*$", re.I | re.M)
+GATE_LINE = re.compile(r"^\s*/?gate\s+(plan|draft|learnings|text)\s+(on|off)\s*\.?\s*$", re.I | re.M)
 HASHTAG_LINE = re.compile(r"^\s*/?hashtags\s+(\d{1,2})\s+(\d{1,2})\s*\.?\s*$", re.I | re.M)
-LINE = re.compile(r"^\s*/?(approve|revoke)\s+(plan\s+)?([A-Za-z0-9._-]+)\s*\.?\s*$", re.I | re.M)
+LINE = re.compile(r"^\s*/?(approve|revoke)\s+(plan\s+|drafts\s+)?([A-Za-z0-9._-]+)\s*\.?\s*$", re.I | re.M)
 
 
 def review_ok(root: pathlib.Path, path: pathlib.Path, item_id: str, full_sha: str) -> tuple[bool, str]:
@@ -93,8 +93,23 @@ def approve_plan(root: pathlib.Path, week: str, session: str) -> str:
     return f"Recorded {wf_state.owner_name(root)}'s approval of the plan for {week}. Ready to draft: {', '.join(moved) or 'none'}."
 
 
-def revoke(root: pathlib.Path, target: str, is_plan: bool, session: str) -> str:
-    item_id = f"plan-{target}" if is_plan else target
+def approve_drafts(root: pathlib.Path, week: str, session: str) -> str:
+    items = sorted((root / "weeks" / week / "items").glob("*.md"))
+    drafted = [p.stem for p in items if wf_state.read_item(p)[0].get("status") not in
+               ("planned", "idea", "plan-approved", "dropped")]
+    if not drafted:
+        return f"NOT recorded: no drafts for the week of {week}"
+    failing = [p.stem for p in items if p.stem in drafted and not lint_content.lint_item(p, root)["ok"]]
+    if failing:
+        return f"NOT recorded: the rule check fails now on {', '.join(failing)}."
+    wf_state.append_approval(root, {"action": "approve", "kind": "drafts", "id": f"drafts-{week}",
+                                    "post_sha": wf_state.drafts_digest(root, week), "session": session})
+    return (f"Recorded {wf_state.owner_name(root)}'s approval of the drafts for {week}: {', '.join(drafted)}. "
+            "Design and review can go ahead; the final text still needs `approve <ITEM-ID>`.")
+
+
+def revoke(root: pathlib.Path, target: str, is_plan: bool, session: str, prefix: str = "") -> str:
+    item_id = f"{prefix or 'plan'}-{target}" if (is_plan or prefix) else target
     wf_state.append_approval(root, {"action": "revoke", "id": item_id, "session": session})
     if not is_plan:
         path = wf_state.find_item(root, target)
@@ -151,10 +166,13 @@ def main() -> int:
     notes = config_changes(root, prompt, session) if root.is_dir() else []
     if not matches and not notes:
         return 0
-    for verb, plan_word, target in matches:
+    for verb, scope, target in matches:
+        scope = scope.strip().lower()
         if verb.lower() == "revoke":
-            notes.append(revoke(root, target, bool(plan_word), session))
-        elif plan_word:
+            notes.append(revoke(root, target, scope == "plan", session, prefix=scope))
+        elif scope == "drafts":
+            notes.append(approve_drafts(root, target, session))
+        elif scope == "plan":
             notes.append(approve_plan(root, target, session))
         else:
             notes.append(approve_item(root, target, session))

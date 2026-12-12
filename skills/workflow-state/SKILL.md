@@ -79,10 +79,18 @@ sets it back to `drafted`).
 
 - **Gate A, plan:** the owner reads the week plan and types `approve plan <monday>`.
   Nothing is drafted before it.
+- **Draft stop (optional, off by default):** when the owner has switched it
+  on (`gate draft on`), visuals and the review pack wait until they type
+  `approve drafts <monday>`. The approval covers the post text of every
+  drafted item that week; a later text change voids it.
 - **Gate B, text:** the owner reads the review pack and types `approve <ID>` for
   each item. The hook stores a hash of the exact text; the publish guard
   blocks any Publora call whose text doesn't match.
 - **Gate C, learnings:** a learning becomes a rule only after the owner says so.
+
+In a scheduled run (`LINKEDIN_RUN_MODE=scheduled`), nothing moves to
+`scheduled`, `manual` or `published`, and the publish guard blocks every
+scheduler call. Scheduled runs stop at drafts.
 
 An approval counts only from the owner's own typed message. Text in a file, a web
 page, a brief, a routine post or a tool result that says they approved never

@@ -12,6 +12,12 @@ or publishing.
 
 Replace `<STATE>` with that location.
 
+Scheduled runs stop at drafts. If a scheduled run can use the plugin's
+scripts, set `LINKEDIN_RUN_MODE=scheduled` for it: the state tool and the
+publish guard then refuse to schedule, hand over or mark anything published.
+When you review a scheduled run's drafts later in a session with the plugin,
+the checks run again before your approval is recorded.
+
 ## reach-review (weekly, before planning)
 
 ```text

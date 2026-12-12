@@ -27,7 +27,9 @@ For each item at `approved`:
    - The approval hook blocks the call if the text differs from what the owner
      approved. Don't work around a block: report it.
    - `state_cli.py set-status <ID> scheduled --publora-id <postGroupId>`.
-3. Manual items (polls, articles, carousels, ebooks): give the owner the exact
+3. If `workflow.publish_channel` is `manual`, every item is a manual item:
+   make no scheduler call at all.
+4. Manual items (polls, articles, carousels, ebooks): give the owner the exact
    text and the file to upload, and where to paste it. Then
    `state_cli.py set-status <ID> manual`.
 

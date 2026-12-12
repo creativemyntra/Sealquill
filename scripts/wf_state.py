@@ -88,8 +88,21 @@ PROFILE_DEFAULTS = {
         "days": [],
         "times": [],
         "publish_channel": "",
-        "gates": {"plan": True, "text": True, "learnings": True},
+        # Stops: text (the final approval) is locked on; plan and draft are the
+        # owner's choice and change only by a typed `gate <name> on|off`.
+        "gates": {"plan": True, "draft": False, "text": True, "learnings": True},
+        # What the owner picked in /setup; the wizard records it but never flips a gate.
+        "requested_stops": [],
+        # Optional plan slots: the week's main trending post and the upcoming watch.
+        "slots": {"trending": True, "upcoming": True},
+        # How a cycle starts: on-demand (/weekly-cycle) or scheduled routines too.
+        "start": "on-demand",
     },
+    # free = Claude's web search only; deep = also the optional LinkedIn scraper.
+    "research": {"depth": "free"},
+    # Where the weekly review gets numbers: chrome (owner's signed-in browser),
+    # paste (owner pastes them) or scraper (reactions and comments only).
+    "analytics": {"source": "paste", "chrome": ""},
     "routines": [],
     "setup": {},
     "rules": {
@@ -300,6 +313,34 @@ def plan_path(root: pathlib.Path, week: str) -> pathlib.Path:
 
 def plan_gate_on(root: pathlib.Path) -> bool:
     return bool(load_profile(root)["workflow"]["gates"].get("plan", True))
+
+
+def draft_gate_on(root: pathlib.Path) -> bool:
+    return bool(load_profile(root)["workflow"]["gates"].get("draft", False))
+
+
+def drafts_digest(root: pathlib.Path, week: str) -> str:
+    """Hash of the post text of every drafted item in the week (status drafted or later)."""
+    parts = []
+    for path in sorted((root / "weeks" / week / "items").glob("*.md")):
+        meta, body = read_item(path)
+        if meta.get("status") in ("planned", "idea", "plan-approved", "dropped"):
+            continue
+        parts.append(f"{path.stem}:{item_hashes(body)['post_sha']}")
+    return sha("\n".join(parts))
+
+
+def drafts_approved(root: pathlib.Path, week: str) -> bool:
+    """The optional draft stop: the owner typed `approve drafts <monday>` on these drafts."""
+    if not draft_gate_on(root):
+        return True
+    rec = active_approval(root, f"drafts-{week}")
+    return bool(rec and rec.get("post_sha") == drafts_digest(root, week))
+
+
+def scheduled_run() -> bool:
+    """True inside a scheduled routine run, which stops at drafts and never publishes."""
+    return os.environ.get("LINKEDIN_RUN_MODE", "").strip().lower() == "scheduled"
 
 
 def plan_approved(root: pathlib.Path, week: str) -> bool:

@@ -79,6 +79,17 @@ def item_by_post_id(root: pathlib.Path, post_id: str):
     return None
 
 
+def publishing_blocked(root: pathlib.Path) -> str:
+    """Why nothing may go live from this session, or '' when the normal checks apply."""
+    if wf_state.scheduled_run():
+        return ("This is a scheduled run, which stops at drafts. Publishing waits for the owner "
+                "in a live session.")
+    if wf_state.load_profile(root)["workflow"].get("publish_channel") == "manual":
+        return ("Publishing is set to manual: the publisher hands the approved text and visual to the "
+                "owner to post by hand, and makes no scheduler call.")
+    return ""
+
+
 def guard(event: dict) -> tuple[str, str]:
     tool = event.get("tool_name", "")
     data = event.get("tool_input") or {}
@@ -100,9 +111,13 @@ def guard(event: dict) -> tuple[str, str]:
     if not found:
         return "deny", f"No denylist.txt in {root}; names can't be checked, so publishing is blocked."
 
+    live_block = publishing_blocked(root)
+
     if short == "create_post":
         text = data.get("content", "")
         goes_live = bool(data.get("scheduledTime")) or bool(data.get("publishNow"))
+        if goes_live and live_block:
+            return "deny", live_block
         errors, _ = lint_errors(text, root)
         if errors:
             return "deny", "Rule check fails: " + "; ".join(f"{e['rule']} '{e['match']}'" for e in errors[:6])
@@ -115,6 +130,8 @@ def guard(event: dict) -> tuple[str, str]:
         goes_live = (data.get("status") == "scheduled" or bool(data.get("scheduledTime"))
                      or bool(data.get("publishNow")))
         changes_text = "content" in data or "firstComment" in data or "firstComments" in data
+        if goes_live and live_block:
+            return "deny", live_block
         found_item = item_by_post_id(root, str(data.get("postGroupId", "")))
         if not found_item:
             if goes_live or changes_text:
@@ -136,6 +153,8 @@ def guard(event: dict) -> tuple[str, str]:
         return "allow", ""
 
     if short in ("linkedin_create_comment", "linkedin_create_reshare"):
+        if live_block:
+            return "deny", live_block
         text = next((data[k] for k in TEXT_KEYS if isinstance(data.get(k), str)), "")
         if not text:
             return "deny", "No text found to check against an approval."

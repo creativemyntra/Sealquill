@@ -431,5 +431,122 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("deny", out.stdout)
 
 
+    # ---------------------------------------------------------- PR 2: setup choices
+    def drafted_item(self):
+        item = self.new_item()
+        self.write_plan()
+        self.prompt(f"approve plan {WEEK}")
+        self.fill(item)
+        self.assertEqual(self.cli("set-status", item, "drafted").returncode, 0)
+        return item
+
+    def test_r3_draft_stop_blocks_design_and_review_until_drafts_approved(self):
+        self.assertIn("draft gate is now on", self.prompt("gate draft on"))
+        item = self.drafted_item()
+        self.assertEqual(self.cli("set-status", item, "designed").returncode, 3)
+        self.assertEqual(self.cli("write-review", item, "--verdict", "pass").returncode, 3)
+        self.assertIn("approval of the drafts", self.prompt(f"approve drafts {WEEK}"))
+        self.assertEqual(self.cli("write-review", item, "--verdict", "pass").returncode, 0)
+        # an edit after the drafts approval needs a fresh one
+        path = self.item_path(item)
+        path.write_text(path.read_text(encoding="utf-8").replace("playbook problem", "process problem"),
+                        encoding="utf-8")
+        self.assertEqual(self.cli("write-review", item, "--verdict", "pass").returncode, 3)
+
+    def test_r3_wizard_records_stops_but_never_flips_a_gate(self):
+        self.wizard("connectors", "--scheduler", "none", "--scraper", "none")
+        out = self.wizard("choices", "--stops", "draft", "--publish", "manual")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("gate plan off", out.stdout)
+        self.assertIn("gate draft on", out.stdout)
+        self.assertIn("Final approval is locked on", out.stdout)
+        profile = json.loads((self.root / "profile.json").read_text(encoding="utf-8"))
+        self.assertTrue(profile["workflow"]["gates"]["plan"])
+        self.assertFalse(profile["workflow"]["gates"]["draft"])
+        self.assertEqual(profile["workflow"]["requested_stops"], ["draft", "final"])
+        self.assertIn("plan stop matches setup", self.wizard("doctor").stdout)
+
+    def test_r3_all_optional_stops_off_still_needs_final_approval(self):
+        self.prompt("gate plan off")
+        self.prompt("gate draft off")
+        item = self.drafted_item()
+        self.assertEqual(self.cli("write-review", item, "--verdict", "pass").returncode, 0)
+        self.cli("set-status", item, "reviewed")
+        schedule = {"content": CLEAN_POST, "platforms": ["x"], "scheduledTime": "2030-01-08T03:00:00Z",
+                    "firstComment": {"text": CLEAN_COMMENT}}
+        self.assertEqual(self.guard("mcp__Publora__create_post", schedule)[0], "deny")
+        self.assertEqual(self.cli("set-status", item, "manual", "--force-manual").returncode, 3)
+
+    def test_r5_publish_mode(self):
+        self.wizard("connectors", "--scheduler", "none", "--scraper", "none")
+        self.assertEqual(self.wizard("choices", "--stops", "plan,final", "--publish", "auto").returncode, 2)
+        self.assertEqual(self.wizard("choices", "--stops", "plan,final", "--publish", "manual").returncode, 0)
+        item = self.to_reviewed()
+        self.prompt(f"approve {item}")
+        schedule = {"content": CLEAN_POST, "platforms": ["x"], "scheduledTime": "2030-01-08T03:00:00Z",
+                    "firstComment": {"text": CLEAN_COMMENT}}
+        decision, reason = self.guard("mcp__Publora__create_post", schedule)
+        self.assertEqual(decision, "deny")
+        self.assertIn("manual", reason)
+        self.assertEqual(self.cli("set-status", item, "manual", "--force-manual").returncode, 0)
+        # auto with a scheduler: the approved text goes through
+        self.wizard("connectors", "--scheduler", "publora", "--scraper", "none")
+        self.assertEqual(self.wizard("choices", "--stops", "plan,final", "--publish", "auto").returncode, 0)
+        self.assertEqual(self.guard("mcp__Publora__create_post", schedule)[0], "allow")
+
+    def test_r12_optional_slots(self):
+        self.wizard("connectors", "--scheduler", "none", "--scraper", "none")
+        self.wizard("choices", "--stops", "final", "--publish", "manual", "--trending", "off", "--upcoming", "off")
+        self.new_item(slot="pillar")
+        self.write_plan()
+        self.assertEqual(self.cli("check", "content-strategist", "--week", WEEK).returncode, 0)
+        self.new_item(slot="anchor")
+        out = self.cli("check", "content-strategist", "--week", WEEK)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("main trending post off", out.stdout)
+
+    def test_r12_upcoming_off_rejects_an_upcoming_slot(self):
+        self.wizard("connectors", "--scheduler", "none", "--scraper", "none")
+        self.wizard("choices", "--stops", "final", "--publish", "manual", "--upcoming", "off")
+        self.new_item(slot="anchor")
+        self.new_item(slot="upcoming")
+        self.write_plan()
+        self.assertIn("upcoming watch off", self.cli("check", "content-strategist", "--week", WEEK).stdout)
+
+    def test_r6_deep_research_needs_the_scraper(self):
+        self.wizard("connectors", "--scheduler", "none", "--scraper", "none")
+        self.assertEqual(self.wizard("choices", "--stops", "final", "--publish", "manual",
+                                     "--research", "deep").returncode, 2)
+        self.wizard("connectors", "--scheduler", "none", "--scraper", "apify")
+        self.assertEqual(self.wizard("choices", "--stops", "final", "--publish", "manual",
+                                     "--research", "deep").returncode, 0)
+
+    def test_r14_chrome_check(self):
+        out = self.wizard("chrome", "--result", "no-extension", "--analytics", "chrome")
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("paste", out.stderr)
+        self.assertIn("isn't available here", self.wizard("chrome", "--result", "no-chrome-tools").stdout)
+        self.assertEqual(self.wizard("chrome", "--result", "ready", "--analytics", "chrome").returncode, 0)
+        self.assertIn("PASS  Chrome ready for the weekly review", self.wizard("doctor").stdout)
+
+    def test_r15_scheduled_run_never_publishes(self):
+        item = self.to_reviewed()
+        self.prompt(f"approve {item}")
+        env = {**self.env, "LINKEDIN_RUN_MODE": "scheduled"}
+        schedule = {"content": CLEAN_POST, "platforms": ["x"], "scheduledTime": "2030-01-08T03:00:00Z",
+                    "firstComment": {"text": CLEAN_COMMENT}}
+        out = run("guard_publish.py", stdin={"tool_name": "mcp__Publora__create_post", "tool_input": schedule,
+                                             "cwd": self.tmp.name}, env=env)
+        self.assertIn("scheduled run", out.stdout)
+        self.assertEqual(run("state_cli.py", "set-status", item, "scheduled", "--publora-id", "x",
+                             env=env).returncode, 3)
+
+    def test_r15_checks_run_again_at_approval(self):
+        item = self.to_reviewed()
+        path = self.item_path(item)
+        path.write_text(path.read_text(encoding="utf-8").replace("every time", "in May"), encoding="utf-8")
+        # text changed after review: refused
+        self.assertIn("NOT recorded", self.prompt(f"approve {item}"))
+
 if __name__ == "__main__":
     unittest.main()

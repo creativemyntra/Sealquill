@@ -6,7 +6,21 @@ All notable changes to this plugin. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `/setup choices`: pick the optional stops (plan, draft), auto or manual
+  publishing, free or deep research, the weekly main trending post, the
+  upcoming watch, and on-demand or scheduled start. The wizard saves the
+  choices and prints the `gate` lines to type; it never switches a stop.
+- `/setup chrome`: checks Claude in Chrome for the weekly review and saves
+  where the numbers come from (chrome, paste or scraper).
+- Optional draft stop: `gate draft on`, then `approve drafts <monday>` before
+  visuals and the review pack.
+- Manual publishing makes no scheduler call; scheduled runs
+  (`LINKEDIN_RUN_MODE=scheduled`) never schedule, hand over or publish.
+
 ### Changed
+
 
 - Renamed from `linkedin-pm-workflow` to `linkedin-content-workflow`, and the
   `pm-content-rules` skill to `content-rules`. Reinstall with

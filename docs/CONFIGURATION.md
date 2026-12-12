@@ -35,8 +35,14 @@ linkedin-state/
 | `connectors.scraper` | `/setup connectors` | `apify` or `none` |
 | `focus`, `pillars` | `/setup pillars` | Main focus and content pillars |
 | `workflow.posts_per_week`, `days`, `times` | `/setup workflow` | Posting plan |
-| `workflow.publish_channel` | `/setup workflow` | `publora` or `manual` |
+| `workflow.publish_channel` | `/setup choices` | `publora` (auto) or `manual`; manual makes no scheduler call |
 | `workflow.gates.plan` | you type `gate plan on\|off` | Plan approval before drafting |
+| `workflow.gates.draft` | you type `gate draft on\|off` | Draft approval before visuals and the review pack; approve with `approve drafts <monday>` |
+| `workflow.requested_stops` | `/setup choices` | The stops you asked for; the health check warns if a gate doesn't match |
+| `workflow.slots.trending`, `slots.upcoming` | `/setup choices` | Weekly main trending post and upcoming watch, on or off |
+| `workflow.start` | `/setup choices` | `on-demand` or `scheduled` |
+| `research.depth` | `/setup choices` | `free` (web search) or `deep` (adds the scraper) |
+| `analytics.source`, `analytics.chrome` | `/setup chrome` | Where the weekly review gets your numbers: `chrome`, `paste` or `scraper` |
 | `workflow.gates.learnings` | you type `gate learnings on\|off` | Your OK before learnings become rules |
 | `workflow.gates.text` | fixed | Always on |
 | `routines` | `/setup routines` | Which scheduled runs you chose |

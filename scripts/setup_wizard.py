@@ -14,11 +14,18 @@ Every command writes only to the local state folder (LINKEDIN_STATE_DIR, else
     setup_wizard.py phrases --add PHRASE [...]  extra banned phrases (only tightens)
     setup_wizard.py workflow --posts-per-week N --days Mon,Wed,Fri --times 08:30
                              --channel publora|manual
+    setup_wizard.py choices --stops plan,draft,final --publish auto|manual
+                            --research free|deep --trending on|off --upcoming on|off
+                            --start on-demand|scheduled
+    setup_wizard.py chrome --result ready|no-extension|no-chrome-tools|skipped
+                           --analytics chrome|paste|scraper
     setup_wizard.py routines --enable NAME[,NAME] | --none
     setup_wizard.py mark SECTION                record a section as done
     setup_wizard.py doctor                      health check (exit 1 on any FAIL)
 
-Rule switches and gates are not set here. Only the owner changes them, by
+Rule switches and gates are not set here. `choices --stops` records the
+stops the owner picked and prints the line they type for each stop that
+differs from the current gates. Only the owner changes them, by
 typing `rule <name> on|off`, `gate plan|learnings on|off` or
 `hashtags <min> <max>` in the chat, where the approval hook records them.
 """
@@ -36,7 +43,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import lint_content  # noqa: E402
 import wf_state  # noqa: E402
 
-SECTIONS = ["profile", "connectors", "voice", "story", "names", "pillars", "workflow", "routines", "health"]
+SECTIONS = ["profile", "connectors", "voice", "story", "names", "pillars", "workflow", "choices", "chrome",
+            "routines", "health"]
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 ROUTINES = {
     "reach-review": "weekly: logs last week's results and proposes learnings",
@@ -89,6 +97,8 @@ def section_state(root: pathlib.Path) -> dict:
         "names": (root / "denylist.txt").is_file(),
         "pillars": bool(profile.get("focus") and profile.get("pillars")),
         "workflow": bool(profile["workflow"].get("days") and profile["workflow"].get("publish_channel")),
+        "choices": bool(done.get("choices")),
+        "chrome": bool(done.get("chrome")),
         "routines": bool(done.get("routines")),
         "health": bool(done.get("health")),
     }
@@ -235,6 +245,78 @@ def cmd_workflow(root, args) -> int:
     return 0
 
 
+STOPS = {"plan": "approve the week's plan before drafting",
+         "draft": "approve the drafts before design and review",
+         "final": "approve the exact final text before it is scheduled or handed over (always on)"}
+
+
+def cmd_choices(root, args) -> int:
+    ensure_state(root)
+    stops = [s.strip().lower() for s in args.stops.split(",") if s.strip()]
+    unknown = [s for s in stops if s not in STOPS]
+    if unknown:
+        print(f"Unknown stops: {', '.join(unknown)}. Choose from {', '.join(STOPS)}.", file=sys.stderr)
+        return 2
+    profile = wf_state.load_profile(root)
+    conn = profile["connectors"]
+    if args.publish == "auto" and conn.get("scheduler") != "publora":
+        print("Auto publishing needs a scheduler. Connect Publora and record it in the connectors "
+              "section, or choose manual.", file=sys.stderr)
+        return 2
+    if args.research == "deep" and conn.get("scraper") != "apify":
+        print("Deep research needs the optional scraper. Record Apify in the connectors section, "
+              "or choose free.", file=sys.stderr)
+        return 2
+    if "final" not in stops:
+        stops.append("final")
+        print("Final approval is locked on, so it stays in your stops.")
+
+    def up(p):
+        p["workflow"]["requested_stops"] = [s for s in STOPS if s in stops]
+        p["workflow"]["publish_channel"] = "publora" if args.publish == "auto" else "manual"
+        p["workflow"]["slots"] = {"trending": args.trending == "on", "upcoming": args.upcoming == "on"}
+        p["workflow"]["start"] = args.start
+        p["research"] = {"depth": args.research}
+        mark(p, "choices")
+    profile = save(root, up)
+    gates = profile["workflow"]["gates"]
+    print("Stops: " + "; ".join(STOPS[s] for s in profile["workflow"]["requested_stops"]) + ".")
+    to_type = [f"gate {g} {'on' if g in stops else 'off'}" for g in ("plan", "draft")
+               if bool(gates.get(g)) != (g in stops)]
+    if to_type:
+        print("To apply your stops, type these lines yourself in the chat: " + " / ".join(to_type))
+    print(f"Publishing: {args.publish}. Research: {args.research}. Main trending post: {args.trending}. "
+          f"Upcoming watch: {args.upcoming}. Start: {args.start}.")
+    if args.start == "scheduled":
+        print("Scheduled runs stop at drafts: nothing is approved, scheduled or posted until you review "
+              "in a live session, and the checks run again then.")
+    return 0
+
+
+def cmd_chrome(root, args) -> int:
+    ensure_state(root)
+    profile = wf_state.load_profile(root)
+    if args.analytics == "chrome" and args.result != "ready":
+        print("The weekly review can read your analytics through Chrome only when Chrome and the Claude "
+              "in Chrome extension are ready. Choose paste (or scraper, if recorded) for now.", file=sys.stderr)
+        return 2
+    if args.analytics == "scraper" and profile["connectors"].get("scraper") != "apify":
+        print("The scraper isn't recorded in the connectors section. Choose paste or chrome.", file=sys.stderr)
+        return 2
+
+    def up(p):
+        p["analytics"] = {"source": args.analytics, "chrome": args.result}
+        mark(p, "chrome")
+    save(root, up)
+    notes = {"ready": "Chrome is ready for the weekly review. Keep Chrome open when the review runs.",
+             "no-extension": "Chrome is there but the Claude in Chrome extension isn't connected.",
+             "no-chrome-tools": "This session has no Claude in Chrome tools, so Chrome isn't available here.",
+             "skipped": "Chrome check skipped."}
+    print(notes[args.result])
+    print(f"Weekly review numbers come from: {args.analytics}.")
+    return 0
+
+
 def cmd_routines(root, args) -> int:
     ensure_state(root)
     chosen = [] if args.none else [r.strip() for r in (args.enable or "").split(",") if r.strip()]
@@ -324,6 +406,23 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
     add(state["connectors"], "connectors recorded", "", warn=True)
     gates = profile["workflow"]["gates"]
     add(gates.get("text") is True, "text approval gate on")
+    wf = profile["workflow"]
+    if wf.get("publish_channel") == "publora":
+        add(profile["connectors"].get("scheduler") == "publora", "auto publishing has a scheduler",
+            "record Publora in connectors or switch publishing to manual")
+    if profile["research"].get("depth") == "deep":
+        add(profile["connectors"].get("scraper") == "apify", "deep research has the scraper",
+            "record Apify in connectors or switch research to free")
+    requested = wf.get("requested_stops") or []
+    if requested:
+        for g in ("plan", "draft"):
+            add(bool(gates.get(g)) == (g in requested), f"{g} stop matches setup",
+                f"type `gate {g} {'on' if g in requested else 'off'}` to apply it", warn=True)
+    source = profile["analytics"].get("source")
+    if source == "chrome":
+        add(profile["analytics"].get("chrome") == "ready", "Chrome ready for the weekly review",
+            "connect Claude in Chrome or switch the review to paste", warn=True)
+    add(state["chrome"], "Chrome check done", "fallback: paste your numbers in", warn=True)
 
     try:
         inside = subprocess.run(["git", "-C", str(root.parent), "rev-parse", "--is-inside-work-tree"],
@@ -380,6 +479,16 @@ def main(argv) -> int:
     w.add_argument("--days", required=True)
     w.add_argument("--times", required=True)
     w.add_argument("--channel", choices=["publora", "manual"], required=True)
+    ch = sub.add_parser("choices")
+    ch.add_argument("--stops", required=True)
+    ch.add_argument("--publish", choices=["auto", "manual"], required=True)
+    ch.add_argument("--research", choices=["free", "deep"], default="free")
+    ch.add_argument("--trending", choices=["on", "off"], default="on")
+    ch.add_argument("--upcoming", choices=["on", "off"], default="on")
+    ch.add_argument("--start", choices=["on-demand", "scheduled"], default="on-demand")
+    cr = sub.add_parser("chrome")
+    cr.add_argument("--result", choices=["ready", "no-extension", "no-chrome-tools", "skipped"], required=True)
+    cr.add_argument("--analytics", choices=["chrome", "paste", "scraper"], default="paste")
     r = sub.add_parser("routines")
     rg = r.add_mutually_exclusive_group(required=True)
     rg.add_argument("--enable")
@@ -392,7 +501,8 @@ def main(argv) -> int:
     handlers = {"status": cmd_status, "profile": cmd_profile, "connectors": cmd_connectors,
                 "voice": cmd_check_file("voice-profile.md"), "story": cmd_check_file("story-bank.md"),
                 "names": cmd_names, "pillars": cmd_pillars, "phrases": cmd_phrases,
-                "workflow": cmd_workflow, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
+                "workflow": cmd_workflow, "choices": cmd_choices,
+                "chrome": cmd_chrome, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
     return handlers[args.cmd](root, args)
 
 

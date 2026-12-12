@@ -20,9 +20,11 @@ Plan rules:
   (three a week if it isn't set).
 - Search the memory for each angle (`memory_cli.py search <words>`). Don't
   repeat an angle used in recent weeks unless the owner asks for it.
-- Slot 1 is always the `anchor`: the research anchor topic, told from the owner's
-  seat with a delivery-leader view.
-- If the watch has a due-soon item, one slot becomes `upcoming`.
+- Read `workflow.slots` in `profile.json`. If `trending` is on, slot 1 is the
+  `anchor`: the research anchor topic, told from the owner's seat. If it's
+  off, plan no anchor.
+- If `upcoming` is on and the watch has a due-soon item, one slot becomes
+  `upcoming`. If it's off, plan no upcoming slot.
 - The rest are `pillar` slots, both lead pillars covered across the week.
 - Every other week, one pillar slot may become a `poll`. A `longform` slot
   (article or ebook) only when a theme has already carried several posts.

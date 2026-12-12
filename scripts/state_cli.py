@@ -110,6 +110,14 @@ def cmd_set_status(root, args) -> int:
     if new == "plan-approved" and not wf_state.plan_approved(root, meta.get("week", "")):
         print("The week plan isn't approved yet.", file=sys.stderr)
         return 3
+    if old == "drafted" and new in ("designed", "reviewed") and \
+            not wf_state.drafts_approved(root, meta.get("week", "")):
+        print(f"The draft stop is on: {wf_state.owner_name(root)} types `approve drafts {meta.get('week', '')}` first.",
+              file=sys.stderr)
+        return 3
+    if wf_state.scheduled_run() and new in ("scheduled", "manual", "published"):
+        print("A scheduled run stops at drafts; publishing waits for the owner in a live session.", file=sys.stderr)
+        return 3
     if new not in wf_state.TRANSITIONS.get(old, set()):
         print(f"{path.stem}: {old} -> {new} isn't an allowed move.", file=sys.stderr)
         return 3
@@ -163,8 +171,13 @@ def cmd_check(root, args) -> int:
         if not items:
             problems.append("plan has no item files")
         slots = [wf_state.read_item(p)[0].get("slot") for p in items]
-        if "anchor" not in slots:
+        chosen = wf_state.load_profile(root)["workflow"].get("slots", {})
+        if chosen.get("trending", True) and "anchor" not in slots:
             problems.append("no item in the 'anchor' slot (the week's main trending post)")
+        if not chosen.get("trending", True) and "anchor" in slots:
+            problems.append("an 'anchor' slot is planned, but the owner turned the main trending post off")
+        if not chosen.get("upcoming", True) and "upcoming" in slots:
+            problems.append("an 'upcoming' slot is planned, but the owner turned the upcoming watch off")
     if stage in STAGE_ITEM_STATUS:
         want_from, want_to = STAGE_ITEM_STATUS[stage]
         for path in sorted((root / "weeks" / week / "items").glob("*.md")):
@@ -190,6 +203,10 @@ def cmd_write_review(root, args) -> int:
         print(f"no item {args.item}", file=sys.stderr)
         return 2
     meta, body = wf_state.read_item(path)
+    if not wf_state.drafts_approved(root, meta.get("week", "")):
+        print(f"The draft stop is on: {wf_state.owner_name(root)} types `approve drafts {meta.get('week', '')}` "
+              "before the review.", file=sys.stderr)
+        return 3
     report = lint_content.lint_item(path, root)
     verdict = args.verdict
     if verdict == "pass" and not report["ok"]:

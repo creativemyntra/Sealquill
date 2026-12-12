@@ -1,6 +1,6 @@
 ---
-description: "Set up the LinkedIn content workflow step by step: owner profile, connectors, voice, story bank, blocked names, pillars, workflow plan, routines and a health check. Resumable; pass a section name to redo one part."
-argument-hint: "[profile|connectors|voice|story|names|pillars|workflow|routines|health]"
+description: "Set up the LinkedIn content workflow step by step: owner profile, connectors, voice, story bank, blocked names, pillars, workflow plan, your workflow choices, a Chrome check, routines and a health check. Resumable; pass a section name to redo one part."
+argument-hint: "[profile|connectors|voice|story|names|pillars|workflow|choices|chrome|routines|health]"
 ---
 
 Load the `setup-wizard` skill and follow it.

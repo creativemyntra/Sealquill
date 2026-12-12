@@ -126,7 +126,55 @@ these lines themselves in the chat: `gate plan on|off`,
 can tell them the lines; never type them on their behalf and never write
 `profile.json` directly.
 
-### 8. routines
+### 8. choices
+
+The owner's workflow choices. Ask each one plainly and save the answers.
+
+- Stops: which of the optional approval stops they want (`plan`, `draft`).
+  The final approval of the finished post is always on and can't be turned
+  off; say so.
+- Publishing: `auto` (the scheduler posts the exact approved text at the
+  approved time) or `manual` (they get the text and the visual and post it
+  themselves). Auto needs the scheduler from the connectors step.
+- Research: `free` (web search, including public LinkedIn posts that search
+  engines show) or `deep` (adds the LinkedIn scraper). Deep needs the scraper.
+- Weekly main trending post: on or off.
+- Upcoming releases and events watch: on or off.
+- How the cycle starts: `on-demand` (the weekly command) or `scheduled`
+  (optional routines as well; scheduled runs stop at drafts).
+
+```bash
+python3 -I "$W" choices --stops plan,final --publish manual --research free \
+  --trending on --upcoming on --start on-demand
+```
+
+The wizard saves the choices but never switches a stop itself. It prints the
+lines the owner types in the chat to apply them (for example `gate draft on`).
+Show those lines and let the owner type them. Don't type them for the owner.
+
+### 9. chrome
+
+Checks whether the weekly review can read the owner's own post results in
+their signed-in browser with Claude in Chrome.
+
+1. Look for Claude in Chrome tools in this session (`mcp__claude-in-chrome__*`,
+   or an `enable__` tool for them). If there are none, record
+   `--result no-chrome-tools`.
+2. If there are, ask the owner to open Chrome with the extension and to be
+   signed in to LinkedIn, then check that the browser responds. Record `ready`,
+   or `no-extension` if it doesn't.
+3. Pick where the weekly review gets its numbers: `chrome` (only when ready),
+   `paste` (the owner pastes them), or `scraper` (counts from the scraper, if
+   connected; no impressions).
+
+```bash
+python3 -I "$W" chrome --result ready --analytics chrome
+```
+
+Chrome only ever reads the owner's own analytics, started by the owner, at a
+low volume. Chrome must be open when the weekly review runs.
+
+### 10. routines
 
 Optional scheduled runs, each with what it does. See `docs/ROUTINES.md` for
 the prompts.
@@ -145,7 +193,7 @@ python3 -I "$W" routines --enable reach-review,weekly-plan   # or: routines --no
 This only records the choice. Creating the routine itself is a separate step
 the owner confirms in their Claude app.
 
-### 9. health
+### 11. health
 
 ```bash
 python3 -I "$W" doctor
