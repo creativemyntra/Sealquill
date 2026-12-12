@@ -1,0 +1,434 @@
+"""End-to-end tests for the LinkedIn content workflow hooks and handoffs.
+
+Run from the repo root:
+    python3 -m unittest discover -s linkedin-content-workflow/tests -v
+
+Every test uses a temporary state folder and sample text written for the
+tests (no real posts). Hooks are run as subprocesses with the same JSON
+Claude Code sends them.
+"""
+from __future__ import annotations
+
+import json
+import re
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import unittest
+
+PLUGIN = pathlib.Path(__file__).resolve().parent.parent
+SCRIPTS = PLUGIN / "scripts"
+WEEK = "2030-01-07"
+
+CLEAN_POST = """Most teams don't have a tooling problem.
+
+They have a playbook problem.
+
+The same weekly report gets written from scratch every time, and the results drift.
+
+A written playbook the AI loads when needed fixes that, as long as a person still signs off.
+
+Before anything goes to a customer, I double-check what the draft claims.
+
+Which part of your week still lives only in your head?
+
+#Productivity #AI #Automation"""
+
+CLEAN_COMMENT = "The approval step stays with a person. More on how skills load: https://example.com/skills"
+
+
+def run(script, *args, stdin=None, env=None):
+    return subprocess.run([sys.executable, "-I", str(SCRIPTS / script), *args],
+                          input=json.dumps(stdin) if isinstance(stdin, dict) else stdin,
+                          capture_output=True, text=True, env=env, timeout=60, encoding="utf-8")
+
+
+class WorkflowTest(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.tmp.name) / "linkedin-state"
+        self.env = {**os.environ, "LINKEDIN_STATE_DIR": str(self.root)}
+        self.env.pop("LINKEDIN_DENYLIST", None)
+        self.assertEqual(run("state_cli.py", "init", env=self.env).returncode, 0)
+        (self.root / "denylist.txt").write_text("ExampleCorp\nProjectHydra\n", encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    # ---------------------------------------------------------- helpers
+    def cli(self, *args):
+        return run("state_cli.py", *args, env=self.env)
+
+    def new_item(self, slot="anchor", type_="post"):
+        out = self.cli("new-item", "--week", WEEK, "--type", type_, "--slot", slot,
+                       "--pillar", "general", "--title", "Playbook problem")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout.strip()
+
+    def item_path(self, item_id):
+        return self.root / "weeks" / WEEK / "items" / f"{item_id}.md"
+
+    def write_plan(self):
+        plan = self.root / "weeks" / WEEK / "plan.md"
+        plan.write_text("# Plan\n## Anchor post\nPlaybook\n## Slots\n- anchor\n## Upcoming watch\nnone\n",
+                        encoding="utf-8")
+
+    def prompt(self, text):
+        out = run("record_approval.py", stdin={"prompt": text, "cwd": self.tmp.name, "session_id": "t"},
+                  env=self.env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)["hookSpecificOutput"]["additionalContext"] if out.stdout else ""
+
+    def strict(self):
+        """Switch on the stricter rules that are off by default."""
+        for name in ("dates", "quantities", "em_dash", "replace_people"):
+            self.assertIn(name, self.prompt(f"rule {name} on"))
+
+    def fill(self, item_id, post=CLEAN_POST, comment=CLEAN_COMMENT):
+        path = self.item_path(item_id)
+        text = path.read_text(encoding="utf-8")
+        text = text.replace("## Post\n", f"## Post\n\n{post}\n", 1)
+        text = text.replace("## First comment\n", f"## First comment\n\n{comment}\n", 1)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def post_hook(self, path):
+        out = run("lint_hook.py", stdin={"tool_name": "Write", "tool_input": {"file_path": str(path)}},
+                  env=self.env)
+        return json.loads(out.stdout) if out.stdout.strip() else None
+
+    def guard(self, tool, tool_input):
+        out = run("guard_publish.py", stdin={"tool_name": tool, "tool_input": tool_input, "cwd": self.tmp.name},
+                  env=self.env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        if not out.stdout.strip():
+            return "allow", ""
+        data = json.loads(out.stdout)["hookSpecificOutput"]
+        return data["permissionDecision"], data["permissionDecisionReason"]
+
+    def to_reviewed(self):
+        """Plan approved, item drafted and reviewed. Returns item id."""
+        item = self.new_item()
+        self.write_plan()
+        self.assertIn("Recorded", self.prompt(f"approve plan {WEEK}"))
+        self.fill(item)
+        self.assertEqual(self.cli("set-status", item, "drafted").returncode, 0)
+        self.assertEqual(self.cli("write-review", item, "--verdict", "pass", "--note", "ok").returncode, 0)
+        self.assertEqual(self.cli("set-status", item, "reviewed").returncode, 0)
+        return item
+
+    # ---------------------------------------------------------- lint
+    def test_lint_clean_post_passes(self):
+        out = run("lint_content.py", "--text", CLEAN_POST, env=self.env)
+        self.assertEqual(out.returncode, 0, out.stdout)
+
+    def test_defaults_allow_dates_and_figures_but_keep_the_core_checks(self):
+        # R10: dates, quantities, em dashes and replace-people are off by default
+        for text in ("Last week we cut review time by 40%.", "In May we ran five checks.",
+                     "Clear owners — always.", "Agents will replace your team."):
+            out = run("lint_content.py", "--text", text, "--json", env=self.env)
+            errors = [f for f in json.loads(out.stdout)["findings"] if f["severity"] == "error"]
+            self.assertEqual(errors, [], text)
+        # banned phrases and the denylist stay on
+        for text, rule in {"This will leverage the team.": "banned-phrase", "Thoughts?": "banned-phrase",
+                           "At ExampleCorp we tried it.": "denylist-name"}.items():
+            out = run("lint_content.py", "--text", text, "--json", env=self.env)
+            self.assertIn(rule, {f["rule"] for f in json.loads(out.stdout)["findings"]}, text)
+            self.assertEqual(out.returncode, 1, text)
+        profile = json.loads((PLUGIN / "config" / "templates" / "profile.json").read_text(encoding="utf-8"))
+        self.assertFalse(any(profile["rules"][k] for k in ("dates", "quantities", "em_dash", "replace_people")))
+        self.assertTrue(profile["rules"]["banned_phrases"])
+
+    def test_shipped_plugin_has_no_personal_or_pm_defaults(self):
+        # R1: nothing owner-specific ships in the plugin (author credit aside)
+        banned = re.compile(r"project manager|\bPMs?\b|ai-for-pm|pm-automation|delivery leader|signed off design"
+                            r"|vermilion|instrument serif|\bkeel\b|reelforge|percy reads", re.I)
+        hits = []
+        for path in PLUGIN.rglob("*"):
+            if not path.is_file() or "tests" in path.parts or path.suffix not in {".md", ".json", ".py", ".txt"}:
+                continue
+            for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if banned.search(line):
+                    hits.append(f"{path.relative_to(PLUGIN)}:{n}: {line.strip()[:80]}")
+        self.assertEqual(hits, [])
+        self.assertEqual(json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["name"],
+                         "linkedin-content-workflow")
+
+    def test_lint_catches_each_rule(self):
+        self.strict()
+        cases = {
+            "We ran five checks.": "no-quantities",
+            "In May we shipped it.": "no-months",
+            "Back in March it broke.": "no-months",
+            "It saved 30% of the time.": "no-digits",
+            "Last week the board asked.": "no-relative-dates",
+            "Every Tuesday we review.": "no-weekdays",
+            "This will leverage the team.": "banned-phrase",
+            "Agents will replace your team.": "no-replacing-people",
+            "Clear owners — always.": "no-em-dash",
+            "At ExampleCorp we tried it.": "denylist-name",
+            "I built ProjectHydra for this.": "denylist-name",
+            "Thoughts?": "banned-phrase",
+            "It costs $ to run.": "no-quantity-symbols",
+            "Ask one person to sign off.": "no-quantities",
+        }
+        for text, rule in cases.items():
+            out = run("lint_content.py", "--text", text, "--json", env=self.env)
+            rules = {f["rule"] for f in json.loads(out.stdout)["findings"]}
+            self.assertIn(rule, rules, text)
+            self.assertEqual(out.returncode, 1, text)
+
+    def test_lint_allows_modal_may_and_double_check(self):
+        out = run("lint_content.py", "--text", "The agent may be wrong, so double-check it.\n#A #B #C",
+                  "--json", env=self.env)
+        self.assertEqual(out.returncode, 0, out.stdout)
+
+    def test_allow_list_passes_a_version_but_never_a_denylist_name(self):
+        self.strict()
+        item = self.new_item()
+        path = self.fill(item, post="Claude-4 now loads skills at ExampleCorp.\n#A #B #C")
+        path.write_text(path.read_text(encoding="utf-8").replace("status: planned", "status: planned\nallow: Claude-4"),
+                        encoding="utf-8")
+        report = json.loads(run("lint_content.py", str(path), "--json", env=self.env).stdout)
+        rules = {f["rule"] for f in report["findings"] if f["severity"] == "error"}
+        self.assertNotIn("no-digits", rules)
+        self.assertIn("denylist-name", rules)
+
+    # ---------------------------------------------------------- gate A
+    def test_drafting_before_plan_approval_is_blocked(self):
+        item = self.new_item()
+        self.assertEqual(self.cli("set-status", item, "plan-approved").returncode, 3)
+        path = self.fill(item)
+        path.write_text(path.read_text(encoding="utf-8").replace("status: planned", "status: drafted"),
+                        encoding="utf-8")
+        verdict = self.post_hook(path)
+        self.assertEqual(verdict["decision"], "block")
+        self.assertIn("Gate A", verdict["reason"])
+
+    def test_plan_approval_moves_items_and_is_voided_by_plan_edit(self):
+        item = self.new_item()
+        self.write_plan()
+        note = self.prompt(f"looks good\napprove plan {WEEK}")
+        self.assertIn(item, note)
+        self.assertIn("status: plan-approved", self.item_path(item).read_text(encoding="utf-8"))
+        plan = self.root / "weeks" / WEEK / "plan.md"
+        plan.write_text(plan.read_text(encoding="utf-8") + "\nedited\n", encoding="utf-8")
+        sys.path.insert(0, str(SCRIPTS))
+        import wf_state
+        os.environ["LINKEDIN_STATE_DIR"] = str(self.root)
+        self.assertFalse(wf_state.plan_approved(self.root, WEEK))
+
+    # ---------------------------------------------------------- gate B
+    def test_approval_needs_a_passing_review_of_the_current_text(self):
+        item = self.new_item()
+        self.write_plan()
+        self.prompt(f"approve plan {WEEK}")
+        path = self.fill(item)
+        self.cli("set-status", item, "drafted")
+        self.assertIn("NOT recorded", self.prompt(f"approve {item}"))  # no review yet
+        self.cli("write-review", item, "--verdict", "pass")
+        path.write_text(path.read_text(encoding="utf-8").replace("playbook problem", "process problem"),
+                        encoding="utf-8")
+        self.assertIn("changed after the compliance review", self.prompt(f"approve {item}"))
+
+    def test_review_cannot_pass_failing_text(self):
+        item = self.new_item()
+        self.write_plan()
+        self.prompt(f"approve plan {WEEK}")
+        self.fill(item, post="At ExampleCorp we cut meetings. Thoughts?\n#A #B #C")
+        out = self.cli("write-review", item, "--verdict", "pass")
+        self.assertEqual(out.returncode, 3)
+
+    def test_agents_cannot_set_approved(self):
+        item = self.to_reviewed()
+        self.assertEqual(self.cli("set-status", item, "approved").returncode, 3)
+
+    def test_publish_flow_end_to_end(self):
+        item = self.to_reviewed()
+        schedule = {"content": CLEAN_POST, "platforms": ["linkedin-x"], "scheduledTime": "2030-01-08T03:00:00Z",
+                    "firstComment": {"text": CLEAN_COMMENT}}
+        decision, reason = self.guard("mcp__claude_ai_Publora__create_post", schedule)
+        self.assertEqual(decision, "deny")
+        self.assertIn("No active approval", reason)
+
+        self.assertIn("Recorded the owner's approval", self.prompt(f"approve {item}"))
+        self.assertEqual(self.guard("mcp__claude_ai_Publora__create_post", schedule)[0], "allow")
+
+        edited = {**schedule, "content": CLEAN_POST.replace("drift", "wander")}
+        self.assertEqual(self.guard("mcp__claude_ai_Publora__create_post", edited)[0], "deny")
+        other_comment = {**schedule, "firstComment": {"text": "A different comment"}}
+        self.assertEqual(self.guard("mcp__claude_ai_Publora__create_post", other_comment)[0], "deny")
+        no_comment = {k: v for k, v in schedule.items() if k != "firstComment"}
+        self.assertEqual(self.guard("mcp__claude_ai_Publora__create_post", no_comment)[0], "deny")
+
+        self.assertEqual(self.cli("set-status", item, "scheduled", "--publora-id", "pg_123").returncode, 0)
+        resched = {"postGroupId": "pg_123", "scheduledTime": "2030-01-09T03:00:00Z"}
+        self.assertEqual(self.guard("mcp__Publora__update_post", resched)[0], "allow")
+
+        # An edit after approval voids it: the lint hook resets the status and the guard denies.
+        path = self.item_path(item)
+        text = path.read_text(encoding="utf-8").replace("status: scheduled", "status: approved")
+        path.write_text(text.replace("drift.", "drift a lot."), encoding="utf-8")
+        verdict = self.post_hook(path)
+        self.assertEqual(verdict["decision"], "block")
+        self.assertIn("status: drafted", path.read_text(encoding="utf-8"))
+        self.assertEqual(self.guard("mcp__Publora__update_post", resched)[0], "deny")
+
+    def test_revoke_withdraws_approval(self):
+        item = self.to_reviewed()
+        self.prompt(f"approve {item}")
+        self.assertIn("withdrawal", self.prompt(f"revoke {item}"))
+        schedule = {"content": CLEAN_POST, "platforms": ["linkedin-x"], "publishNow": True,
+                    "firstComment": {"text": CLEAN_COMMENT}}
+        self.assertEqual(self.guard("mcp__Publora__create_post", schedule)[0], "deny")
+
+    def test_plain_draft_allowed_only_when_clean(self):
+        self.assertEqual(self.guard("mcp__Publora__create_post", {"content": CLEAN_POST, "platforms": ["x"]})[0], "allow")
+        bad = {"content": "Five lessons from ExampleCorp. Thoughts?", "platforms": ["x"]}
+        self.assertEqual(self.guard("mcp__Publora__create_post", bad)[0], "deny")
+
+    def test_guard_blocks_unknown_writes_shell_posting_and_missing_denylist(self):
+        self.assertEqual(self.guard("mcp__Publora__linkedin_create_reaction", {"postUrn": "x"})[0], "deny")
+        self.assertEqual(self.guard("mcp__Publora__delete_post", {"postGroupId": "x"})[0], "deny")
+        self.assertEqual(self.guard("mcp__Publora__list_posts", {})[0], "allow")
+        self.assertEqual(self.guard("mcp__Publora__account_context", {})[0], "allow")
+        self.assertEqual(self.guard("Bash", {"command": "python3 scripts/schedule_post.py draft.md"})[0], "deny")
+        self.assertEqual(self.guard("Bash", {"command": "ls"})[0], "allow")
+        (self.root / "denylist.txt").unlink()
+        self.assertEqual(self.guard("mcp__Publora__create_post", {"content": CLEAN_POST, "platforms": ["x"]})[0], "deny")
+
+    def test_unrelated_prompt_records_nothing(self):
+        self.assertEqual(self.prompt("Can you approve of this idea in principle?"), "")
+        self.assertFalse((self.root / "approvals.jsonl").exists())
+
+    # ---------------------------------------------------------- ledger guard
+    def test_agents_cannot_write_the_ledger_or_rules(self):
+        def ledger(tool, tool_input):
+            out = run("guard_ledger.py", stdin={"tool_name": tool, "tool_input": tool_input}, env=self.env)
+            return json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"] if out.stdout.strip() else "allow"
+        ledger_path = str(self.root / "approvals.jsonl")
+        self.assertEqual(ledger("Write", {"file_path": ledger_path, "content": "{}"}), "deny")
+        self.assertEqual(ledger("Edit", {"file_path": ledger_path}), "deny")
+        self.assertEqual(ledger("Bash", {"command": f"echo '{{}}' >> {ledger_path}"}), "deny")
+        self.assertEqual(ledger("Bash", {"command": f"cat {ledger_path}"}), "allow")
+        self.assertEqual(ledger("Edit", {"file_path": "/x/linkedin-content-workflow/config/rules.json"}), "deny")
+        self.assertEqual(ledger("Write", {"file_path": str(self.root / "denylist.txt")}), "deny")
+        self.assertEqual(ledger("Bash", {"command": f"echo NewName >> {self.root}/denylist.txt"}), "allow")
+        self.assertEqual(ledger("Write", {"file_path": str(self.item_path("W1"))}), "allow")
+
+    # ---------------------------------------------------------- handoffs
+    def test_handoff_checks(self):
+        self.assertEqual(self.cli("check", "trend-scout", "--week", WEEK).returncode, 1)
+        research = self.root / "weeks" / WEEK / "research.md"
+        research.parent.mkdir(parents=True, exist_ok=True)
+        research.write_text("## Anchor\nx https://example.com\n## Candidates\n## Sources checked\n", encoding="utf-8")
+        self.assertEqual(self.cli("check", "trend-scout", "--week", WEEK).returncode, 0)
+
+        self.write_plan()
+        self.new_item(slot="pillar")
+        out = self.cli("check", "content-strategist", "--week", WEEK)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("anchor", out.stdout)
+        self.new_item(slot="anchor")
+        self.assertEqual(self.cli("check", "content-strategist", "--week", WEEK).returncode, 0)
+
+    def test_review_pack_and_summary(self):
+        item = self.to_reviewed()
+        pack = self.cli("review-pack", "--week", WEEK).stdout
+        self.assertIn(item, pack)
+        self.assertIn("approve <ITEM-ID>", pack)
+        self.assertIn("Which part of your week", pack)
+        summary = self.cli("summary").stdout
+        self.assertIn("Gate B waiting on the owner", summary)
+
+    def test_manual_channel_for_polls(self):
+        item = self.new_item(type_="poll", slot="poll")
+        self.assertIn("channel: manual", self.item_path(item).read_text(encoding="utf-8"))
+
+
+    # ---------------------------------------------------------- setup, settings, memory
+    def wizard(self, *args):
+        return run("setup_wizard.py", *args, env=self.env)
+
+    def test_setup_wizard_with_sample_answers_passes_doctor(self):
+        self.assertEqual(self.wizard("profile", "--owner", "Test Owner", "--timezone", "UTC",
+                                     "--linkedin-url", "https://www.linkedin.com/in/test-owner").returncode, 0)
+        self.assertNotEqual(self.wizard("profile", "--owner", "X", "--linkedin-url", "https://evil.example/x").returncode, 0)
+        self.assertEqual(self.wizard("connectors", "--scheduler", "none", "--scraper", "none").returncode, 0)
+        self.assertEqual(self.wizard("names", "--add", "SampleClient").returncode, 0)
+        self.assertEqual(self.wizard("pillars", "--focus", "Weeknight cooking", "--pillar", "quick-meals",
+                                     "--pillar", "meal-planning").returncode, 0)
+        self.assertEqual(self.wizard("workflow", "--posts-per-week", "3", "--days", "Tue,Wed,Thu",
+                                     "--times", "08:30", "--channel", "manual").returncode, 0)
+        self.assertNotEqual(self.wizard("workflow", "--posts-per-week", "3", "--days", "Funday",
+                                        "--times", "08:30", "--channel", "manual").returncode, 0)
+        self.assertEqual(self.wizard("routines", "--none").returncode, 0)
+        for section in ("voice", "story"):
+            self.assertEqual(self.wizard("mark", section).returncode, 0)
+        doctor = self.wizard("doctor")
+        self.assertEqual(doctor.returncode, 0, doctor.stdout + doctor.stderr)
+        profile = json.loads((self.root / "profile.json").read_text(encoding="utf-8"))
+        self.assertEqual(profile["owner_name"], "Test Owner")
+        self.assertEqual(profile["workflow"]["publish_channel"], "manual")
+        self.assertFalse(any(profile["rules"][k] for k in ("dates", "quantities")))
+        self.assertIn("SampleClient", (self.root / "denylist.txt").read_text(encoding="utf-8"))
+        self.assertIn("Recorded Test Owner's approval", self.prompt(f"approve {self.to_reviewed()}"))
+        status = self.wizard("status").stdout
+        self.assertIn("health", status)
+
+    def test_typed_settings_change_rules_but_never_the_text_gate(self):
+        self.assertEqual(run("lint_content.py", "--text", "Last week the board asked.", env=self.env).returncode, 0)
+        self.assertIn("dates", self.prompt("rule dates on"))
+        self.assertEqual(run("lint_content.py", "--text", "Last week the board asked.", env=self.env).returncode, 1)
+        self.assertIn("dates", self.prompt("rule dates off"))
+        self.assertEqual(run("lint_content.py", "--text", "Last week the board asked.", env=self.env).returncode, 0)
+        reply = self.prompt("gate text off")
+        self.assertIn("can't", reply.lower())
+        profile = json.loads((self.root / "profile.json").read_text(encoding="utf-8"))
+        self.assertTrue(profile["workflow"]["gates"]["text"])
+        self.assertFalse(profile["rules"]["dates"])
+        self.prompt("hashtags 1 3")
+        self.assertEqual(json.loads((self.root / "profile.json").read_text(encoding="utf-8"))["rules"]["hashtags"],
+                         {"min": 1, "max": 3})
+        # the denylist stays on whatever the switches say
+        self.assertEqual(run("lint_content.py", "--text", "At ExampleCorp we tried it.", env=self.env).returncode, 1)
+
+    def test_plan_gate_off_lets_drafting_start(self):
+        item = self.new_item()
+        self.write_plan()
+        self.assertNotEqual(self.cli("set-status", item, "plan-approved").returncode, 0)
+        self.prompt("gate plan off")
+        self.assertEqual(self.cli("set-status", item, "plan-approved").returncode, 0)
+        self.fill(item)
+        self.assertEqual(self.cli("set-status", item, "drafted").returncode, 0)
+
+    def test_memory_digest_search_and_private_notes(self):
+        item = self.new_item()
+        out = run("memory_cli.py", "note", "Keep anchors on <private>secret plan</private> agent gates", env=self.env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        digest = run("memory_cli.py", "inject", env=self.env).stdout
+        self.assertIn("Playbook problem", digest)
+        self.assertIn("agent gates", digest)
+        self.assertNotIn("secret plan", digest)
+        self.assertNotIn("secret plan", (self.root / "memory" / "notes.md").read_text(encoding="utf-8"))
+        self.assertIn(item, run("memory_cli.py", "search", "playbook", env=self.env).stdout)
+        hook = json.loads(run("memory_cli.py", "inject", "--hook", env=self.env).stdout)
+        self.assertEqual(hook["hookSpecificOutput"]["hookEventName"], "SessionStart")
+
+    def test_ledger_guard_allows_running_plugin_scripts(self):
+        cmd = f'python3 -I "{SCRIPTS / "setup_wizard.py"}" status'
+        out = run("guard_ledger.py", stdin={"tool_name": "Bash", "tool_input": {"command": cmd}}, env=self.env)
+        self.assertEqual(out.stdout.strip(), "")
+        cmd = f"echo x > {PLUGIN / 'config' / 'rules.json'}"
+        out = run("guard_ledger.py", stdin={"tool_name": "Bash", "tool_input": {"command": cmd}}, env=self.env)
+        self.assertIn("deny", out.stdout)
+        out = run("guard_ledger.py", stdin={"tool_name": "Write",
+                                            "tool_input": {"file_path": str(self.root / "profile.json")}}, env=self.env)
+        self.assertIn("deny", out.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

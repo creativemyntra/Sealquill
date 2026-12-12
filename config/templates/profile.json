@@ -1,0 +1,36 @@
+{
+  "owner_name": "",
+  "linkedin_url": "",
+  "timezone": "",
+  "focus": "",
+  "pillars": [],
+  "connectors": {
+    "scheduler": "",
+    "scraper": ""
+  },
+  "workflow": {
+    "posts_per_week": 3,
+    "days": [],
+    "times": [],
+    "publish_channel": "",
+    "gates": {
+      "plan": true,
+      "text": true,
+      "learnings": true
+    }
+  },
+  "routines": [],
+  "setup": {},
+  "rules": {
+    "banned_phrases": true,
+    "dates": false,
+    "quantities": false,
+    "em_dash": false,
+    "replace_people": false,
+    "hashtags": {
+      "min": 0,
+      "max": 5
+    },
+    "extra_banned_phrases": []
+  }
+}

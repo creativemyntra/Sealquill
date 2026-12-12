@@ -1,0 +1,156 @@
+---
+name: setup-wizard
+description: "Runs the /setup wizard for the LinkedIn content workflow: one section at a time, asking the owner short questions and saving answers to the local state folder with setup_wizard.py. Resumable and re-runnable per section. Use for first-time setup, or when the owner asks to redo their profile, voice, pillars, workflow plan or routines. Never posts, schedules or commits."
+---
+
+# Setup wizard
+
+The wizard turns a fresh install into a working setup for one person. It asks,
+the owner answers, and `setup_wizard.py` saves the answers into the state
+folder (`LINKEDIN_STATE_DIR`, else `./linkedin-state`). That folder is personal
+and gitignored. Nothing in this skill posts, schedules, commits or pushes.
+
+```bash
+W="${CLAUDE_PLUGIN_ROOT}/scripts/setup_wizard.py"
+python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/state_cli.py" init   # creates the folder from templates
+python3 -I "$W" status                                        # which sections are done
+```
+
+## How to run it
+
+- Run `status`, then start at the first section marked `todo`. If the owner
+  named a section, do only that one, then `health`.
+- Ask one short question at a time. Offer a sensible default the owner can
+  accept with "yes". Don't ask for anything a section below doesn't need.
+- After each section, save with the command shown, then `mark <section>`, and
+  say in one line what was saved. The owner can stop at any time and pick up
+  later with `/setup`.
+- Never invent answers. If the owner skips a question, leave the default and
+  say so in the summary.
+
+## Sections
+
+### 1. profile
+
+Ask for the name to show as owner, the LinkedIn profile URL (optional) and
+the time zone (for example `Asia/Kolkata`).
+
+```bash
+python3 -I "$W" profile --owner "<name>" --linkedin-url "<url>" --timezone "<tz>"
+```
+
+### 2. connectors
+
+Check which tools this session has, with ToolSearch: a Publora tool
+(`mcp__*Publora*`) and an Apify tool (`mcp__*apify*`). Tell the owner what
+each one adds and what works without it:
+
+- Publora schedules approved posts. Without it, the publisher hands the owner
+  the final text and image to post by hand (channel `manual`).
+- Apify pulls their recent posts for the voice profile and the reach review.
+  Without it, the owner pastes posts or numbers in.
+
+```bash
+python3 -I "$W" connectors --scheduler publora|none --scraper apify|none
+```
+
+Don't connect anything or open sign-in pages yourself. If the owner wants a
+connector, tell them where they connect it in their Claude settings.
+
+### 3. voice
+
+Goal: a filled-in `voice-profile.md` in the state folder. Pick one route with
+the owner:
+
+- From their posts: with Apify, pull their recent LinkedIn posts (ask for the
+  profile URL if it isn't saved). Without Apify, ask them to paste a few posts.
+- Interview: if the `linkedin-skills` plugin is installed, use its
+  `linkedin-interviewer` skill for the voice questions.
+
+Then fill the template sections: sentence rhythm, openers and closers they
+actually use, words they use, words to avoid, emoji and hashtag habits, who
+they write for, and hard rules in their own words. Mark it `status: filled`.
+Write only what their posts or answers show; mark guesses as guesses.
+
+```bash
+python3 -I "$W" voice --check
+```
+
+### 4. story
+
+Goal: a started `story-bank.md`: timeline, positions they hold, practical
+cases they can talk about, and things that are off limits. Ask a few short
+questions or use `linkedin-interviewer`. Keep employer, client and colleague
+names out of the file entirely.
+
+```bash
+python3 -I "$W" story --check
+```
+
+### 5. names
+
+Ask which names must never appear in a post: an employer, clients, products,
+colleagues, private project names. These go only into the local
+`denylist.txt`; the content check blocks them.
+
+```bash
+python3 -I "$W" names --add "<name>" --add "<name>"     # or: names --none
+```
+
+### 6. pillars
+
+Ask for the main focus in one line and the content pillars (two to five).
+
+```bash
+python3 -I "$W" pillars --focus "<focus>" --pillar "<pillar>" --pillar "<pillar>"
+```
+
+### 7. workflow
+
+Ask how many posts a week, on which days, at what time, and whether approved
+posts go to Publora or are posted by hand. Explain the gates in plain words:
+
+- Plan gate: the owner approves the week's plan before drafting. On by default.
+- Text gate: the owner types `approve <ITEM-ID>` on the exact final text
+  before anything is scheduled. Always on; it can't be switched off.
+- Learnings gate: changes to the rules from the reach review wait for the
+  owner. On by default.
+
+```bash
+python3 -I "$W" workflow --posts-per-week 3 --days Tue,Wed,Thu --times 08:30 --channel publora
+```
+
+The owner changes gates, rule switches and the hashtag range only by typing
+these lines themselves in the chat: `gate plan on|off`,
+`gate learnings on|off`, `rule <name> on|off`, `hashtags <min> <max>`. You
+can tell them the lines; never type them on their behalf and never write
+`profile.json` directly.
+
+### 8. routines
+
+Optional scheduled runs, each with what it does. See `docs/ROUTINES.md` for
+the prompts.
+
+- `reach-review`: weekly, logs results of last week's posts and proposes
+  learnings.
+- `weekly-plan`: weekly, researches trends and drafts next week's plan for the
+  plan gate.
+- `draft-batch`: weekly, drafts the approved plan's items and builds the
+  review pack.
+
+```bash
+python3 -I "$W" routines --enable reach-review,weekly-plan   # or: routines --none
+```
+
+This only records the choice. Creating the routine itself is a separate step
+the owner confirms in their Claude app.
+
+### 9. health
+
+```bash
+python3 -I "$W" doctor
+```
+
+Show the result. For each FAIL, say what to fix and which section fixes it.
+End with a short summary: what was saved, what was skipped, and the next
+step (usually `/weekly-cycle` or waiting for the first weekly plan).

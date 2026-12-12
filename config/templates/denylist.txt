@@ -1,0 +1,17 @@
+# Blocked names: words that must never appear in anything the workflow drafts.
+# The setup wizard creates <state folder>/denylist.txt from this template.
+# That file is local and gitignored. Keep it out of any repository.
+#
+# One name per line, matched as a whole word, case-insensitive.
+# Lines starting with # are ignored. A file with no names is fine: it records
+# that you checked and have nothing to block.
+#
+# Typical entries:
+#   - companies and clients you work with, and their products
+#   - people from your work you don't name in public
+#   - your own project or product code names, if your posts describe rather
+#     than name them
+#
+# Example lines (de-identified, delete them):
+# ExampleCorp
+# ProjectCodename

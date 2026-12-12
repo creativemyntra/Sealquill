@@ -1,0 +1,312 @@
+"""Shared state helpers for the LinkedIn content workflow.
+
+Everything the agents hand to each other lives in one state folder:
+
+    <state>/
+      weeks/<monday>/research.md        trend-scout output
+      weeks/<monday>/plan.md            content-strategist output (Gate A)
+      weeks/<monday>/items/<ID>.md      one file per post, poll, article, ebook
+      weeks/<monday>/review/<ID>.json   compliance-reviewer verdict
+      watch/upcoming.md                 release-watcher output
+      approvals.jsonl                   written ONLY by the approval hook
+      post-log.md, learnings.md         reach-analyst output (Gate C)
+      profile.json                      owner name and rule switches (setup)
+      voice-profile.md, story-bank.md   the owner's voice and material
+      denylist.txt                      local names that must never appear
+
+The folder is resolved from LINKEDIN_STATE_DIR, else ./linkedin-state under
+the session's working folder. It is personal data and is gitignored.
+
+Standard library only, so the hooks run anywhere Python 3.9+ runs.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+import hashlib
+import json
+import os
+import pathlib
+import re
+from typing import Optional
+
+STATUSES = [
+    "idea",        # trend-scout or release-watcher suggested it
+    "planned",     # in the week plan, waiting on Gate A
+    "plan-approved",  # the owner approved the plan (Gate A)
+    "drafted",     # post-writer or longform-writer wrote it
+    "designed",    # visual-designer attached a visual (optional step)
+    "reviewed",    # compliance-reviewer passed it
+    "approved",    # the owner approved the exact text (Gate B), hook-written
+    "scheduled",   # publisher scheduled it in Publora
+    "manual",      # publisher handed it to the owner to post by hand (poll, PDF, article)
+    "published",   # live; reach-analyst may read it
+    "dropped",
+]
+
+# Which stage may move an item from which status to which.
+TRANSITIONS = {
+    "planned": {"plan-approved", "dropped"},
+    "idea": {"planned", "dropped"},
+    "plan-approved": {"drafted", "dropped"},
+    "drafted": {"designed", "reviewed", "drafted", "dropped"},
+    "designed": {"reviewed", "drafted", "dropped"},
+    "reviewed": {"approved", "drafted", "dropped"},
+    "approved": {"scheduled", "manual", "drafted", "dropped"},
+    "scheduled": {"published", "approved", "dropped"},
+    "manual": {"published", "dropped"},
+    "published": set(),
+    "dropped": set(),
+}
+
+ITEM_TYPES = {"post", "poll", "article", "carousel", "ebook", "comment"}
+# Types Publora cannot carry; the publisher hands these to the owner.
+MANUAL_TYPES = {"poll", "article", "carousel", "ebook"}
+
+APPROVALS = "approvals.jsonl"
+
+
+def state_dir(cwd: Optional[str] = None) -> pathlib.Path:
+    env = os.environ.get("LINKEDIN_STATE_DIR")
+    if env:
+        return pathlib.Path(env).expanduser()
+    return pathlib.Path(cwd or os.getcwd()) / "linkedin-state"
+
+
+def plugin_root() -> pathlib.Path:
+    return pathlib.Path(__file__).resolve().parent.parent
+
+
+PROFILE_DEFAULTS = {
+    "owner_name": "",
+    "linkedin_url": "",
+    "timezone": "",
+    "focus": "",
+    "pillars": [],
+    "connectors": {"scheduler": "", "scraper": ""},
+    "workflow": {
+        "posts_per_week": 3,
+        "days": [],
+        "times": [],
+        "publish_channel": "",
+        "gates": {"plan": True, "text": True, "learnings": True},
+    },
+    "routines": [],
+    "setup": {},
+    "rules": {
+        # Default checks for every owner: AI-signature phrasing (plus the
+        # denylist, sources and the locked approval, which have no switch).
+        "banned_phrases": True,
+        # Stricter rules, off until the owner types `rule <name> on`.
+        "dates": False,
+        "quantities": False,
+        "em_dash": False,
+        "replace_people": False,
+        "hashtags": {"min": 0, "max": 5},
+        "extra_banned_phrases": [],
+    },
+}
+
+
+def load_profile(root: pathlib.Path) -> dict:
+    """The owner's setup from <state>/profile.json, filled in over the defaults.
+
+    Nothing personal is hardcoded in the plugin: the owner's name and any
+    rule switches come from this file, which `state_cli.py init` creates.
+    """
+    profile = json.loads(json.dumps(PROFILE_DEFAULTS))
+    path = root / "profile.json"
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        if isinstance(data, dict):
+            for key, value in data.items():
+                if isinstance(profile.get(key), dict) and isinstance(value, dict):
+                    for sub, subval in value.items():
+                        if isinstance(profile[key].get(sub), dict) and isinstance(subval, dict):
+                            profile[key][sub].update(subval)
+                        else:
+                            profile[key][sub] = subval
+                else:
+                    profile[key] = value
+            if isinstance(profile.get("owner_name"), str):
+                profile["owner_name"] = profile["owner_name"].strip()
+            else:
+                profile["owner_name"] = ""
+    # The text gate (approval of the exact words before publishing) can't be
+    # switched off: the publish guard depends on it.
+    profile["workflow"]["gates"]["text"] = True
+    return profile
+
+
+def save_profile(root: pathlib.Path, profile: dict) -> None:
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / "profile.json"
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(profile, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def owner_name(root: pathlib.Path) -> str:
+    """The owner's name for messages, or 'the owner' before setup."""
+    return load_profile(root)["owner_name"] or "the owner"
+
+
+def monday_of(day: Optional[_dt.date] = None) -> str:
+    day = day or _dt.date.today()
+    return (day - _dt.timedelta(days=day.weekday())).isoformat()
+
+
+# ---------------------------------------------------------------- items
+
+_FRONT = re.compile(r"\A---\n(.*?)\n---\n?", re.S)
+
+
+def parse_front(text: str) -> tuple[dict, str]:
+    """Tiny frontmatter reader: `key: value` lines only, no nesting."""
+    m = _FRONT.match(text)
+    if not m:
+        return {}, text
+    meta = {}
+    for line in m.group(1).splitlines():
+        if ":" in line and not line.lstrip().startswith("#"):
+            key, _, value = line.partition(":")
+            meta[key.strip()] = value.strip()
+    return meta, text[m.end():]
+
+
+def dump_front(meta: dict, body: str) -> str:
+    lines = ["---"] + [f"{k}: {v}" for k, v in meta.items()] + ["---", ""]
+    return "\n".join(lines) + body.lstrip("\n")
+
+
+def sections(body: str) -> dict:
+    """Split '## Heading' sections. Keys are lower-cased headings."""
+    out, current, buf = {}, None, []
+    for line in body.splitlines():
+        if line.startswith("## "):
+            if current is not None:
+                out[current] = "\n".join(buf).strip("\n")
+            current, buf = line[3:].strip().lower(), []
+        elif current is not None:
+            buf.append(line)
+    if current is not None:
+        out[current] = "\n".join(buf).strip("\n")
+    return out
+
+
+# Sections whose words go public. Everything else (notes, sources, spec
+# paths) is internal and is not linted for dates.
+PUBLIC_SECTIONS = ("post", "comment", "first comment", "poll question", "poll options",
+                   "article", "visual text", "ebook")
+
+
+def public_text(body: str) -> dict:
+    sec = sections(body)
+    return {k: v for k, v in sec.items() if k in PUBLIC_SECTIONS and v.strip()}
+
+
+def normalise(text: str) -> str:
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = [ln.rstrip() for ln in text.split("\n")]
+    return "\n".join(lines).strip()
+
+
+def sha(text: Optional[str]) -> str:
+    if text is None or not normalise(text):
+        return ""
+    return hashlib.sha256(normalise(text).encode("utf-8")).hexdigest()
+
+
+def find_items(root: pathlib.Path) -> list[pathlib.Path]:
+    return sorted(root.glob("weeks/*/items/*.md"))
+
+
+def find_item(root: pathlib.Path, item_id: str) -> Optional[pathlib.Path]:
+    for path in find_items(root):
+        if path.stem.lower() == item_id.lower():
+            return path
+    return None
+
+
+def read_item(path: pathlib.Path) -> tuple[dict, str]:
+    return parse_front(path.read_text(encoding="utf-8"))
+
+
+def write_item(path: pathlib.Path, meta: dict, body: str) -> None:
+    path.write_text(dump_front(meta, body), encoding="utf-8")
+
+
+def item_hashes(body: str) -> dict:
+    sec = sections(body)
+    return {
+        "post_sha": sha(sec.get("post") or sec.get("comment") or sec.get("poll question") or sec.get("article")),
+        "comment_sha": sha(sec.get("first comment")),
+        "full_sha": sha(json.dumps(public_text(body), sort_keys=True)),
+    }
+
+
+# ---------------------------------------------------------------- approvals
+
+def approvals(root: pathlib.Path) -> list[dict]:
+    path = root / APPROVALS
+    if not path.is_file():
+        return []
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line:
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return out
+
+
+def active_approval(root: pathlib.Path, item_id: str) -> Optional[dict]:
+    """Latest approve/revoke record for an item; None if revoked or absent."""
+    latest = None
+    for rec in approvals(root):
+        if rec.get("id", "").lower() == item_id.lower():
+            latest = rec
+    if latest and latest.get("action") == "approve":
+        return latest
+    return None
+
+
+def append_approval(root: pathlib.Path, record: dict) -> None:
+    root.mkdir(parents=True, exist_ok=True)
+    record = {"ts": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"), **record}
+    with (root / APPROVALS).open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record, sort_keys=True) + "\n")
+
+
+def approved_by_hash(root: pathlib.Path, post_sha: str) -> Optional[dict]:
+    """Find an active item approval whose approved post text has this hash."""
+    if not post_sha:
+        return None
+    ids = {rec.get("id") for rec in approvals(root) if rec.get("post_sha") == post_sha}
+    for item_id in ids:
+        rec = active_approval(root, item_id)
+        if rec and rec.get("post_sha") == post_sha:
+            return rec
+    return None
+
+
+def plan_path(root: pathlib.Path, week: str) -> pathlib.Path:
+    return root / "weeks" / week / "plan.md"
+
+
+def plan_gate_on(root: pathlib.Path) -> bool:
+    return bool(load_profile(root)["workflow"]["gates"].get("plan", True))
+
+
+def plan_approved(root: pathlib.Path, week: str) -> bool:
+    if not plan_gate_on(root):
+        return True
+    plan = plan_path(root, week)
+    if not plan.is_file():
+        return False
+    rec = active_approval(root, f"plan-{week}")
+    return bool(rec and rec.get("post_sha") == sha(plan.read_text(encoding="utf-8")))

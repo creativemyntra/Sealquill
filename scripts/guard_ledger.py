@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""PreToolUse hook: agents can't write the approval ledger or loosen the rules.
+
+Matched tools: Write, Edit, MultiEdit, NotebookEdit, Bash.
+
+Blocked targets:
+  approvals.jsonl                     only the approval hook writes it
+  profile.json                        the owner's name and rule switches
+  any file inside the installed plugin (rules.json, hooks.json, scripts)
+  denylist.txt (removing names)       an agent may add names, never edit or
+                                      overwrite the file
+
+The owner changes these files themselves, outside an agent session.
+"""
+from __future__ import annotations
+
+import json
+import pathlib
+import re
+import sys
+
+PROTECTED = re.compile(r"approvals\.jsonl|(?:^|/)profile\.json$|linkedin-content-workflow/config/rules\.json|"
+                       r"linkedin-content-workflow/hooks/hooks\.json|(?:^|/)hooks\.json$")
+PLUGIN_ROOT = pathlib.Path(__file__).resolve().parent.parent
+RUN_SCRIPT = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + re.escape(str(PLUGIN_ROOT)) +
+                        r"/scripts/[\w-]+\.py[\"']?")
+DENYLIST = re.compile(r"(?:^|/)denylist\.txt$")
+BASH_WRITE = re.compile(r"(?:>|>>|\btee\b|\bsed\s+-i|\bmv\b|\bcp\b|\brm\b|\btruncate\b|\bpython3?\b|"
+                        r"\bperl\b|\bdd\b|\bln\b|\bchmod\b|\bawk\b.*>)")
+
+
+def deny(reason: str) -> None:
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                             "permissionDecision": "deny",
+                                             "permissionDecisionReason": "[ledger guard] " + reason}}))
+
+
+def inside_plugin(path: str) -> bool:
+    if not path:
+        return False
+    try:
+        pathlib.Path(path).resolve().relative_to(PLUGIN_ROOT)
+        return True
+    except (ValueError, OSError):
+        return False
+
+
+def main() -> int:
+    try:
+        event = json.load(sys.stdin)
+    except json.JSONDecodeError:
+        return 0
+    tool = event.get("tool_name", "")
+    data = event.get("tool_input") or {}
+    if tool == "Bash":
+        cmd = data.get("command", "")
+        # Running the plugin's own scripts is fine; writing into the plugin is not.
+        rest = RUN_SCRIPT.sub(" ", cmd)
+        if (re.search(r"approvals\.jsonl|profile\.json|config/rules\.json|hooks/hooks\.json", rest)
+                or str(PLUGIN_ROOT) in rest) and BASH_WRITE.search(rest):
+            deny("This command could change the approval ledger or the rule files. "
+                 "Approvals come only from the owner typing 'approve <ITEM-ID>'.")
+            return 0
+        if re.search(r"denylist\.txt", cmd) and re.search(r"(?<!>)>(?!>)|\bsed\s+-i|\brm\b|\bmv\b|\btruncate\b", cmd):
+            deny("Agents may append names to denylist.txt (>>) but not overwrite or remove it.")
+        return 0
+    path = str(data.get("file_path") or data.get("notebook_path") or "").replace("\\", "/")
+    if PROTECTED.search(path) or inside_plugin(path):
+        deny(f"{path} is protected. Approvals come only from the owner's own 'approve <ITEM-ID>' "
+             "message, and the profile and rule files are theirs to change.")
+    elif DENYLIST.search(path) and tool != "Write":
+        deny("Agents may not edit denylist.txt in place. The owner edits it.")
+    elif DENYLIST.search(path) and tool == "Write":
+        deny("Agents may not overwrite denylist.txt. Append a name with >> or ask the owner.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

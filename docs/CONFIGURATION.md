@@ -1,0 +1,93 @@
+# Configuration
+
+All configuration is per user and lives in the state folder. The plugin's own
+files hold only defaults and templates.
+
+## Where the state folder is
+
+`LINKEDIN_STATE_DIR` if set, otherwise `./linkedin-state` in the folder where
+you start Claude Code. Keep it out of version control.
+
+```text
+linkedin-state/
+  profile.json        owner, connectors, pillars, workflow plan, routines, rule switches
+  voice-profile.md    how you write
+  story-bank.md       material your posts draw on
+  denylist.txt        names that must never appear
+  approvals.jsonl     approval ledger (written only by the approval hook)
+  post-log.md         one row per published item
+  learnings.md        Keep, Stop, Test
+  watch/upcoming.md   upcoming releases and events
+  weeks/<monday>/     research, plan, items, reviews, visuals
+  memory/             items.jsonl, digest.md, notes.md
+```
+
+`/setup` creates these from `config/templates/`.
+
+## profile.json
+
+| Key | Set by | Meaning |
+| --- | --- | --- |
+| `owner_name` | `/setup profile` | Shown in messages and the memory digest |
+| `linkedin_url` | `/setup profile` | Your profile, used to pull your posts |
+| `timezone` | `/setup profile` | For posting times |
+| `connectors.scheduler` | `/setup connectors` | `publora` or `none` |
+| `connectors.scraper` | `/setup connectors` | `apify` or `none` |
+| `focus`, `pillars` | `/setup pillars` | Main focus and content pillars |
+| `workflow.posts_per_week`, `days`, `times` | `/setup workflow` | Posting plan |
+| `workflow.publish_channel` | `/setup workflow` | `publora` or `manual` |
+| `workflow.gates.plan` | you type `gate plan on\|off` | Plan approval before drafting |
+| `workflow.gates.learnings` | you type `gate learnings on\|off` | Your OK before learnings become rules |
+| `workflow.gates.text` | fixed | Always on |
+| `routines` | `/setup routines` | Which scheduled runs you chose |
+| `rules.<group>` | you type `rule <group> on\|off` | `dates`, `quantities`, `banned_phrases`, `em_dash`, `replace_people` |
+| `rules.hashtags` | you type `hashtags <min> <max>` | Allowed hashtag range |
+| `rules.extra_banned_phrases` | `/setup` (phrases) | Your own banned phrases; can only add |
+| `setup` | the wizard | Which setup sections are done |
+
+Agents can't edit `profile.json`. The wizard can change your profile and
+workflow answers but never the rule switches or gates; those change only when
+you type the line yourself, and each change is recorded in the approval
+ledger.
+
+## denylist.txt
+
+One name per line; lines starting with `#` are comments. Put in anything
+that must never appear in a post: an employer, clients, products, colleagues,
+private project names. Matching ignores case. Publishing is blocked while
+this file is missing, so even "none" needs `/setup names --none`.
+
+Agents may append a name; they can't remove one or rewrite the file.
+
+## Content rules
+
+On for every owner: AI-signature phrasing (`banned_phrases`), the blocked
+names in `denylist.txt`, a source for every claim, and your typed approval of
+the finished text before anything is scheduled or handed over. The approval
+can't be turned off.
+
+Off until you turn them on: `dates` (no dates or timing words), `quantities`
+(no counts, figures or durations), `em_dash` and `replace_people` (no lines
+that say people can be replaced). Type `rule <name> on` to switch one on.
+
+`config/rules.json` in the plugin holds the word lists and patterns behind
+each rule group. To change them for everyone, open a pull request (see
+[CONTRIBUTING](../CONTRIBUTING.md)). To change them for yourself, use the
+switches and `extra_banned_phrases` above.
+
+## Connectors
+
+| Connector | Adds | Without it |
+| --- | --- | --- |
+| Publora | Schedules approved posts with one image | The publisher hands you the final text and image |
+| Apify (LinkedIn profile posts) | Pulls your posts for the voice profile and engagement for the reach review | Paste posts and numbers in yourself |
+
+Impressions aren't available from either; paste them in for the reach
+review if you want them logged.
+
+## Environment variables
+
+| Variable | Use |
+| --- | --- |
+| `LINKEDIN_STATE_DIR` | Where the state folder is |
+| `CLAUDE_PLUGIN_ROOT` | Set by Claude Code for hooks and commands |
