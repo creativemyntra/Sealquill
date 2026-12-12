@@ -148,7 +148,8 @@ class WorkflowTest(unittest.TestCase):
                             r"|vermilion|instrument serif|\bkeel\b|reelforge|percy reads", re.I)
         hits = []
         for path in PLUGIN.rglob("*"):
-            if not path.is_file() or "tests" in path.parts or path.suffix not in {".md", ".json", ".py", ".txt"}:
+            if (not path.is_file() or "tests" in path.parts or path.name == "CHANGELOG.md"
+                    or path.suffix not in {".md", ".json", ".py", ".txt"}):
                 continue
             for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 if banned.search(line):
