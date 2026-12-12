@@ -19,6 +19,10 @@ All notable changes to this plugin. The format follows
   checked. The scraper is an optional extra when deep research is on; if it
   fails, the run finishes on the free results and says why. The trend-scout
   check enforces all of this.
+- Voice from your own posts: `/setup voice` builds the voice profile from
+  pasted posts, posts found with web search, or the scraper if connected, and
+  records how many. With fewer than 5 posts, the short interview must fill
+  the story bank before the voice counts as ready.
 - Optional draft stop: `gate draft on`, then `approve drafts <monday>` before
   visuals and the review pack.
 - Manual publishing makes no scheduler call; scheduled runs

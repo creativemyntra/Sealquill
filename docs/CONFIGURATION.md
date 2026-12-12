@@ -41,6 +41,7 @@ linkedin-state/
 | `workflow.requested_stops` | `/setup choices` | The stops you asked for; the health check warns if a gate doesn't match |
 | `workflow.slots.trending`, `slots.upcoming` | `/setup choices` | Weekly main trending post and upcoming watch, on or off |
 | `workflow.start` | `/setup choices` | `on-demand` or `scheduled` |
+| `voice.posts`, `voice.source`, `voice.interview` | `/setup voice` | How many past posts the voice came from and where; under 5 posts the interview is required |
 | `research.depth` | `/setup choices` | `free` (web search) or `deep` (adds the scraper) |
 | `analytics.source`, `analytics.chrome` | `/setup chrome` | Where the weekly review gets your numbers: `chrome`, `paste` or `scraper` |
 | `workflow.gates.learnings` | you type `gate learnings on\|off` | Your OK before learnings become rules |

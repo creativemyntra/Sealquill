@@ -59,18 +59,36 @@ connector, tell them where they connect it in their Claude settings.
 
 ### 3. voice
 
-Goal: a filled-in `voice-profile.md` in the state folder. Pick one route with
-the owner:
+Goal: a filled-in `voice-profile.md` built from the owner's own posts, plus a
+short interview when they have fewer than 5 posts.
 
-- From their posts: with Apify, pull their recent LinkedIn posts (ask for the
-  profile URL if it isn't saved). Without Apify, ask them to paste a few posts.
-- Interview: if the `linkedin-skills` plugin is installed, use its
-  `linkedin-interviewer` skill for the voice questions.
+1. Collect their past posts, in this order:
+   - Pasted: ask them to paste posts they wrote (their own, not shares).
+   - Found by search: with web search, look for their public posts
+     (`site:linkedin.com/posts` with their name, or their profile URL). Show
+     what you found and keep only posts they confirm are theirs.
+   - Scraper: only if the scraper is connected, pull their recent posts.
+2. Build the voice from those posts: sentence rhythm, openers and closers they
+   actually use, words they use, words to avoid, emoji and hashtag habits, who
+   they write for. Write only what the posts show; mark guesses as guesses.
+   Mark it `status: filled`.
+3. Record how many posts it came from:
 
-Then fill the template sections: sentence rhythm, openers and closers they
-actually use, words they use, words to avoid, emoji and hashtag habits, who
-they write for, and hard rules in their own words. Mark it `status: filled`.
-Write only what their posts or answers show; mark guesses as guesses.
+```bash
+python3 -I "$W" voice --posts 10 --source pasted    # pasted | search | scraper
+```
+
+4. Fewer than 5 posts: run the short interview (stories, positions, practical
+   cases, hard rules in their own words). Use `linkedin-interviewer` from the
+   `linkedin-skills` plugin if it's installed, or ask a few short questions.
+   Fill `story-bank.md` from the answers, then:
+
+```bash
+python3 -I "$W" voice --interview-done
+```
+
+   With 5 or more posts the interview is optional; offer it for stories and
+   opinions.
 
 ```bash
 python3 -I "$W" voice --check

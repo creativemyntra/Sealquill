@@ -414,6 +414,45 @@ class WorkflowTest(unittest.TestCase):
         out = self.research_check(research_md(scraper="skipped: no scraper tool in this session"))
         self.assertEqual(out.returncode, 0, out.stdout)
 
+    # ---------------------------------------------------------- PR 4: voice
+    def fill_state_file(self, name):
+        (self.root / name).write_text("status: filled\n" + "Real answers from the owner. " * 20, encoding="utf-8")
+
+    def test_r8_enough_posts_build_the_voice_and_the_interview_is_optional(self):
+        self.fill_state_file("voice-profile.md")
+        self.assertEqual(self.wizard("voice", "--posts", "10", "--source", "pasted").returncode, 0)
+        out = self.wizard("voice", "--check")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertIn("voice ready", self.wizard("doctor").stdout)
+
+    def test_r8_no_posts_means_the_interview_is_required(self):
+        self.fill_state_file("voice-profile.md")
+        self.assertEqual(self.wizard("voice", "--posts", "0", "--source", "pasted").returncode, 0)
+        out = self.wizard("voice", "--check")
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("interview is needed", out.stdout)
+        # The interview has to fill the story bank before it counts.
+        self.assertEqual(self.wizard("voice", "--interview-done").returncode, 1)
+        self.fill_state_file("story-bank.md")
+        self.assertEqual(self.wizard("voice", "--interview-done").returncode, 0)
+        self.assertEqual(self.wizard("voice", "--check").returncode, 0)
+
+    def test_r8_four_posts_is_below_the_threshold(self):
+        self.fill_state_file("voice-profile.md")
+        out = self.wizard("voice", "--posts", "4", "--source", "search")
+        self.assertIn("run the short interview", out.stdout)
+        self.assertEqual(self.wizard("voice", "--check").returncode, 1)
+        self.assertEqual(self.wizard("voice", "--posts", "5", "--source", "search").returncode, 0)
+        self.assertEqual(self.wizard("voice", "--check").returncode, 0)
+
+    def test_r8_voice_needs_a_post_count_and_the_scraper_only_when_connected(self):
+        self.fill_state_file("voice-profile.md")
+        out = self.wizard("voice", "--check")
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("how many past posts", out.stdout)
+        self.assertEqual(self.wizard("connectors", "--scheduler", "none", "--scraper", "none").returncode, 0)
+        self.assertEqual(self.wizard("voice", "--posts", "8", "--source", "scraper").returncode, 2)
+
     # ---------------------------------------------------------- handoffs
     def test_handoff_checks(self):
         self.assertEqual(self.cli("check", "trend-scout", "--week", WEEK).returncode, 1)

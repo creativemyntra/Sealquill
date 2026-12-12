@@ -7,7 +7,10 @@ Every command writes only to the local state folder (LINKEDIN_STATE_DIR, else
     setup_wizard.py status                      which setup sections are done
     setup_wizard.py profile --owner NAME [--linkedin-url URL] [--timezone TZ]
     setup_wizard.py connectors --scheduler publora|none --scraper apify|none
-    setup_wizard.py voice --check               is voice-profile.md filled in?
+    setup_wizard.py voice --posts N --source pasted|search|scraper
+                                                how many past posts the voice came from
+    setup_wizard.py voice --interview-done      the short interview filled the story bank
+    setup_wizard.py voice --check               is the voice ready (filled, and from enough posts or the interview)?
     setup_wizard.py story --check               is story-bank.md started?
     setup_wizard.py names --add NAME [--add NAME ...] | --none
     setup_wizard.py pillars --focus TEXT --pillar TEXT [--pillar TEXT ...]
@@ -86,13 +89,31 @@ def filled(path: pathlib.Path) -> bool:
     return not TEMPLATE_MARK.search(text) and len(text.strip()) > 200
 
 
+VOICE_MIN_POSTS = 5
+
+
+def voice_problem(root: pathlib.Path) -> str:
+    """Why the voice isn't ready yet, or '' when it is (R8)."""
+    if not filled(root / "voice-profile.md"):
+        return ("voice-profile.md still looks like the template. Fill it in, then change "
+                "'status: template' to 'status: filled'.")
+    voice = wf_state.load_profile(root).get("voice", {})
+    posts = voice.get("posts")
+    if posts is None:
+        return "Say how many past posts the voice came from: voice --posts N --source pasted|search|scraper."
+    if posts < VOICE_MIN_POSTS and not voice.get("interview"):
+        return (f"The voice came from {posts} post(s), fewer than {VOICE_MIN_POSTS}, so the short interview "
+                "is needed. Run it, fill story-bank.md, then: voice --interview-done.")
+    return ""
+
+
 def section_state(root: pathlib.Path) -> dict:
     profile = wf_state.load_profile(root)
     done = profile.get("setup", {})
     return {
         "profile": bool(profile["owner_name"]),
         "connectors": bool(profile["connectors"].get("scheduler") and profile["connectors"].get("scraper")),
-        "voice": filled(root / "voice-profile.md"),
+        "voice": not voice_problem(root),
         "story": filled(root / "story-bank.md"),
         "names": (root / "denylist.txt").is_file(),
         "pillars": bool(profile.get("focus") and profile.get("pillars")),
@@ -165,6 +186,42 @@ def cmd_check_file(name: str):
               "to 'status: filled'.")
         return 1
     return run
+
+
+def cmd_voice(root, args) -> int:
+    ensure_state(root)
+    if args.posts is not None:
+        if args.posts < 0:
+            print("The number of posts can't be negative.", file=sys.stderr)
+            return 2
+        if args.source == "scraper" and wf_state.load_profile(root)["connectors"].get("scraper") != "apify":
+            print("The scraper isn't connected. Paste posts, or find them with web search.", file=sys.stderr)
+            return 2
+
+        def set_posts(p):
+            p.setdefault("voice", {}).update({"posts": args.posts, "source": args.source})
+        save(root, set_posts)
+        if args.posts < VOICE_MIN_POSTS:
+            print(f"Saved: {args.posts} post(s) from {args.source}. That's fewer than {VOICE_MIN_POSTS}, so "
+                  "run the short interview next (stories, positions, practical cases) and fill story-bank.md.")
+        else:
+            print(f"Saved: {args.posts} posts from {args.source}. The voice comes from these posts; "
+                  "the interview is optional and adds stories and opinions.")
+        return 0
+    if args.interview_done:
+        if not filled(root / "story-bank.md"):
+            print("story-bank.md is still the template. Fill it from the interview answers first.", file=sys.stderr)
+            return 1
+        save(root, lambda p: p.setdefault("voice", {}).update({"interview": True}))
+        print("Recorded: the interview is done and the story bank is filled.")
+        return 0
+    problem = voice_problem(root)
+    if problem:
+        print(problem)
+        return 1
+    save(root, lambda p: mark(p, "voice"))
+    print("The voice is ready.")
+    return 0
 
 
 def cmd_names(root, args) -> int:
@@ -399,7 +456,7 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
     add(state["profile"], "owner name set", profile["owner_name"])
     add((root / "denylist.txt").is_file(), "blocked-names list exists",
         "publishing stays blocked until it does")
-    add(state["voice"], "voice profile filled in", "", warn=True)
+    add(state["voice"], "voice ready (from enough posts, or the interview)", voice_problem(root), warn=True)
     add(state["story"], "story bank started", "", warn=True)
     add(state["pillars"], "focus and pillars set", "", warn=True)
     add(state["workflow"], "workflow plan set", "", warn=True)
@@ -462,9 +519,14 @@ def main(argv) -> int:
     c = sub.add_parser("connectors")
     c.add_argument("--scheduler", choices=["publora", "none"], required=True)
     c.add_argument("--scraper", choices=["apify", "none"], required=True)
-    for name in ("voice", "story"):
-        v = sub.add_parser(name)
-        v.add_argument("--check", action="store_true", required=True)
+    v = sub.add_parser("voice")
+    vg = v.add_mutually_exclusive_group(required=True)
+    vg.add_argument("--check", action="store_true")
+    vg.add_argument("--posts", type=int)
+    vg.add_argument("--interview-done", action="store_true")
+    v.add_argument("--source", choices=["pasted", "search", "scraper"], default="pasted")
+    st = sub.add_parser("story")
+    st.add_argument("--check", action="store_true", required=True)
     n = sub.add_parser("names")
     g = n.add_mutually_exclusive_group(required=True)
     g.add_argument("--add", action="append")
@@ -499,7 +561,7 @@ def main(argv) -> int:
     args = p.parse_args(argv)
     root = wf_state.state_dir()
     handlers = {"status": cmd_status, "profile": cmd_profile, "connectors": cmd_connectors,
-                "voice": cmd_check_file("voice-profile.md"), "story": cmd_check_file("story-bank.md"),
+                "voice": cmd_voice, "story": cmd_check_file("story-bank.md"),
                 "names": cmd_names, "pillars": cmd_pillars, "phrases": cmd_phrases,
                 "workflow": cmd_workflow, "choices": cmd_choices,
                 "chrome": cmd_chrome, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}

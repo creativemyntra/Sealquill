@@ -100,6 +100,7 @@ PROFILE_DEFAULTS = {
     },
     # free = Claude's web search only; deep = also the optional LinkedIn scraper.
     "research": {"depth": "free"},
+    "voice": {"posts": None, "source": "", "interview": False},
     # Where the weekly review gets numbers: chrome (owner's signed-in browser),
     # paste (owner pastes them) or scraper (reactions and comments only).
     "analytics": {"source": "paste", "chrome": ""},
