@@ -35,6 +35,10 @@ next week. Don't post, schedule or comment anywhere.
 Read <STATE>/voice-profile.md, <STATE>/learnings.md, <STATE>/memory/digest.md
 and <STATE>/watch/upcoming.md. Find this week's main trending topic in the
 owner's focus from primary sources, and anything due soon on the watch list.
+Use web search for the web and for public LinkedIn posts
+(site:linkedin.com/posts). Use the scraper only if the profile turns deep
+research on; if it fails, finish on the free results and say it was skipped
+and why. List every source with its kind, link and the date checked.
 Write weeks/<monday>/research.md and weeks/<monday>/plan.md: an anchor slot,
 pillar slots and an upcoming slot if one is due, each with angle, hook,
 outline, close and visual idea. Don't repeat an angle listed in the digest.

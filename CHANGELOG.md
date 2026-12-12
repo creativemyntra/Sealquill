@@ -14,6 +14,11 @@ All notable changes to this plugin. The format follows
   choices and prints the `gate` lines to type; it never switches a stop.
 - `/setup chrome`: checks Claude in Chrome for the weekly review and saves
   where the numbers come from (chrome, paste or scraper).
+- Free research by default: every run searches the web and public LinkedIn
+  posts with web search, and lists each source with its kind, link and date
+  checked. The scraper is an optional extra when deep research is on; if it
+  fails, the run finishes on the free results and says why. The trend-scout
+  check enforces all of this.
 - Optional draft stop: `gate draft on`, then `approve drafts <monday>` before
   visuals and the review pack.
 - Manual publishing makes no scheduler call; scheduled runs

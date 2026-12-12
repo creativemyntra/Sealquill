@@ -48,8 +48,96 @@ STAGE_ITEM_STATUS = {
     "compliance-reviewer": ("designed", "reviewed"),
     "publisher": ("approved", "scheduled"),
 }
-RESEARCH_HEADINGS = ["## Anchor", "## Candidates", "## Sources checked"]
+RESEARCH_HEADINGS = ["## Research run", "## Anchor", "## Candidates", "## Sources checked"]
+SOURCE_KINDS = {"primary", "web", "linkedin", "scraper"}
 PLAN_HEADINGS = ["## Anchor post", "## Slots", "## Upcoming watch"]
+
+
+def _section(text: str, heading: str) -> str:
+    """The lines under a '## ' heading, up to the next '## ' heading."""
+    out, inside = [], False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = line.strip() == heading
+            continue
+        if inside:
+            out.append(line)
+    return "\n".join(out)
+
+
+def _run_line(run: str, label: str) -> str | None:
+    for line in run.splitlines():
+        body = line.strip().lstrip("-* ").strip()
+        if body.lower().startswith(label.lower() + ":"):
+            return body.split(":", 1)[1].strip()
+    return None
+
+
+def research_sources(text: str) -> list[dict]:
+    """Rows of the Sources checked table: source, kind, link, checked."""
+    rows = []
+    for line in _section(text, "## Sources checked").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if not line.strip().startswith("|") or len(cells) < 4:
+            continue
+        if cells[0].lower() == "source" or set(cells[0]) <= set("-: "):
+            continue
+        rows.append({"source": cells[0], "kind": cells[1].lower(), "link": cells[2], "checked": cells[3]})
+    return rows
+
+
+def research_problems(text: str, profile: dict) -> list[str]:
+    """R6 and R7: free sources by default, the scraper only as an extra, never silent."""
+    problems = []
+    run = _section(text, "## Research run")
+    rows = research_sources(text)
+    if not rows:
+        return problems + ["research.md lists no sources in the 'Sources checked' table"]
+    for row in rows:
+        name = row["source"] or "a source"
+        if row["kind"] not in SOURCE_KINDS:
+            problems.append(f"source '{name}' has kind '{row['kind']}' (use primary, web, linkedin or scraper)")
+        if not row["link"].startswith(("https://", "http://")):
+            problems.append(f"source '{name}' has no link")
+        try:
+            dt.date.fromisoformat(row["checked"])
+        except ValueError:
+            problems.append(f"source '{name}' has no date checked (YYYY-MM-DD)")
+    kinds = [r["kind"] for r in rows]
+    if not any(k in ("primary", "web") for k in kinds):
+        problems.append("no web sources: every run searches the web, scraper or not")
+    primary_links = {r["link"] for r in rows if r["kind"] == "primary"}
+    anchor = _section(text, "## Anchor")
+    if not any(link and link in anchor for link in primary_links):
+        problems.append("the anchor topic doesn't cite a primary source from the sources table")
+
+    if _run_line(run, "Web search") is None:
+        problems.append("'Research run' doesn't say the web search ran ('Web search: done')")
+    linkedin = _run_line(run, "LinkedIn")
+    if linkedin is None:
+        problems.append("'Research run' doesn't say what the LinkedIn search found ('LinkedIn: ...')")
+    elif "linkedin" not in kinds and "none" not in linkedin.lower():
+        problems.append("no LinkedIn sources listed: say 'LinkedIn: none found' if the search found none")
+
+    deep = profile.get("research", {}).get("depth") == "deep"
+    has_scraper = profile.get("connectors", {}).get("scraper") == "apify"
+    scraper = _run_line(run, "Scraper")
+    state, _, reason = (scraper or "").partition(":")
+    state, reason = state.strip().lower(), reason.strip()
+    if deep and has_scraper:
+        if state not in ("used", "skipped"):
+            problems.append("deep research is on: say 'Scraper: used' or 'Scraper: skipped: <reason>'")
+        elif state == "skipped" and not reason:
+            problems.append("the scraper was skipped, but research.md doesn't say why")
+    elif state == "used":
+        problems.append("research.md says the scraper was used, but the owner's setup has it off")
+    elif scraper is None:
+        problems.append("'Research run' doesn't say the scraper's state ('Scraper: off')")
+    if state == "used" and "scraper" not in kinds:
+        problems.append("the scraper was used, but no scraper results are in the sources table")
+    if state != "used" and "scraper" in kinds:
+        problems.append("scraper results are listed, but 'Scraper' doesn't say it was used")
+    return problems
 
 
 def cmd_init(root: pathlib.Path, _args) -> int:
@@ -164,8 +252,8 @@ def cmd_check(root, args) -> int:
         text = path.read_text(encoding="utf-8")
         heads = RESEARCH_HEADINGS if stage == "trend-scout" else PLAN_HEADINGS if stage == "content-strategist" else []
         problems += [f"{path.name} lacks '{h}'" for h in heads if h not in text]
-        if stage == "trend-scout" and "http" not in text:
-            problems.append("research.md cites no source links")
+        if stage == "trend-scout":
+            problems += research_problems(text, wf_state.load_profile(root))
     if stage == "content-strategist":
         items = sorted((root / "weeks" / week / "items").glob("*.md"))
         if not items:

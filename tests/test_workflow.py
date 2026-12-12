@@ -39,6 +39,26 @@ Which part of your week still lives only in your head?
 CLEAN_COMMENT = "The approval step stays with a person. More on how skills load: https://example.com/skills"
 
 
+PRIMARY = "https://example.com/announcement"
+
+
+def research_md(scraper="off", linkedin="1 post found", rows=None, anchor_link=PRIMARY):
+    """A research.md in the trend-research skill's format."""
+    rows = rows if rows is not None else [
+        ("Vendor announcement", "primary", PRIMARY, "2030-01-05"),
+        ("Analyst note", "web", "https://example.org/note", "2030-01-05"),
+        ("Public LinkedIn post", "linkedin", "https://www.linkedin.com/posts/someone_topic", "2030-01-05"),
+    ]
+    table = "\n".join(f"| {a} | {b} | {c} | {d} |" for a, b, c, d in rows)
+    return (
+        "# Research\n## Research run\n- Web search: done\n"
+        f"- LinkedIn: {linkedin}\n- Scraper: {scraper}\n"
+        f"## Anchor\nTopic, angle, {anchor_link}\n## Candidates\n| Topic | Angle |\n"
+        "## Sources checked\n| Source | Kind | Link | Checked |\n| --- | --- | --- | --- |\n"
+        f"{table}\n## Gaps\n"
+    )
+
+
 def run(script, *args, stdin=None, env=None):
     return subprocess.run([sys.executable, "-I", str(SCRIPTS / script), *args],
                           input=json.dumps(stdin) if isinstance(stdin, dict) else stdin,
@@ -320,12 +340,86 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(ledger("Bash", {"command": f"echo NewName >> {self.root}/denylist.txt"}), "allow")
         self.assertEqual(ledger("Write", {"file_path": str(self.item_path("W1"))}), "allow")
 
+    # ---------------------------------------------------------- PR 3: research
+    def research_check(self, text):
+        research = self.root / "weeks" / WEEK / "research.md"
+        research.parent.mkdir(parents=True, exist_ok=True)
+        research.write_text(text, encoding="utf-8")
+        return self.cli("check", "trend-scout", "--week", WEEK)
+
+    def deep_research_on(self):
+        profile = json.loads((self.root / "profile.json").read_text(encoding="utf-8"))
+        profile["connectors"]["scraper"] = "apify"
+        profile["research"] = {"depth": "deep"}
+        (self.root / "profile.json").write_text(json.dumps(profile), encoding="utf-8")
+
+    def test_r6_free_research_with_web_and_linkedin_sources(self):
+        out = self.research_check(research_md())
+        self.assertEqual(out.returncode, 0, out.stdout)
+
+    def test_r6_source_without_link_or_date_fails(self):
+        rows = [("Vendor announcement", "primary", PRIMARY, "2030-01-05"),
+                ("Blog", "web", "no link here", "2030-01-05"),
+                ("Forum", "web", "https://example.net/t", "")]
+        out = self.research_check(research_md(rows=rows, linkedin="none found"))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("'Blog' has no link", out.stdout)
+        self.assertIn("'Forum' has no date checked", out.stdout)
+
+    def test_r6_anchor_needs_a_primary_source(self):
+        rows = [("Analyst note", "web", "https://example.org/note", "2030-01-05")]
+        out = self.research_check(research_md(rows=rows, linkedin="none found",
+                                              anchor_link="https://example.org/note"))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("primary source", out.stdout)
+
+    def test_r6_no_linkedin_posts_found_is_said_and_web_only_passes(self):
+        rows = [("Vendor announcement", "primary", PRIMARY, "2030-01-05")]
+        self.assertEqual(self.research_check(research_md(rows=rows, linkedin="none found")).returncode, 0)
+        out = self.research_check(research_md(rows=rows, linkedin="searched"))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("LinkedIn: none found", out.stdout)
+
+    def test_r6_scraper_off_in_setup_cannot_be_used(self):
+        rows = [("Vendor announcement", "primary", PRIMARY, "2030-01-05"),
+                ("Scraped post", "scraper", "https://www.linkedin.com/posts/x", "2030-01-05")]
+        out = self.research_check(research_md(rows=rows, scraper="used", linkedin="none found"))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("setup has it off", out.stdout)
+
+    def test_r7_scraper_working_results_are_merged_with_web(self):
+        self.deep_research_on()
+        merged = [("Vendor announcement", "primary", PRIMARY, "2030-01-05"),
+                  ("Scraped post", "scraper", "https://www.linkedin.com/posts/x", "2030-01-05")]
+        self.assertEqual(self.research_check(research_md(rows=merged, scraper="used", linkedin="none found")).returncode, 0)
+        scraper_only = [("Scraped post", "scraper", "https://www.linkedin.com/posts/x", "2030-01-05")]
+        out = self.research_check(research_md(rows=scraper_only, scraper="used", linkedin="none found",
+                                              anchor_link="https://www.linkedin.com/posts/x"))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("no web sources", out.stdout)
+
+    def test_r7_scraper_error_finishes_on_free_results_with_a_reason(self):
+        self.deep_research_on()
+        ok = self.research_check(research_md(scraper="skipped: the scraper returned an error mid-run"))
+        self.assertEqual(ok.returncode, 0, ok.stdout)
+        out = self.research_check(research_md(scraper="skipped"))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("doesn't say why", out.stdout)
+        silent = self.research_check(research_md(scraper="off"))
+        self.assertEqual(silent.returncode, 1)
+        self.assertIn("deep research is on", silent.stdout)
+
+    def test_r7_scraper_missing_at_run_time_is_treated_as_off_with_a_note(self):
+        self.deep_research_on()
+        out = self.research_check(research_md(scraper="skipped: no scraper tool in this session"))
+        self.assertEqual(out.returncode, 0, out.stdout)
+
     # ---------------------------------------------------------- handoffs
     def test_handoff_checks(self):
         self.assertEqual(self.cli("check", "trend-scout", "--week", WEEK).returncode, 1)
         research = self.root / "weeks" / WEEK / "research.md"
         research.parent.mkdir(parents=True, exist_ok=True)
-        research.write_text("## Anchor\nx https://example.com\n## Candidates\n## Sources checked\n", encoding="utf-8")
+        research.write_text(research_md(), encoding="utf-8")
         self.assertEqual(self.cli("check", "trend-scout", "--week", WEEK).returncode, 0)
 
         self.write_plan()
