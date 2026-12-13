@@ -353,6 +353,22 @@ Scheduled runs never make pictures. Providers change models and prices, so the
 tool and model live in these settings, never in the plugin's code; run this
 step again to change them.
 
+#### Motion loops
+
+Single images also get a short MP4 loop by default. Ask if they want that
+(it is free); if not, turn it off. Run the check either way: motion needs
+ffmpeg, which the plugin calls but doesn't install. If it is missing, give
+them the install line for their system from the check and say that stills
+work without it. Installing it is their step on their own computer.
+
+```bash
+python3 -I "$W" motion --check
+python3 -I "$W" motion --off      # stills only
+python3 -I "$W" motion --on       # back on
+```
+
+The loop's feel follows the brand's motion pace (`brand --motion-pace`).
+
 ### 13. routines
 
 Optional scheduled runs, each with what it does. See `docs/ROUTINES.md` for

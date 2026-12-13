@@ -111,6 +111,9 @@ PROFILE_DEFAULTS = {
     # name of the environment variable that holds it.
     "images": {"tool": "none", "cost_note": "",
                "api": {"base_url": "", "model": "", "key_env": "LINKEDIN_IMAGE_API_KEY", "size": ""}},
+    # Motion loops for single images (MP4 made with ffmpeg, which is free). On by
+    # default; `/setup motion --off` keeps visuals as stills.
+    "motion": {"on": True},
     "routines": [],
     "setup": {},
     "rules": {

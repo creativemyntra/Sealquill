@@ -8,6 +8,7 @@ All notable changes to this plugin. The format follows
 
 ### Added
 
+- Motion loops: a single image also gets `<slug>.mp4`, a short loop (8 seconds by default, 6 to 15) that opens on the finished image, clears it to the backdrop, brings the elements in top to bottom at the brand's motion pace (`calm`, `steady` or `lively`) and holds the finished image to the end, plus `<slug>-poster.png`. Frames are drawn with Pillow and piped to ffmpeg (H.264); ffprobe checks the file against the new `config/video_limits.json`, and `motion.py check` checks any video. On by default (`/setup motion --on|--off|--check`); without ffmpeg the loop is skipped with an install hint and the health check warns.
 - Your own design skill: `/setup` asks whether you already have one, and `scripts/design_import.py stage --from PATH` brings it in as text and pictures (scripts kept as text, never run), listing any lines that reach beyond design. `approve design-skill <ID>` puts it into use in `<state>/design-skill/imported/`, where the visual designer reads it; a new brand guide keeps it, and `revoke design-skill <ID>` takes it out.
 - Image tools and the picture guard: `/setup images` picks where pictures
   come from (Canva or Figma when connected, an OpenAI-compatible image API

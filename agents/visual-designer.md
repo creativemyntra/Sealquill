@@ -64,13 +64,19 @@ For each item at `drafted` whose plan slot names a visual:
    Exit code 2 means the render stopped before drawing (bad brand file,
    missing font, carousel over nine pages): report the message to the owner,
    don't work around it.
+   For a single image with motion on (`setup_wizard.py motion --check`), the
+   same render writes `<slug>.mp4`, `<slug>-poster.png` and
+   `<slug>-motion.json`. If the video check fails, read its issues and render
+   again (a shorter loop with `--seconds`, or fewer elements). If ffmpeg is
+   missing the loop is skipped: tell the owner the install hint once and go on
+   with the still. Motion is free, so scheduled runs make loops too.
 3. If the owner has third-party references, run
    `python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/brand_kit.py" similar --image <png>` on each page.
    Exit 1 means it is too close to someone else's design: change the spacing,
    art, type or colour and render again.
 4. Look at the glance sheet: could someone in the owner's audience get the idea in two seconds on a
    phone? If not, simplify.
-5. Put the spec and output paths in `## Visual spec`, then
+5. Put the spec and output paths (the loop and poster too, when made) in `## Visual spec`, then
    `state_cli.py set-status <ID> designed`.
 
 Text-only items stay at `drafted`. Never put words on a visual that aren't in

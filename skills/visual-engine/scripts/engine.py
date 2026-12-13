@@ -293,16 +293,20 @@ class Page:
         })
 
     # ---- output
-    def render(self):
+    def render_backdrop(self):
+        """The page with its backdrop only: no picture, graphics or words (motion loops start here)."""
+        return self.render(backdrop_only=True)
+
+    def render(self, backdrop_only=False):
         S = SCALE
-        body = "".join(self.under) + "".join(self.pics) + "".join(self.svg)
+        body = "".join(self.under) + ("" if backdrop_only else "".join(self.pics) + "".join(self.svg))
         doc = (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
                f'width="{self.w * S}" height="{self.h * S}" '
                f'viewBox="0 0 {self.w} {self.h}"><rect width="100%" height="100%" fill="{self.bg}"/>{body}</svg>')
         png = cairosvg.svg2png(bytestring=doc.encode("utf-8"))
         img = Image.open(io.BytesIO(png)).convert("RGB")
         d = ImageDraw.Draw(img)
-        for op in self.text_ops:
+        for op in ([] if backdrop_only else self.text_ops):
             if op[0] == "line":
                 _, x, y, txt, role, size, color, tracking = op
                 f = font(role, size)

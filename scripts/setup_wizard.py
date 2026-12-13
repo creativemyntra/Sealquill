@@ -38,6 +38,9 @@ Every command writes only to the local state folder (LINKEDIN_STATE_DIR, else
                            [--base-url URL --model NAME --key-env VAR --size WxH]
                                                 where pictures come from; any tool but none needs
                                                 the owner's `approve images <REQ-ID>` per request
+    setup_wizard.py motion --on | --off | --check
+                                                motion loops for single images (on by default;
+                                                needs ffmpeg, which is free; stills work without it)
     setup_wizard.py routines --enable NAME[,NAME] | --none
     setup_wizard.py mark SECTION                record a section as done
     setup_wizard.py doctor                      health check (exit 1 on any FAIL)
@@ -70,6 +73,7 @@ import brand as brand_mod  # noqa: E402
 import refs as refs_mod  # noqa: E402
 import brand_kit  # noqa: E402
 import design_import  # noqa: E402
+import motion as motion_mod  # noqa: E402
 
 SECTIONS = ["profile", "connectors", "voice", "story", "names", "pillars", "workflow", "choices", "chrome",
             "refs", "brand", "images", "routines", "health"]
@@ -465,6 +469,34 @@ def images_rows(profile: dict) -> list:
     return rows
 
 
+def motion_row(profile: dict) -> tuple:
+    """Doctor row for motion loops (read only): (ok, check, detail)."""
+    if not (profile.get("motion") or {}).get("on", True):
+        return True, "motion loops", "off: visuals are stills (/setup motion --on to turn them on)"
+    if motion_mod.ffmpeg_path() and motion_mod.ffprobe_path():
+        return True, "motion loops", "on: ffmpeg found"
+    return False, "motion loops", "on, but ffmpeg is missing. " + motion_mod.INSTALL_HINT
+
+
+def cmd_motion(root, args) -> int:
+    ensure_state(root)
+    if args.check:
+        ok, _, detail = motion_row(wf_state.load_profile(root))
+        print(("PASS  " if ok else "WARN  ") + detail)
+        return 0 if ok else 1
+
+    def up(p):
+        p["motion"] = {"on": bool(args.on)}
+        mark(p, "motion")
+    profile = save(root, up)
+    ok, _, detail = motion_row(profile)
+    print(("Motion loops on. " if args.on else "Motion loops off. ") + detail)
+    if args.on:
+        print("Each approved single image also gets a short MP4 loop and its poster frame. "
+              "Carousels and ebooks stay as documents.")
+    return 0
+
+
 BRAND_COLORS = ("accent", "background", "text", "muted", "line", "surface")
 
 
@@ -785,6 +817,7 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
     add(*design_import_check(root), warn=True)
     for ok, check, detail, *warn in images_rows(profile):
         add(ok, check, detail, warn=bool(warn and warn[0]))
+    add(*motion_row(profile), warn=True)
     add(state["brand"], "brand step done",
         "" if state["brand"] else "visuals use the clean preset until you run /setup brand", warn=True)
 
@@ -927,6 +960,11 @@ def main(argv) -> int:
     im.add_argument("--model")
     im.add_argument("--key-env")
     im.add_argument("--size")
+    mo = sub.add_parser("motion")
+    mg = mo.add_mutually_exclusive_group(required=True)
+    mg.add_argument("--on", action="store_true")
+    mg.add_argument("--off", action="store_true")
+    mg.add_argument("--check", action="store_true")
     r = sub.add_parser("routines")
     rg = r.add_mutually_exclusive_group(required=True)
     rg.add_argument("--enable")
@@ -940,7 +978,7 @@ def main(argv) -> int:
                 "voice": cmd_voice, "story": cmd_check_file("story-bank.md"),
                 "names": cmd_names, "pillars": cmd_pillars, "phrases": cmd_phrases,
                 "workflow": cmd_workflow, "choices": cmd_choices,
-                "chrome": cmd_chrome, "brand": cmd_brand, "images": cmd_images, "refs": cmd_refs, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
+                "chrome": cmd_chrome, "brand": cmd_brand, "images": cmd_images, "motion": cmd_motion, "refs": cmd_refs, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
     return handlers[args.cmd](root, args)
 
 

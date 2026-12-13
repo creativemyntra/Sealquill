@@ -213,7 +213,17 @@ becomes `brand.json`, and the owner's own design skill is written to
 that skill on every run and checks finished visuals with
 `brand_kit.py similar`. The guard keeps agents out of the guide, the old
 versions and the design skill. The guide's motion panel shows the order
-elements enter as still frames; animated loops come in a later release.
+elements enter as still frames, and the renderer makes that order move.
+
+Motion loops: for a single image with `motion.on` (the default), the renderer
+compares the finished image with its backdrop, finds the elements row by row
+in reading order, and draws a loop that opens on the finished image, clears it
+to the backdrop, brings the elements in at the brand's pace and holds the
+finished image to the end. Frames are drawn with Pillow and piped to ffmpeg
+(H.264); ffprobe then checks the file against `config/video_limits.json`.
+Remotion was ruled out by its licence for a marketplace plugin. ffmpeg is
+called, never bundled: without it the still is used on its own. Loops cost
+nothing, so scheduled runs make them too.
 
 An owner who already has a design skill brings it in with
 `scripts/design_import.py stage --from PATH`: it is copied into

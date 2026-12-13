@@ -21,6 +21,8 @@ python3 -m pip install cairosvg pillow
 
 CairoSVG needs the system Cairo library (present on most Linux images; on a Mac `brew install cairo`). Run `/setup health` to check the libraries, the fonts and the brand file.
 
+Motion loops also need ffmpeg (free; macOS `brew install ffmpeg`, Debian or Ubuntu `sudo apt install ffmpeg`, Windows `winget install ffmpeg`). The plugin calls it and never bundles it. Without it, stills are made as usual and the loop is skipped with this hint.
+
 ## Brand
 
 The engine reads one brand, in this order:
@@ -81,7 +83,7 @@ kit, the templates, the guide and the logo beside it.
 ## Render
 
 ```bash
-python3 -I scripts/render.py <spec.json> <out_dir> [--name slug] [--brand brand.json] [--state linkedin-state]
+python3 -I scripts/render.py <spec.json> <out_dir> [--name slug] [--brand brand.json] [--state linkedin-state] [--motion | --no-motion] [--seconds N]
 ```
 
 Output in `out_dir`:
@@ -90,6 +92,17 @@ Output in `out_dir`:
 - `<slug>-qa.json`: the automated checks.
 
 Exit codes: 0 when every check passes, 1 when a QA check fails, 2 when the render stops before drawing (a bad brand file, a missing font, or a carousel over the page limit).
+
+## Motion loops
+
+For a single image, when `motion.on` is true in `profile.json` (the default), the render also writes:
+- `<slug>.mp4`: a loop (default 8 seconds, 30 frames a second, 1080 x 1350, H.264, no sound) that opens on the finished image, clears the elements back to the backdrop, brings them in one after another top to bottom, and holds the finished image to the end, so the loop has no jump. The running header and footer stay put. A tall element (a scene or picture) is wiped in from the top; a row of icon and label lifts in, left to right.
+- `<slug>-poster.png`: the finished image, which is also the loop's first frame.
+- `<slug>-motion.json`: the video check, or why the loop was skipped.
+
+The brand's `motion.pace` sets the feel: `calm` (slow, soft), `steady` or `lively` (quick, with a small settle). `--seconds N` changes the length inside the loop range; `--motion` or `--no-motion` overrides the profile for one render. Carousels and ebooks stay as documents.
+
+Every limit (LinkedIn's length, size, shape and frame rate, and the loop range) is in `config/video_limits.json`; `scripts/motion.py` checks the finished file against it with ffprobe, and a failed check makes the render exit 1. Check any video with `python3 -I scripts/motion.py check <file.mp4>`. A mostly still loop can come out under LinkedIn's minimum file size, so the encoder raises the quality until it is over it.
 
 ## How it draws
 
@@ -114,5 +127,5 @@ Exit codes: 0 when every check passes, 1 when a QA check fails, 2 when the rende
 
 ## Limits
 
-- Nothing is posted or scheduled from this skill.
+- Nothing is posted or scheduled from this skill. Posting a loop as a video comes with scheduler support for video; until then the owner can download the MP4 and post it by hand.
 - Words come from the approved post. No names from the owner's blocked list.

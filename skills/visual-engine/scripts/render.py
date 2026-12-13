@@ -2,17 +2,26 @@
 
 Usage:
   python3 -I render.py <spec.json> <out_dir> [--name slug] [--brand brand.json] [--state DIR]
+                       [--motion | --no-motion] [--seconds N]
 
-  --brand  a brand file to use instead of <state>/brand.json
-  --state  the workflow state folder (default: LINKEDIN_STATE_DIR, else ./linkedin-state);
-           its brand.json, profile.json rule switches and denylist.txt are used
+  --brand      a brand file to use instead of <state>/brand.json
+  --state      the workflow state folder (default: LINKEDIN_STATE_DIR, else ./linkedin-state);
+               its brand.json, profile.json rule switches and denylist.txt are used
+  --motion     make the motion loop for a single image even if profile.json has motion off
+  --no-motion  stills only, even if profile.json has motion on (the default)
+  --seconds    loop length, inside the loop range in config/video_limits.json (default there)
 
 Writes to out_dir:
   <slug>-p01.png ...        each page at full size (1080 x 1350, ebook 1240 x 1754)
   <slug>.pdf                carousel / ebook only: all pages in one PDF (a carousel is posted as a LinkedIn document)
   <slug>-sheet.png          360 px thumbnails of every page: the glance-test view
   <slug>-qa.json            the automated checks
+  single image, motion on:
+  <slug>.mp4                a short loop that brings the elements in, in the brand's motion pace
+  <slug>-poster.png         the still that opens and closes the loop (the video's poster frame)
+  <slug>-motion.json        the video check (ffprobe against config/video_limits.json), or why it was skipped
 Exit code 1 if any automated check fails, 2 if the spec, brand or fonts can't be used.
+Without ffmpeg the loop is skipped with an install hint and the still is used on its own.
 
 Spec shape: see ../references/spec-format.md
 
@@ -61,8 +70,10 @@ def main(argv):
         if skip:
             skip = False
             continue
-        if a in ("--name", "--brand", "--state"):
+        if a in ("--name", "--brand", "--state", "--seconds"):
             skip = True
+            continue
+        if a in ("--motion", "--no-motion"):
             continue
         args.append(a)
     if len(args) < 2:
@@ -127,7 +138,56 @@ def main(argv):
                      bg=engine.mix(engine.PAPER, engine.INK, 0.08))
     print(f"Brand: {engine.BRAND['source']} (preset {engine.BRAND['preset']})")
     ok = qa.report(results, os.path.join(out, f"{slug}-qa.json"))
+    if len(pages) == 1 and motion_wanted(argv, spec, qa):
+        ok = make_loop(page, images[0], out, slug, option(argv, "--seconds"), engine) and ok
     return 0 if ok else 1
+
+
+def motion_wanted(argv, spec, qa):
+    """Loops are for single images: on when profile.json says so (the default), or by flag."""
+    if "--no-motion" in argv:
+        return False
+    if spec.get("format") in ("carousel", "ebook") or any(
+            str(p.get("layout", "")).startswith("ebook") or p.get("layout") in CAROUSEL_LAYOUTS
+            for p in spec.get("pages") or []):
+        return False
+    if "--motion" in argv:
+        return True
+    wf = qa.lint_content.wf_state
+    return bool((wf.load_profile(wf.state_dir()).get("motion") or {}).get("on", True))
+
+
+def make_loop(page, still, out, slug, seconds, engine):
+    """Write <slug>.mp4, <slug>-poster.png and <slug>-motion.json. False if the video check fails."""
+    import motion
+    report = os.path.join(out, f"{slug}-motion.json")
+    pace = (engine.BRAND.get("motion") or {}).get("pace", "steady")
+    if not motion.ffmpeg_path() or not motion.ffprobe_path():
+        print(f"Motion: skipped. {motion.INSTALL_HINT}")
+        with open(report, "w", encoding="utf-8") as fh:
+            json.dump({"skipped": "ffmpeg is not installed", "hint": motion.INSTALL_HINT}, fh, indent=2)
+        return True
+    try:
+        secs = float(seconds) if seconds else None
+        result = motion.make(still, page.render_backdrop(), os.path.join(out, f"{slug}.mp4"), pace, secs)
+    except ValueError:
+        print("Motion: --seconds takes a number", file=sys.stderr)
+        return False
+    except motion.MotionError as exc:
+        print(f"Motion: FAIL  {exc}")
+        with open(report, "w", encoding="utf-8") as fh:
+            json.dump({"pass": False, "issues": [str(exc)]}, fh, indent=2)
+        return False
+    still.save(os.path.join(out, f"{slug}-poster.png"), optimize=True)
+    result["poster"] = f"{slug}-poster.png"
+    with open(report, "w", encoding="utf-8") as fh:
+        json.dump(result, fh, indent=2)
+    f = result["facts"]
+    print(("PASS" if result["pass"] else "FAIL") + f"  motion loop        {f['seconds']}s {f['fps']:g}fps "
+          f"{f['width']}x{f['height']} {f['bytes'] // 1024} KB, pace {pace}, {result['beats']} elements")
+    for i in result["issues"]:
+        print(f"      - {i}")
+    return result["pass"]
 
 
 if __name__ == "__main__":

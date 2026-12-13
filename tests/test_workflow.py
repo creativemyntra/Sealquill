@@ -792,11 +792,14 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("NOT recorded", self.prompt(f"approve {item}"))
 
     # ---------------------------------------------------------- R9, R11, R16: brand, visuals, health
-    def render(self, spec, *extra, env=None):
+    def render(self, spec, *extra, env=None, motion=False):
+        """motion=False adds --no-motion (fast stills); None leaves it to profile.json."""
         engine = PLUGIN / "skills" / "visual-engine" / "scripts" / "render.py"
         spec_path = pathlib.Path(self.tmp.name) / "spec.json"
         spec_path.write_text(json.dumps(spec), encoding="utf-8")
         out_dir = pathlib.Path(self.tmp.name) / "out"
+        if motion is False and "--motion" not in extra:
+            extra = (*extra, "--no-motion")
         return subprocess.run([sys.executable, "-I", str(engine), str(spec_path), str(out_dir),
                                "--state", str(self.root), *extra],
                               capture_output=True, text=True, env=env or self.env, timeout=300,
@@ -1899,6 +1902,111 @@ class WorkflowTest(unittest.TestCase):
         bad = self.images("generate", "--request", req2, env=env)
         self.assertIn("isn't a PNG", bad.stderr)
         self.assertIn("All approved pictures", self.images("generate", "--request", req2, env=env).stderr)
+
+
+    # ---------------------------------------------------------- design PR 6: motion loops
+    @staticmethod
+    def motion_mod():
+        sys.path.insert(0, str(PLUGIN / "skills" / "visual-engine" / "scripts"))
+        import motion
+        return motion
+
+    def need_ffmpeg(self):
+        import shutil
+        self.need_image_libs()
+        if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+            self.skipTest("ffmpeg is not installed")
+
+    def test_d8_loop_timeline_fits_and_holds_the_still(self):
+        m = self.motion_mod()
+        for pace in m.PACES:
+            t = m.plan(5, 8, 30, pace)
+            self.assertEqual(t["frames"], 240)
+            self.assertEqual(t["starts"], sorted(t["starts"]))
+            self.assertGreater(t["starts"][0], t["open"] + t["clear"])
+            # the finished still holds for at least a third of the loop
+            self.assertLessEqual(t["settled"], int(240 * 0.65) + 1)
+        calm, lively = m.plan(5, 8, 30, "calm"), m.plan(5, 8, 30, "lively")
+        self.assertGreater(calm["settled"], lively["settled"])
+        many = m.plan(9, 6, 30, "calm")  # squeezed to fit
+        self.assertLessEqual(many["settled"], many["frames"])
+        with self.assertRaises(m.MotionError):
+            m.plan(3, 8, 30, "fast")
+
+    def test_d8_video_check_uses_the_limits_file(self):
+        m = self.motion_mod()
+        lim = m.limits()
+        self.assertEqual(json.loads((PLUGIN / "config" / "video_limits.json").read_text(encoding="utf-8")), lim)
+        good = {"file": "t.mp4", "codec": "h264", "pix_fmt": "yuv420p", "width": 1080, "height": 1350,
+                "fps": 30.0, "seconds": 8.0, "bytes": 200_000, "audio": False}
+        self.assertTrue(m.check(good, lim, loop=True)["pass"])
+        for change, word in (({"codec": "vp9"}, "codec"), ({"seconds": 2.0}, "runs"), ({"seconds": 20.0}, "runs"),
+                             ({"bytes": 1000}, "bytes"), ({"fps": 5.0}, "frames a second"),
+                             ({"width": 1080, "height": 3000}, "shape"), ({"width": 1081}, "even"),
+                             ({"pix_fmt": "yuv444p"}, "pixel format")):
+            res = m.check({**good, **change}, lim, loop=True)
+            self.assertFalse(res["pass"], change)
+            self.assertTrue(any(word in i for i in res["issues"]), (change, res["issues"]))
+        # a 20 second video is fine for LinkedIn, just not as a loop
+        self.assertTrue(m.check({**good, "seconds": 20.0}, lim)["pass"])
+
+    def test_d8_single_image_gets_a_loop_and_poster(self):
+        self.need_ffmpeg()
+        out, out_dir = self.render(self.one_image(), motion=None)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("motion loop", out.stdout)
+        report = json.loads((out_dir / "t-motion.json").read_text(encoding="utf-8"))
+        self.assertTrue(report["pass"], report)
+        f = report["facts"]
+        self.assertEqual((f["codec"], f["width"], f["height"], f["audio"]), ("h264", 1080, 1350, False))
+        self.assertAlmostEqual(f["seconds"], 8.0, delta=0.1)
+        self.assertGreaterEqual(report["beats"], 2)
+        self.assertEqual((out_dir / "t-poster.png").read_bytes(), (out_dir / "t.png").read_bytes())
+        # the loop opens and ends on the finished image, so it has no jump
+        from PIL import Image, ImageChops, ImageStat
+        still = Image.open(out_dir / "t.png").convert("RGB")
+        for at, name in (("0", "first.png"), ("7.9", "last.png"), ("2.0", "mid.png")):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", at, "-i", str(out_dir / "t.mp4"), "-frames:v", "1",
+                            str(out_dir / name)], check=True, timeout=60)
+        diff = lambda n: sum(ImageStat.Stat(ImageChops.difference(  # noqa: E731
+            still, Image.open(out_dir / n).convert("RGB"))).mean) / 3
+        self.assertLess(diff("first.png"), 3)
+        self.assertLess(diff("last.png"), 3)
+        self.assertGreater(diff("mid.png"), diff("first.png") + 1)  # mid-loop, elements are still arriving
+        # a loop length outside the range is refused, and the still is still made
+        out, out_dir = self.render(self.one_image(), "--motion", "--seconds", "30")
+        self.assertEqual(out.returncode, 1)
+        self.assertTrue((out_dir / "t.png").is_file())
+        self.assertIn("6 to 15 seconds", out.stdout)
+
+    def test_d8_motion_follows_the_profile_switch_and_skips_documents(self):
+        self.need_image_libs()
+        self.assertEqual(self.wizard("motion", "--off").returncode, 0)
+        self.assertIs(json.loads((self.root / "profile.json").read_text(encoding="utf-8"))["motion"]["on"], False)
+        out, out_dir = self.render(self.one_image(), motion=None)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertFalse((out_dir / "t.mp4").exists())
+        self.assertFalse((out_dir / "t-motion.json").exists())
+        self.assertEqual(self.wizard("motion", "--on").returncode, 0)
+        pages = [{"layout": "point", "tag": "Point", "icon": "source", "title": "A *point*", "body": "One line."}] * 2
+        out, out_dir = self.render({"slug": "c", "format": "carousel", "pages": pages}, motion=None)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertFalse(list(out_dir.glob("*.mp4")))
+
+    def test_d8_without_ffmpeg_the_still_is_kept_and_setup_says_how_to_install(self):
+        self.need_image_libs()
+        env = {**self.env, "PATH": str(pathlib.Path(self.tmp.name) / "no-tools")}
+        out, out_dir = self.render(self.one_image(), env=env, motion=None)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Install ffmpeg", out.stdout)
+        self.assertTrue((out_dir / "t.png").is_file())
+        self.assertFalse((out_dir / "t.mp4").exists())
+        self.assertIn("skipped", json.loads((out_dir / "t-motion.json").read_text(encoding="utf-8")))
+        check = self.wizard("motion", "--check", env=env)
+        self.assertEqual(check.returncode, 1)
+        self.assertIn("brew install ffmpeg", check.stdout)
+        doctor = self.wizard("doctor", env=env)
+        self.assertIn("WARN  motion loops", doctor.stdout)
 
 
 if __name__ == "__main__":
