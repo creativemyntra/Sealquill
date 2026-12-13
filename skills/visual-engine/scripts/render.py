@@ -7,8 +7,9 @@ Usage:
   --brand      a brand file to use instead of <state>/brand.json
   --state      the workflow state folder (default: LINKEDIN_STATE_DIR, else ./linkedin-state);
                its brand.json, profile.json rule switches and denylist.txt are used
-  --motion     make the motion loop for a single image even if profile.json has motion off
+  --motion     make the motion loop (single image) or slide video (carousel) even if profile.json has motion off
   --no-motion  stills only, even if profile.json has motion on (the default)
+  --seconds N  loop length (6 to 15) or slide video length (20 to 45); fitted to the pages when left out
   --seconds    loop length, inside the loop range in config/video_limits.json (default there)
 
 Writes to out_dir:
@@ -16,6 +17,12 @@ Writes to out_dir:
   <slug>.pdf                carousel / ebook only: all pages in one PDF (a carousel is posted as a LinkedIn document)
   <slug>-sheet.png          360 px thumbnails of every page: the glance-test view
   <slug>-qa.json            the automated checks
+  carousel, motion on:
+  <slug>-slides.mp4         a slide video (20 to 45 seconds): each page swipes in, its elements arrive,
+                            it holds, and the video ends on the closing page; a marker along the
+                            bottom edge shows progress. This is the carousel the scheduler can take.
+  <slug>-slides-poster.png  the cover, for the video's thumbnail
+  <slug>-slides.json        the video check, or why it was skipped
   single image, motion on:
   <slug>.mp4                a short loop that brings the elements in, in the brand's motion pace
   <slug>-poster.png         the still that opens and closes the loop (the video's poster frame)
@@ -110,7 +117,7 @@ def main(argv):
     slug = option(argv, "--name") or spec.get("slug") or os.path.splitext(os.path.basename(args[0]))[0]
     rules, denylist = qa.content_rules(os.environ.get("LINKEDIN_STATE_DIR"))
     allow = tuple(w.lower() for w in spec.get("allow_words", []))
-    images, results = [], []
+    images, results, made = [], [], []
     pages = spec["pages"]
     try:
         for i, pg in enumerate(pages, 1):
@@ -121,6 +128,7 @@ def main(argv):
             pg.setdefault("name", f"{pg['layout']}" if len(pages) == 1 else f"{pg['layout']}-{i:02d}")
             page = layout(spec, pg, i if len(pages) > 1 else None)
             img = page.render()
+            made.append(page)
             path = os.path.join(out, f"{slug}-p{i:02d}.png" if len(pages) > 1 else f"{slug}.png")
             img.save(path, optimize=True)
             images.append(img)
@@ -138,18 +146,79 @@ def main(argv):
                      bg=engine.mix(engine.PAPER, engine.INK, 0.08))
     print(f"Brand: {engine.BRAND['source']} (preset {engine.BRAND['preset']})")
     ok = qa.report(results, os.path.join(out, f"{slug}-qa.json"))
-    if len(pages) == 1 and motion_wanted(argv, spec, qa):
-        ok = make_loop(page, images[0], out, slug, option(argv, "--seconds"), engine) and ok
+    if motion_wanted(argv, spec, qa):
+        if len(pages) == 1:
+            ok = make_loop(page, images[0], out, slug, option(argv, "--seconds"), engine) and ok
+        elif is_carousel(spec):
+            shots = list(zip(made, images))
+            if pages[0]["layout"] == "cover":   # the video's cover has no swipe cue
+                vc = LAYOUTS["cover"](spec, {**pages[0], "swipe_cue": False}, 1)
+                shots[0] = (vc, vc.render())
+            ok = make_slides(shots, spec, out, slug, option(argv, "--seconds"), engine) and ok
     return 0 if ok else 1
 
 
+def is_carousel(spec):
+    return spec.get("format") == "carousel" or any(p.get("layout") in CAROUSEL_LAYOUTS
+                                                   for p in spec.get("pages") or [])
+
+
+def skip_report(report, motion):
+    print(f"Motion: skipped. {motion.INSTALL_HINT}")
+    with open(report, "w", encoding="utf-8") as fh:
+        json.dump({"skipped": "ffmpeg is not installed", "hint": motion.INSTALL_HINT}, fh, indent=2)
+    return True
+
+
+def make_slides(shots, spec, out, slug, seconds, engine):
+    """Write <slug>-slides.mp4, its poster and <slug>-slides.json. False if the video check fails."""
+    import motion
+    report = os.path.join(out, f"{slug}-slides.json")
+    pace = (engine.BRAND.get("motion") or {}).get("pace", "steady")
+    if not motion.ffmpeg_path() or not motion.ffprobe_path():
+        return skip_report(report, motion)
+    frames = []
+    for page, img in shots:
+        bg = page.manifest["bg"]
+        dark = engine.luminance(bg) < 0.2
+        frames.append((img, page.render_backdrop(),
+                       {"fill": engine.readable(engine.SIGNAL, bg, 3.0),
+                        "track": engine.mix(bg, "#FFFFFF" if dark else "#000000", 0.14)}))
+    end = "close page"
+    if (spec["pages"][-1].get("layout") != "close"):
+        frames.append(frames[0])     # no closing page: the cover comes back as the end slide
+        end = "cover again"
+    try:
+        secs = float(seconds) if seconds else None
+        result = motion.make_slides(frames, os.path.join(out, f"{slug}-slides.mp4"), pace, secs,
+                                    margin=engine.M)
+    except ValueError:
+        print("Motion: --seconds takes a number", file=sys.stderr)
+        return False
+    except motion.MotionError as exc:
+        print(f"Motion: FAIL  {exc}")
+        with open(report, "w", encoding="utf-8") as fh:
+            json.dump({"pass": False, "issues": [str(exc)]}, fh, indent=2)
+        return False
+    shots[0][1].save(os.path.join(out, f"{slug}-slides-poster.png"), optimize=True)
+    result.update({"poster": f"{slug}-slides-poster.png", "end_slide": end})
+    with open(report, "w", encoding="utf-8") as fh:
+        json.dump(result, fh, indent=2)
+    f = result["facts"]
+    print(("PASS" if result["pass"] else "FAIL") + f"  slide video        {f['seconds']}s {f['fps']:g}fps "
+          f"{f['width']}x{f['height']} {f['bytes'] // 1024} KB, pace {pace}, ends on the {end}")
+    for i in result["issues"]:
+        print(f"      - {i}")
+    return result["pass"]
+
+
 def motion_wanted(argv, spec, qa):
-    """Loops are for single images: on when profile.json says so (the default), or by flag."""
+    """Loops (single images) and slide videos (carousels): on when profile.json says so (the
+    default), or by flag. Ebooks are documents and never move."""
     if "--no-motion" in argv:
         return False
-    if spec.get("format") in ("carousel", "ebook") or any(
-            str(p.get("layout", "")).startswith("ebook") or p.get("layout") in CAROUSEL_LAYOUTS
-            for p in spec.get("pages") or []):
+    if spec.get("format") == "ebook" or any(str(p.get("layout", "")).startswith("ebook")
+                                            for p in spec.get("pages") or []):
         return False
     if "--motion" in argv:
         return True
@@ -163,10 +232,7 @@ def make_loop(page, still, out, slug, seconds, engine):
     report = os.path.join(out, f"{slug}-motion.json")
     pace = (engine.BRAND.get("motion") or {}).get("pace", "steady")
     if not motion.ffmpeg_path() or not motion.ffprobe_path():
-        print(f"Motion: skipped. {motion.INSTALL_HINT}")
-        with open(report, "w", encoding="utf-8") as fh:
-            json.dump({"skipped": "ffmpeg is not installed", "hint": motion.INSTALL_HINT}, fh, indent=2)
-        return True
+        return skip_report(report, motion)
     try:
         secs = float(seconds) if seconds else None
         result = motion.make(still, page.render_backdrop(), os.path.join(out, f"{slug}.mp4"), pace, secs)

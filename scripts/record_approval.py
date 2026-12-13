@@ -77,12 +77,21 @@ def approve_item(root: pathlib.Path, item_id: str, session: str) -> str:
         return f"NOT recorded for {path.stem}: the rule check fails now.\n" + lint_content.format_report(report)
     if not report["denylist_found"]:
         return f"NOT recorded for {path.stem}: no denylist.txt in {root}, so names cannot be checked."
+    video = {}
+    if meta.get("video"):
+        vpath = wf_state.video_path(root, meta)
+        if not vpath or not vpath.is_file():
+            return (f"NOT recorded for {path.stem}: its video {meta['video']} is missing. Render it again "
+                    "or clear it with state_cli.py set-video --clear.")
+        video = {"video": meta["video"], "video_sha": wf_state.file_sha(vpath)}
     wf_state.append_approval(root, {"action": "approve", "kind": "item", "id": path.stem,
-                                    "type": meta.get("type", "post"), "session": session, **hashes})
+                                    "type": meta.get("type", "post"), "session": session, **hashes, **video})
     meta["status"] = "approved"
     meta["approved_sha"] = hashes["full_sha"][:16]
     wf_state.write_item(path, meta, body)
     note = f"Recorded {wf_state.owner_name(root)}'s approval of {path.stem} (text hash {hashes['post_sha'][:12]})."
+    if video:
+        note += f" The approval covers its video {pathlib.Path(video['video']).name}."
     if report["allowed"]:
         note += " Words allowed past the date and quantity check: " + ", ".join(report["allowed"]) + "."
     return note

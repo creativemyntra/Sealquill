@@ -54,7 +54,7 @@ linkedin-state/
 | `images.tool` | `/setup images` | Where pictures come from: `none` (code scenes, free), `canva`, `figma` or `api` |
 | `images.cost_note` | `/setup images` | What the tool charges, in your words; shown on every picture request |
 | `images.api.base_url`, `model`, `size`, `key_env` | `/setup images --tool api` | An OpenAI-compatible images endpoint (https), the model, the picture size and the NAME of the environment variable that holds the key. The key itself is never saved |
-| `motion.on` | `/setup motion --on\|--off` | Single images also get an MP4 loop and its poster frame. On by default; needs ffmpeg, stills work without it |
+| `motion.on` | `/setup motion --on\|--off` | Single images also get an MP4 loop and its poster frame, and carousels a slide video. On by default; needs ffmpeg, stills and PDFs work without it |
 | `routines` | `/setup routines` | Which scheduled runs you chose |
 | `rules.<group>` | you type `rule <group> on\|off` | `dates`, `quantities`, `banned_phrases`, `em_dash`, `replace_people` |
 | `rules.hashtags` | you type `hashtags <min> <max>` | Allowed hashtag range |
@@ -209,7 +209,8 @@ Scheduled runs never ask for or make pictures.
 `config/video_limits.json` (in the plugin, not the state folder) holds every
 video limit in one place: what LinkedIn accepts for an uploaded video (length,
 file size, shape, frame rate, codec) and the plugin's own range for motion
-loops (length, default length, frame rate). The renderer and
+loops (length, default length, frame rate) and for carousel slide videos
+(`slides`: shortest, longest, frame rate). The renderer and
 `skills/visual-engine/scripts/motion.py check` read it. LinkedIn can change its
 limits, so check them against its help pages and edit this file rather than
 the code.

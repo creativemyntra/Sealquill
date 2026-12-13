@@ -111,6 +111,8 @@ python3 -I "$S/state_cli.py" check post-writer --week 2026-12-14
 python3 -I "$S/state_cli.py" write-review W2026-12-14-01 --verdict pass --note "..."
 python3 -I "$S/state_cli.py" review-pack --week 2026-12-14
 python3 -I "$S/lint_content.py" <item.md>
+python3 -I "$S/state_cli.py" set-video W2026-12-14-01 visuals/deck-slides.mp4   # before review; approval covers it
+python3 -I "$S/state_cli.py" link-draft W2026-12-14-01 <postGroupId>              # after approval, before a video upload
 ```
 
 Each agent runs `check <its stage>` before it reports done. A stage that

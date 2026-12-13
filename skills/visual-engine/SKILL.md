@@ -100,9 +100,18 @@ For a single image, when `motion.on` is true in `profile.json` (the default), th
 - `<slug>-poster.png`: the finished image, which is also the loop's first frame.
 - `<slug>-motion.json`: the video check, or why the loop was skipped.
 
-The brand's `motion.pace` sets the feel: `calm` (slow, soft), `steady` or `lively` (quick, with a small settle). `--seconds N` changes the length inside the loop range; `--motion` or `--no-motion` overrides the profile for one render. Carousels and ebooks stay as documents.
+The brand's `motion.pace` sets the feel: `calm` (slow, soft), `steady` or `lively` (quick, with a small settle). `--seconds N` changes the length inside the loop range; `--motion` or `--no-motion` overrides the profile for one render. Ebooks stay as documents; carousels also get a slide video (below).
 
 Every limit (LinkedIn's length, size, shape and frame rate, and the loop range) is in `config/video_limits.json`; `scripts/motion.py` checks the finished file against it with ffprobe, and a failed check makes the render exit 1. Check any video with `python3 -I scripts/motion.py check <file.mp4>`. A mostly still loop can come out under LinkedIn's minimum file size, so the encoder raises the quality until it is over it.
+
+## Slide videos
+
+For a carousel with motion on, the render also writes:
+- `<slug>-slides.mp4`: a slide video (20 to 45 seconds, 30 frames a second, 1080 x 1350, H.264, no sound). It opens on the finished cover (so the first frame works as the thumbnail), then each page pushes in from the right, its elements arrive in reading order at the brand's pace and it holds before the next swipe. A thin progress marker along the bottom edge shows one segment per page. It ends on the closing page, or on the cover again when the deck has no closing page.
+- `<slug>-slides-poster.png`: the cover as the video shows it (without the swipe cue).
+- `<slug>-slides.json`: the video check, the pace, the seconds per page and the end slide, or why it was skipped.
+
+The length follows the pace (seconds per page from `motion.pace`) and is stretched or squeezed into the slides range in `config/video_limits.json`; `--seconds N` asks for a length inside it. A deck too long to give each page its time at that range stops with exit 1 and says so. The PDF carousel is always made too.
 
 ## How it draws
 
@@ -127,5 +136,5 @@ Every limit (LinkedIn's length, size, shape and frame rate, and the loop range) 
 
 ## Limits
 
-- Nothing is posted or scheduled from this skill. Posting a loop as a video comes with scheduler support for video; until then the owner can download the MP4 and post it by hand.
+- Nothing is posted or scheduled from this skill. A video goes to the scheduler only when it is attached to the item with `state_cli.py set-video` before review, so the owner's approval covers that exact file; otherwise the owner can download the MP4 and post it by hand.
 - Words come from the approved post. No names from the owner's blocked list.

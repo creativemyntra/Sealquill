@@ -145,9 +145,10 @@ def cover(spec, pg, n=None):
         scenes.strip(p, M + 50, sy, W - 2 * M - 100, [tuple(a) for a in pg["strip"]], size=210, label_size=22)
     if pg.get("sub"):
         p.para(M, (196 + hh + 110 + 370) if pg.get("strip") else 1040, pg["sub"], W - 2 * M - 200, "sans_m", 36, p.c["INK"], kind="body", leading=1.25)
-    # swipe cue
-    p.text(W - M - 96, 1166, "SWIPE", "mono", 22, p.c["INK"], kind="meta", anchor="ra", tracking=3)
-    scenes._arrow(p, W - M - 80, 1180, W - M, 1180, p.c["INK"], 4)
+    # swipe cue (left off the slide video's cover, where nobody swipes)
+    if pg.get("swipe_cue", True):
+        p.text(W - M - 96, 1166, "SWIPE", "mono", 22, p.c["INK"], kind="meta", anchor="ra", tracking=3)
+        scenes._arrow(p, W - M - 80, 1180, W - M, 1180, p.c["INK"], 4)
     return p
 
 

@@ -225,6 +225,16 @@ Remotion was ruled out by its licence for a marketplace plugin. ffmpeg is
 called, never bundled: without it the still is used on its own. Loops cost
 nothing, so scheduled runs make them too.
 
+Slide videos: a carousel with motion on also becomes a 20 to 45 second
+video, so it can be scheduled (the scheduler takes video, not PDF). The same
+element finder animates each page; pages push in from the right, a progress
+marker tracks the deck, and the video opens on the finished cover and ends
+on the closing page. A video reaches the scheduler only through
+`state_cli.py set-video` before review: the approval records the file's hash,
+and the publish hook refuses a carousel with no video, a PDF or picture in
+its place, an upload under another file name, and a video changed after
+approval. The PDF stays the manual hand-over.
+
 An owner who already has a design skill brings it in with
 `scripts/design_import.py stage --from PATH`: it is copied into
 `<state>/brand/imports/<ID>/` (text and pictures only; scripts kept as text,

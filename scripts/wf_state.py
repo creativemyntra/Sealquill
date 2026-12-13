@@ -60,8 +60,10 @@ TRANSITIONS = {
 }
 
 ITEM_TYPES = {"post", "poll", "article", "carousel", "ebook", "comment"}
-# Types Publora cannot carry; the publisher hands these to the owner.
+# Types Publora cannot carry; the publisher hands these to the owner. A carousel with a
+# checked slide video (state_cli.py set-video) is the exception: the video can be scheduled.
 MANUAL_TYPES = {"poll", "article", "carousel", "ebook"}
+VIDEO_TYPES = {"post", "carousel"}
 
 APPROVALS = "approvals.jsonl"
 
@@ -269,6 +271,35 @@ def item_hashes(body: str) -> dict:
         "comment_sha": sha(sec.get("first comment")),
         "full_sha": sha(json.dumps(public_text(body), sort_keys=True)),
     }
+
+
+def video_path(root: pathlib.Path, meta: dict) -> Optional[pathlib.Path]:
+    """The item's video file (a slide video or loop set with set-video), or None."""
+    name = str(meta.get("video") or "").strip()
+    if not name:
+        return None
+    path = pathlib.Path(name)
+    return path if path.is_absolute() else root / path
+
+
+def file_sha(path: pathlib.Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def video_problem(root: pathlib.Path, meta: dict, rec: Optional[dict]) -> str:
+    """Why the item's video can't go out under this approval, or ''."""
+    if not rec or not rec.get("video_sha"):
+        return "the approval doesn't include a video"
+    path = video_path(root, meta)
+    if not path or not path.is_file():
+        return "the approved video file is missing"
+    if file_sha(path) != rec["video_sha"]:
+        return "the video changed after it was approved"
+    return ""
 
 
 # ---------------------------------------------------------------- approvals

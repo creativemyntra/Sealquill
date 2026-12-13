@@ -1988,10 +1988,12 @@ class WorkflowTest(unittest.TestCase):
         self.assertFalse((out_dir / "t.mp4").exists())
         self.assertFalse((out_dir / "t-motion.json").exists())
         self.assertEqual(self.wizard("motion", "--on").returncode, 0)
-        pages = [{"layout": "point", "tag": "Point", "icon": "source", "title": "A *point*", "body": "One line."}] * 2
-        out, out_dir = self.render({"slug": "c", "format": "carousel", "pages": pages}, motion=None)
+        cover = {"layout": "ebook_cover", "series": "FIELD GUIDE", "title": "A *guide*", "subtitle": "One line",
+                 "illustration": ["source", "risk", "signoff"], "tag": "Guide"}
+        out, out_dir = self.render({"slug": "e", "format": "ebook", "pages": [cover, cover]}, motion=None)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        self.assertFalse(list(out_dir.glob("*.mp4")))
+        self.assertTrue((out_dir / "e.pdf").is_file())
+        self.assertFalse(list(out_dir.glob("*.mp4")))   # an ebook is a document and never moves
 
     def test_d8_without_ffmpeg_the_still_is_kept_and_setup_says_how_to_install(self):
         self.need_image_libs()
@@ -2007,6 +2009,192 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("brew install ffmpeg", check.stdout)
         doctor = self.wizard("doctor", env=env)
         self.assertIn("WARN  motion loops", doctor.stdout)
+
+
+    # ------------------------------------------------------------ D9 slide videos
+    CAROUSEL = {"slug": "deck", "format": "carousel", "pages": [
+        {"layout": "cover", "kicker": "Review", "headline": "Check the draft *first*",
+         "strip": [["source", "SOURCES"], ["risk", "RISKS"], ["signoff", "SIGN-OFF"]], "sub": "A review habit"},
+        {"layout": "point", "tag": "Sources", "icon": "source", "title": "Trace each *claim*", "body": "One line."},
+        {"layout": "close", "tag": "Your turn", "question": "What do you check first?", "prompt": "Tell me below"}]}
+
+    def test_d9_slide_plan_fits_the_slides_range(self):
+        m = self.motion_mod()
+        lim = m.limits()
+        lo, hi = lim["slides"]["min_seconds"], lim["slides"]["max_seconds"]
+        short = m.slide_plan(2, "steady")
+        self.assertAlmostEqual(short["seconds"], lo, places=2)       # a short deck is stretched
+        for pace in m.PACES:
+            long_ = m.slide_plan(10, pace)                           # nine pages plus a returning cover
+            self.assertLessEqual(long_["seconds"], hi + 0.01)
+            self.assertGreaterEqual(long_["each"], m.PACES[pace]["enter"] + m.SWIPE + 1.2)
+        with self.assertRaises(m.MotionError):
+            m.slide_plan(4, "steady", seconds=60)
+        with self.assertRaises(m.MotionError):
+            m.slide_plan(1, "steady")
+        with self.assertRaises(m.MotionError):
+            m.slide_plan(4, "jumpy")
+        facts = {"file": "x.mp4", "codec": "h264", "pix_fmt": "yuv420p", "width": 1080, "height": 1350,
+                 "fps": 30.0, "seconds": 12.0, "bytes": 200000, "audio": False}
+        self.assertFalse(m.check(facts, lim, kind="slides")["pass"])  # too short for a slide video
+        self.assertTrue(m.check(facts, lim, kind="loop")["pass"])
+
+    def test_d9_carousel_gets_a_slide_video_that_opens_on_the_cover(self):
+        self.need_ffmpeg()
+        from PIL import Image, ImageChops
+        out, out_dir = self.render(self.CAROUSEL, "--motion")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("PASS  slide video", out.stdout)
+        report = json.loads((out_dir / "deck-slides.json").read_text(encoding="utf-8"))
+        self.assertTrue(report["pass"], report)
+        self.assertEqual(report["end_slide"], "close page")
+        lim = self.motion_mod().limits()["slides"]
+        self.assertTrue(lim["min_seconds"] - 0.1 <= report["facts"]["seconds"] <= lim["max_seconds"] + 0.1)
+        self.assertTrue((out_dir / "deck.pdf").is_file())            # the PDF carousel is still made
+        poster = Image.open(out_dir / "deck-slides-poster.png").convert("RGB")
+        page1 = Image.open(out_dir / "deck-p01.png").convert("RGB")
+        self.assertIsNotNone(ImageChops.difference(poster, page1).getbbox())  # no swipe cue on the video cover
+        first = pathlib.Path(self.tmp.name) / "first.png"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(out_dir / "deck-slides.mp4"), "-frames:v", "1",
+                        str(first)], check=True, timeout=60)
+        diff = ImageChops.difference(Image.open(first).convert("RGB").crop((0, 0, 1080, 1280)),
+                                     poster.crop((0, 0, 1080, 1280))).convert("L")
+        from PIL import ImageStat
+        self.assertLess(ImageStat.Stat(diff).mean[0], 6)      # first frame is the finished cover
+        # no closing page: the cover comes back as the end slide
+        no_close = {**self.CAROUSEL, "slug": "open", "pages": self.CAROUSEL["pages"][:2]}
+        out, out_dir = self.render(no_close, "--motion")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(json.loads((out_dir / "open-slides.json").read_text(encoding="utf-8"))["end_slide"],
+                         "cover again")
+        out, _ = self.render(self.CAROUSEL, "--motion", "--seconds", "60")
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("20 to 45 seconds", out.stdout)
+
+    def test_d9_carousel_without_ffmpeg_keeps_the_pdf(self):
+        self.need_image_libs()
+        env = {**self.env, "PATH": str(pathlib.Path(self.tmp.name) / "no-tools")}
+        out, out_dir = self.render(self.CAROUSEL, "--motion", env=env)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertTrue((out_dir / "deck.pdf").is_file())
+        self.assertIn("skipped", json.loads((out_dir / "deck-slides.json").read_text(encoding="utf-8")))
+
+    def fake_video(self, name="deck-slides.mp4", passing=True):
+        folder = self.root / "visuals"
+        folder.mkdir(parents=True, exist_ok=True)
+        video = folder / name
+        video.write_bytes(b"\x00\x00\x00\x18ftypmp42" + os.urandom(2048))
+        video.with_suffix(".json").write_text(json.dumps(
+            {"pass": passing, "issues": [] if passing else ["runs 12.0 seconds; allowed 20 to 45"],
+             "facts": {"file": name}}), encoding="utf-8")
+        return video
+
+    def approved_carousel(self, with_video=True):
+        self.wizard("connectors", "--scheduler", "publora", "--scraper", "none")
+        self.assertEqual(self.wizard("choices", "--stops", "plan,final", "--publish", "auto").returncode, 0)
+        item = self.new_item(type_="carousel", slot="anchor")
+        self.write_plan()
+        self.prompt(f"approve plan {WEEK}")
+        text = CLEAN_POST.replace("drift", "wander")
+        self.fill(item, post=text)
+        video = self.fake_video() if with_video else None
+        steps = [("set-status", item, "drafted")]
+        if with_video:
+            steps.append(("set-video", item, str(video)))
+        steps += [("write-review", item, "--verdict", "pass", "--note", "ok"), ("set-status", item, "reviewed")]
+        for step in steps:
+            out = self.cli(*step)
+            self.assertEqual(out.returncode, 0, out.stderr)
+        if with_video:
+            pack = self.cli("review-pack", "--week", WEEK)
+            self.assertEqual(pack.returncode, 0, pack.stderr)
+            self.assertIn("### Video", pack.stdout)
+            self.assertIn("approving this item approves this video too", pack.stdout)
+        note = self.prompt(f"approve {item}")
+        self.assertIn("Recorded", note)
+        return item, text, video, note
+
+    def test_d9_set_video_needs_a_passing_check_and_switches_the_carousel_to_the_scheduler(self):
+        item = self.new_item(type_="carousel", slot="anchor")
+        bad = self.fake_video("bad-slides.mp4", passing=False)
+        out = self.cli("set-video", item, str(bad))
+        self.assertEqual(out.returncode, 3)
+        self.assertIn("20 to 45", out.stderr)
+        self.assertEqual(self.cli("set-video", item, str(self.root / "nope.mp4")).returncode, 2)
+        good = self.fake_video()
+        out = self.cli("set-video", item, str(good))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        meta, _ = self.read_meta(item)
+        self.assertEqual(meta["video"], "visuals/deck-slides.mp4")
+        self.assertEqual(meta["channel"], "publora")
+        self.assertEqual(self.cli("set-video", item, "--clear").returncode, 0)
+        meta, _ = self.read_meta(item)
+        self.assertNotIn("video", meta)
+        self.assertEqual(meta["channel"], "manual")
+        poll = self.new_item(type_="poll", slot="pillar")
+        self.assertEqual(self.cli("set-video", poll, str(good)).returncode, 3)
+
+    def read_meta(self, item):
+        sys.path.insert(0, str(SCRIPTS))
+        import wf_state
+        return wf_state.read_item(self.item_path(item))
+
+    def test_d9_approved_slide_video_can_be_scheduled_and_nothing_else_can(self):
+        item, text, video, note = self.approved_carousel()
+        self.assertIn("covers its video deck-slides.mp4", note)
+        when = {"content": text, "platforms": ["x"], "scheduledTime": "2030-01-08T03:00:00Z"}
+        ok = {**when, "mediaUrls": ["https://cdn.example.com/deck-slides.mp4"]}
+        self.assertEqual(self.guard("mcp__Publora__create_post", ok)[0], "allow")
+        for media in ([], ["https://cdn.example.com/deck.pdf"], ["https://cdn.example.com/cover.png"]):
+            decision, reason = self.guard("mcp__Publora__create_post", {**when, "mediaUrls": media})
+            self.assertEqual(decision, "deny", media)
+        # the local upload path: draft, link, upload the approved file by name, finish, schedule
+        draft = {"content": text, "platforms": ["x"]}
+        self.assertEqual(self.guard("mcp__Publora__create_post", draft)[0], "allow")
+        upload = {"postGroupId": "pg_deck", "fileName": "deck-slides.mp4", "contentType": "video/mp4",
+                  "type": "video"}
+        self.assertIn("link-draft", self.guard("mcp__Publora__get_upload_url", upload)[1])
+        self.assertEqual(self.cli("link-draft", item, "pg_deck").returncode, 0)
+        self.assertEqual(self.guard("mcp__Publora__get_upload_url", upload)[0], "allow")
+        wrong = {**upload, "fileName": "other.mp4"}
+        self.assertIn("deck-slides.mp4", self.guard("mcp__Publora__get_upload_url", wrong)[1])
+        self.assertEqual(self.guard("mcp__Publora__complete_media", {"mediaId": "m1"})[0], "allow")
+        sched = {"postGroupId": "pg_deck", "status": "scheduled", "scheduledTime": "2030-01-08T03:00:00Z"}
+        self.assertEqual(self.guard("mcp__Publora__update_post", sched)[0], "allow")
+        self.assertEqual(self.cli("set-status", item, "scheduled", "--publora-id", "pg_deck").returncode, 0)
+        # a changed video file is no longer the approved one
+        video.write_bytes(video.read_bytes() + b"edit")
+        decision, reason = self.guard("mcp__Publora__update_post", sched)
+        self.assertEqual(decision, "deny")
+        self.assertIn("changed after it was approved", reason)
+        self.assertEqual(self.guard("mcp__Publora__create_post", ok)[0], "deny")
+        self.assertEqual(self.guard("mcp__Publora__get_upload_url", upload)[0], "deny")
+
+    def test_d9_carousel_without_a_video_still_goes_manual(self):
+        item, text, _, note = self.approved_carousel(with_video=False)
+        self.assertNotIn("video", note)
+        ok = {"content": text, "platforms": ["x"], "scheduledTime": "2030-01-08T03:00:00Z",
+              "mediaUrls": ["https://cdn.example.com/deck-slides.mp4"]}
+        decision, reason = self.guard("mcp__Publora__create_post", ok)
+        self.assertEqual(decision, "deny")
+        self.assertIn("manual hand-over", reason)
+        out = self.cli("set-status", item, "scheduled", "--publora-id", "pg_x")
+        self.assertEqual(out.returncode, 3)
+        self.assertIn("goes manual", out.stderr)
+        self.assertEqual(self.cli("set-status", item, "manual").returncode, 0)
+
+    def test_d9_video_uploads_and_media_finishing_stop_in_scheduled_runs(self):
+        item, _, _, _ = self.approved_carousel()
+        self.assertEqual(self.cli("link-draft", item, "pg_deck").returncode, 0)
+        env = {**self.env, "LINKEDIN_RUN_MODE": "scheduled"}
+        upload = {"postGroupId": "pg_deck", "fileName": "deck-slides.mp4", "contentType": "video/mp4",
+                  "type": "video"}
+        for tool, data in (("mcp__Publora__get_upload_url", upload), ("mcp__Publora__complete_media", {"mediaId": "m"})):
+            res = run("guard_publish.py", stdin={"tool_name": tool, "tool_input": data, "cwd": self.tmp.name}, env=env)
+            self.assertIn("scheduled run", res.stdout)
+        # the approval no longer matches once the item is revoked
+        self.prompt(f"revoke {item}")
+        self.assertEqual(self.cli("link-draft", item, "pg_other").returncode, 3)
 
 
 if __name__ == "__main__":

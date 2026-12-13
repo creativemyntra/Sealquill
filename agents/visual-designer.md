@@ -70,6 +70,15 @@ For each item at `drafted` whose plan slot names a visual:
    again (a shorter loop with `--seconds`, or fewer elements). If ffmpeg is
    missing the loop is skipped: tell the owner the install hint once and go on
    with the still. Motion is free, so scheduled runs make loops too.
+   For a carousel with motion on, the same render also writes
+   `<slug>-slides.mp4` (a slide video of about 20 to 45 seconds that opens on
+   the cover, swipes through each page with a progress marker and ends on the
+   closing page, or the cover again), `<slug>-slides-poster.png` and
+   `<slug>-slides.json`. The PDF is made as before. A failed check exits 1:
+   fewer pages, `--seconds`, or a calmer pace fixes most. To let the scheduler
+   post the carousel, attach the video with
+   `state_cli.py set-video <ID> <slug>-slides.mp4` before review (it reads the
+   check beside the file); the owner's approval then covers that video.
 3. If the owner has third-party references, run
    `python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/brand_kit.py" similar --image <png>` on each page.
    Exit 1 means it is too close to someone else's design: change the spacing,

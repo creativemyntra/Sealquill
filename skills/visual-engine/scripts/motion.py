@@ -12,10 +12,17 @@ called, never bundled: without it there is no video and the still is used on its
 Every limit comes from config/video_limits.json, and ffprobe checks the finished file
 against it.
 
+Slide videos (carousels): the video opens on the finished cover (the first frame is the
+thumbnail), then each page arrives with a swipe, its elements come in the same way as in
+a loop, it holds long enough to read, and the video ends on the closing page (or on the
+cover again when there is no closing page). A thin marker along the bottom edge shows
+how far through the video the viewer is. The length is fitted to the slides-range in
+config/video_limits.json.
+
 Usage:
-  python3 -I motion.py check <file.mp4> [--loop]   check any video against the limits
-  python3 -I motion.py limits                      print the limits in use
-Loops are made by render.py (--motion), which has the still and the backdrop.
+  python3 -I motion.py check <file.mp4> [--loop | --slides]   check any video against the limits
+  python3 -I motion.py limits                                 print the limits in use
+Loops and slide videos are made by render.py (--motion), which has the stills and backdrops.
 """
 import json
 import math
@@ -31,9 +38,12 @@ LIMITS_FILE = HERE.parents[2] / "config" / "video_limits.json"
 # Pace: how far apart elements start, how long each takes to arrive, how far it rises,
 # and the easing. Calm is slow and soft, lively is quick with a small settle.
 PACES = {
-    "calm": {"stagger": 0.42, "enter": 0.95, "rise": 18, "ease": "cubic", "clear": 0.7, "open": 1.4},
-    "steady": {"stagger": 0.28, "enter": 0.7, "rise": 26, "ease": "cubic", "clear": 0.55, "open": 1.1},
-    "lively": {"stagger": 0.17, "enter": 0.5, "rise": 34, "ease": "back", "clear": 0.4, "open": 0.8},
+    "calm": {"stagger": 0.42, "enter": 0.95, "rise": 18, "ease": "cubic", "clear": 0.7, "open": 1.4,
+             "slide": 5.2},
+    "steady": {"stagger": 0.28, "enter": 0.7, "rise": 26, "ease": "cubic", "clear": 0.55, "open": 1.1,
+               "slide": 4.5},
+    "lively": {"stagger": 0.17, "enter": 0.5, "rise": 34, "ease": "back", "clear": 0.4, "open": 0.8,
+               "slide": 3.8},
 }
 FURNITURE = 140     # px from the top and bottom edge: header and footer bands stay put
 MERGE_GAP = 14      # rows closer than this belong to one element
@@ -167,11 +177,16 @@ def columns(mask, top, bot, w):
     return [tuple(c) for c in merged] or [(0, w)]
 
 
-class Loop:
-    """Draws the frames of one loop from a still and its backdrop."""
+class Scene:
+    """One page's elements and how they arrive: shared by loops and slide videos.
 
-    def __init__(self, full, base, seconds, fps, pace="steady"):
+    rest is the backdrop with the header and footer on it; draw(i) is the page i frames
+    after the first entrance starts (the finished still once every element has arrived)."""
+
+    def __init__(self, full, base, fps, pace="steady", stagger=None):
         from PIL import ImageFilter
+        if pace not in PACES:
+            raise MotionError(f"pace must be one of {', '.join(PACES)}")
         self.full = full.convert("RGB")
         self.base = base.convert("RGB")
         if self.full.size != self.base.size:
@@ -179,22 +194,26 @@ class Loop:
         self.moving, self.fixed, mask = bands(self.full, self.base)
         self.mask = mask.filter(ImageFilter.MaxFilter(3))
         w = self.full.width
-        # the backdrop with the header and footer on it: the state between clear and entrances
         self.rest = self.base.copy()
         for top, bot in self.fixed:
             self._paste(self.rest, (0, top, w, bot), 0, 1.0)
-        self.t = plan(len(self.moving), seconds, fps, pace)
-        self.seconds, self.fps, self.pace = seconds, fps, pace
-        delay = max(1, int(round(COL_DELAY * fps)))
+        p = PACES[pace]
+        self.fps, self.pace = fps, pace
+        self.enter = max(2, int(round(p["enter"] * fps)))
+        self.rise, self.ease = p["rise"], p["ease"]
+        stagger = max(1, int(round(p["stagger"] * fps))) if stagger is None else stagger
+        self.place([i * stagger for i in range(len(self.moving))])
+
+    def place(self, starts):
+        """Set when each band starts (in frames); columns of one band follow each other."""
+        w = self.full.width
+        delay = max(1, int(round(COL_DELAY * self.fps)))
         self.pieces = []
-        for (top, bot), s in zip(self.moving, self.t["starts"]):
+        for (top, bot), s in zip(self.moving, starts):
             kind = "wipe" if bot - top > TALL else "rise"
             for j, (x0, x1) in enumerate(columns(self.mask, top, bot, w)):
                 self.pieces.append({"box": (x0, top, x1, bot), "start": s + j * delay, "kind": kind})
-        if self.pieces:
-            self.t["settled"] = max(p["start"] for p in self.pieces) + self.t["enter"]
-        if self.t["settled"] > self.t["frames"] - 1:
-            raise MotionError(f"{len(self.moving)} elements don't fit in {seconds} seconds; use a longer loop")
+        self.settled = (max(p["start"] for p in self.pieces) + self.enter) if self.pieces else 0
 
     def _paste(self, canvas, box, dy, alpha, reveal=None):
         x0, top, x1, bot = box
@@ -206,6 +225,44 @@ class Loop:
             m = m.point(lambda v: int(v * alpha))
         canvas.paste(crop, (x0, top + int(round(dy))), m)
 
+    def draw(self, i):
+        if i >= self.settled:
+            return self.full
+        if i < 0:
+            return self.rest
+        canvas = self.rest.copy()
+        for piece in self.pieces:
+            s = piece["start"]
+            if i < s:
+                continue
+            p = (i - s) / self.enter
+            if p >= 1:
+                self._paste(canvas, piece["box"], 0, 1.0)
+                continue
+            e = ease(p, self.ease)
+            alpha = min(1.0, ease(p * 1.4, "cubic"))
+            if piece["kind"] == "wipe":
+                self._paste(canvas, piece["box"], (1 - e) * self.rise * 0.5, alpha, reveal=ease(p, "cubic"))
+            else:
+                self._paste(canvas, piece["box"], (1 - e) * self.rise, alpha)
+        return canvas
+
+
+class Loop:
+    """Draws the frames of one loop from a still and its backdrop."""
+
+    def __init__(self, full, base, seconds, fps, pace="steady"):
+        self.scene = Scene(full, base, fps, pace)
+        self.full, self.rest = self.scene.full, self.scene.rest
+        self.moving, self.fixed = self.scene.moving, self.scene.fixed
+        self.t = plan(len(self.moving), seconds, fps, pace)
+        self.seconds, self.fps, self.pace = seconds, fps, pace
+        self.scene.place(self.t["starts"])
+        if self.scene.pieces:
+            self.t["settled"] = self.scene.settled
+        if self.t["settled"] > self.t["frames"] - 1:
+            raise MotionError(f"{len(self.moving)} elements don't fit in {seconds} seconds; use a longer loop")
+
     def frame(self, i):
         t = self.t
         from PIL import Image
@@ -214,22 +271,7 @@ class Loop:
         if i < t["open"] + t["clear"]:
             k = ease((i - t["open"] + 1) / t["clear"], "cubic")
             return Image.blend(self.full, self.rest, k)
-        canvas = self.rest.copy()
-        for piece in self.pieces:
-            s = piece["start"]
-            if i < s:
-                continue
-            p = (i - s) / t["enter"]
-            if p >= 1:
-                self._paste(canvas, piece["box"], 0, 1.0)
-                continue
-            e = ease(p, t["ease"])
-            alpha = min(1.0, ease(p * 1.4, "cubic"))
-            if piece["kind"] == "wipe":
-                self._paste(canvas, piece["box"], (1 - e) * t["rise"] * 0.5, alpha, reveal=ease(p, "cubic"))
-            else:
-                self._paste(canvas, piece["box"], (1 - e) * t["rise"], alpha)
-        return canvas
+        return self.scene.draw(i)
 
     def frames(self):
         last_id, last = None, None
@@ -240,24 +282,161 @@ class Loop:
             yield last
 
     def write(self, out, crf=CRF_STEPS[0]):
-        ff = ffmpeg_path()
-        if not ff:
-            raise MotionError("ffmpeg is not installed. " + INSTALL_HINT)
-        w, h = self.full.size
-        cmd = [ff, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}",
-               "-r", str(self.fps), "-i", "-", "-an", "-c:v", "libx264", "-preset", "medium",
-               "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-        try:
-            for data in self.frames():
-                proc.stdin.write(data)
-            proc.stdin.close()
-        except BrokenPipeError:
-            pass
-        err = proc.stderr.read().decode("utf-8", "replace")
-        proc.stderr.close()
-        if proc.wait() != 0:
-            raise MotionError("ffmpeg could not make the video: " + (err.strip()[-400:] or "no message"))
+        encode(self.frames(), self.full.size, self.fps, out, crf)
+
+
+def encode(frames, size, fps, out, crf=CRF_STEPS[0]):
+    """Pipe rgb24 frames (bytes) to ffmpeg: H.264, yuv420p, no sound, fast start."""
+    ff = ffmpeg_path()
+    if not ff:
+        raise MotionError("ffmpeg is not installed. " + INSTALL_HINT)
+    w, h = size
+    cmd = [ff, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}",
+           "-r", str(fps), "-i", "-", "-an", "-c:v", "libx264", "-preset", "medium",
+           "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        for data in frames:
+            proc.stdin.write(data)
+        proc.stdin.close()
+    except BrokenPipeError:
+        pass
+    err = proc.stderr.read().decode("utf-8", "replace")
+    proc.stderr.close()
+    if proc.wait() != 0:
+        raise MotionError("ffmpeg could not make the video: " + (err.strip()[-400:] or "no message"))
+
+
+# ---------------------------------------------------------------- slide videos
+SWIPE = 0.5          # seconds for one page to push the last one out
+END_HOLD = 1.6       # extra seconds the end slide stays up
+MARKER_H = 6         # px: the progress marker along the bottom edge
+MARKER_GAP = 8       # px between the marker's segments
+
+
+def slide_plan(n, pace="steady", seconds=None, lim=None):
+    """How long each slide stays up, fitted to the slides range.
+
+    n counts the slides in the video, the end slide included. Returns a dict with the
+    per-slide seconds, the swipe and the end hold, and the total."""
+    if pace not in PACES:
+        raise MotionError(f"pace must be one of {', '.join(PACES)}")
+    if n < 2:
+        raise MotionError("a slide video needs at least two slides")
+    rng = (lim or limits())["slides"]
+    lo, hi = rng["min_seconds"], rng["max_seconds"]
+    total = PACES[pace]["slide"] * n + END_HOLD if seconds is None else float(seconds)
+    if seconds is not None and not (lo <= total <= hi):
+        raise MotionError(f"a slide video runs {lo} to {hi} seconds")
+    total = min(hi, max(lo, total))
+    each = (total - END_HOLD) / n
+    floor = PACES[pace]["enter"] + SWIPE + 1.2
+    if each < floor:
+        raise MotionError(f"{n} slides don't fit in {hi} seconds at the {pace} pace; "
+                          "cut slides or choose a quicker pace")
+    return {"slides": n, "each": round(each, 3), "swipe": SWIPE, "end_hold": END_HOLD,
+            "seconds": round(each * n + END_HOLD, 3)}
+
+
+class SlideVideo:
+    """Draws a slide video from each page's still and backdrop.
+
+    pages: list of (still, backdrop, marker) where marker is {"fill": colour, "track": colour}
+    for the progress marker on that page. The last page is the end slide."""
+
+    def __init__(self, pages, fps, pace="steady", seconds=None, margin=88, lim=None):
+        from PIL import Image  # noqa: F401  (fail early without Pillow)
+        self.fps, self.pace, self.margin = fps, pace, margin
+        self.t = slide_plan(len(pages), pace, seconds, lim)
+        self.scenes = [Scene(full, base, fps, pace) for full, base, _ in pages]
+        self.markers = [m for _, _, m in pages]
+        sizes = {sc.full.size for sc in self.scenes}
+        if len(sizes) != 1:
+            raise MotionError("every page of a slide video must be the same size")
+        self.size = sizes.pop()
+        self.each = int(round(self.t["each"] * fps))
+        self.swipe = max(2, int(round(self.t["swipe"] * fps)))
+        self.lead = int(round(0.2 * fps))   # a beat on the empty page before its elements come in
+        for sc in self.scenes:
+            if self.swipe + self.lead + sc.settled > self.each - int(round(1.0 * fps)):
+                # squeeze the entrances so the finished page still holds for a second
+                room = max(2, self.each - self.swipe - self.lead - int(round(1.0 * fps)) - sc.enter)
+                k = max(1, len(sc.moving) - 1)
+                sc.place([min(i * room // k, room) for i in range(len(sc.moving))])
+        self.frames_total = self.each * len(pages) + int(round(self.t["end_hold"] * fps))
+        self.t["frames"] = self.frames_total
+        self.t["seconds"] = round(self.frames_total / fps, 3)
+
+    def _page(self, k, i):
+        """Slide k, i frames after its swipe began."""
+        if k == 0:
+            return self.scenes[0].full   # the video opens on the finished cover: it is the thumbnail
+        return self.scenes[k].draw(i - self.swipe - self.lead)
+
+    def frame(self, n):
+        from PIL import Image
+        k = min(len(self.scenes) - 1, n // self.each)
+        i = n - k * self.each
+        cur = self._page(k, i)
+        if k > 0 and i < self.swipe:
+            e = ease((i + 1) / self.swipe, "cubic")
+            w, h = self.size
+            dx = int(round(w * e))
+            canvas = Image.new("RGB", self.size)
+            canvas.paste(self.scenes[k - 1].full, (-dx, 0))
+            canvas.paste(self.scenes[k].rest, (w - dx, 0))
+            cur = canvas
+        else:
+            cur = cur.copy()
+        self._marker(cur, k, n)
+        return cur
+
+    def _marker(self, img, k, n):
+        """Segments along the bottom edge, one per slide, filling as the video plays."""
+        from PIL import ImageDraw
+        d = ImageDraw.Draw(img)
+        w, h = self.size
+        segs = len(self.scenes)
+        x0, x1 = self.margin, w - self.margin
+        seg_w = (x1 - x0 - MARKER_GAP * (segs - 1)) / segs
+        y1 = h - 20
+        y0 = y1 - MARKER_H
+        colours = self.markers[k]
+        for s in range(segs):
+            sx = x0 + s * (seg_w + MARKER_GAP)
+            d.rectangle([round(sx), y0, round(sx + seg_w), y1], fill=colours["track"])
+            if s < k:
+                fill = 1.0
+            elif s == k:
+                fill = min(1.0, (n - k * self.each + 1) / self.each) if s < segs - 1 else 1.0
+            else:
+                fill = 0.0
+            if fill > 0:
+                d.rectangle([round(sx), y0, round(sx + seg_w * fill), y1], fill=colours["fill"])
+
+    def frames(self):
+        for n in range(self.frames_total):
+            yield self.frame(n).tobytes()
+
+    def write(self, out, crf=CRF_STEPS[0]):
+        encode(self.frames(), self.size, self.fps, out, crf)
+
+
+def make_slides(pages, out, pace="steady", seconds=None, fps=None, margin=88, limits_data=None):
+    """Write a slide video to out (an .mp4 path) and return its check result."""
+    lim = limits_data or limits()
+    fps = fps or lim["slides"]["fps"]
+    lin = lim["linkedin"]
+    if not (lin["min_fps"] <= fps <= lin["max_fps"]):
+        raise MotionError(f"frame rate must be {lin['min_fps']} to {lin['max_fps']}")
+    video = SlideVideo(pages, fps, pace, seconds, margin, lim)
+    for crf in CRF_STEPS:
+        video.write(out, crf)
+        if os.path.getsize(out) >= lin["min_bytes"]:
+            break
+    result = check(probe(out), lim, kind="slides")
+    result.update({"pace": pace, "slides": len(pages), "each_seconds": video.t["each"], "crf": crf})
+    return result
 
 
 def make(full, base, out, pace="steady", seconds=None, fps=None, limits_data=None):
@@ -321,17 +500,20 @@ def probe(path):
             "audio": any(s.get("codec_type") == "audio" for s in data.get("streams", []))}
 
 
-def check(facts, lim=None, loop=False):
-    """Compare probed facts with the limits. Returns {pass, issues, facts}."""
+def check(facts, lim=None, loop=False, kind=None):
+    """Compare probed facts with the limits. Returns {pass, issues, facts}.
+
+    kind "loop" or "slides" also holds the length to that range (loop=True means "loop")."""
     lim = lim or limits()
+    kind = kind or ("loop" if loop else None)
     lin = lim["linkedin"]
     issues = []
     if facts["codec"] not in lin["codecs"]:
         issues.append(f"codec {facts['codec'] or 'none'}; use {', '.join(lin['codecs'])}")
     if facts["pix_fmt"] not in lin["pix_fmts"]:
         issues.append(f"pixel format {facts['pix_fmt'] or 'none'}; use {', '.join(lin['pix_fmts'])}")
-    lo, hi = (lim["loop"]["min_seconds"], lim["loop"]["max_seconds"]) if loop else (lin["min_seconds"],
-                                                                                     lin["max_seconds"])
+    rng = lim[kind] if kind else lin
+    lo, hi = rng["min_seconds"], rng["max_seconds"]
     if not (lo - 0.05 <= facts["seconds"] <= hi + 0.05):
         issues.append(f"runs {facts['seconds']} seconds; allowed {lo} to {hi}")
     if not (lin["min_fps"] <= facts["fps"] <= lin["max_fps"]):
@@ -356,9 +538,10 @@ def main(argv):
         print(json.dumps(limits(), indent=2))
         return 0
     if len(argv) < 2:
-        raise SystemExit("usage: motion.py check <file.mp4> [--loop]")
+        raise SystemExit("usage: motion.py check <file.mp4> [--loop | --slides]")
     try:
-        result = check(probe(argv[1]), loop="--loop" in argv)
+        kind = "loop" if "--loop" in argv else "slides" if "--slides" in argv else None
+        result = check(probe(argv[1]), kind=kind)
     except MotionError as exc:
         print(f"Check stopped: {exc}", file=sys.stderr)
         return 2

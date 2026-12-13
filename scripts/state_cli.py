@@ -4,6 +4,8 @@
     state_cli.py init
     state_cli.py new-item --week MONDAY --type post --slot anchor --pillar PILLAR --title "..."
     state_cli.py set-status ITEM-ID STATUS [--publora-id ID]
+    state_cli.py set-video ITEM-ID FILE.mp4 | --clear   attach a checked slide video or loop
+    state_cli.py link-draft ITEM-ID POST-GROUP-ID      tie an approved item to its Publora draft
     state_cli.py list [--week MONDAY] [--status STATUS]
     state_cli.py check STAGE [--week MONDAY]     handoff check for a stage
     state_cli.py review-pack --week MONDAY      Gate B pack the owner reads
@@ -187,6 +189,92 @@ def cmd_new_item(root, args) -> int:
     return 0
 
 
+VIDEO_LOCKED = {"approved", "scheduled", "manual", "published"}
+
+
+def video_check(path: pathlib.Path) -> tuple[bool, str]:
+    """Read the render's check file beside the video (<name>.json), else probe it now."""
+    report = path.with_suffix(".json")
+    if report.is_file():
+        try:
+            data = json.loads(report.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            data = {}
+        if data.get("facts", {}).get("file") == path.name:
+            return bool(data.get("pass")), "; ".join(data.get("issues") or [])
+    engine = wf_state.plugin_root() / "skills" / "visual-engine" / "scripts"
+    sys.path.insert(0, str(engine))
+    try:
+        import motion
+        if not motion.ffprobe_path():
+            return False, "no check file beside it and ffprobe isn't installed to check it"
+        kind = "slides" if path.stem.endswith("-slides") else None
+        result = motion.check(motion.probe(path), kind=kind)
+    except Exception as exc:  # a broken file or a missing tool
+        return False, str(exc)
+    return result["pass"], "; ".join(result["issues"])
+
+
+def cmd_set_video(root, args) -> int:
+    path = wf_state.find_item(root, args.item)
+    if not path:
+        print(f"no item {args.item}", file=sys.stderr)
+        return 2
+    meta, body = wf_state.read_item(path)
+    if meta.get("status") in VIDEO_LOCKED:
+        print(f"{path.stem} is {meta.get('status')}; a new video needs a new review and approval "
+              "(revoke it first).", file=sys.stderr)
+        return 3
+    if meta.get("type") not in wf_state.VIDEO_TYPES:
+        print(f"Only {', '.join(sorted(wf_state.VIDEO_TYPES))} items carry a video.", file=sys.stderr)
+        return 3
+    if args.clear:
+        meta.pop("video", None)
+        if meta.get("type") == "carousel":
+            meta["channel"] = "manual"
+        wf_state.write_item(path, meta, body)
+        print(f"{path.stem}: video cleared" + (", goes out as a manual PDF" if meta.get("type") == "carousel" else ""))
+        return 0
+    if not args.file:
+        print("give the video file, or --clear", file=sys.stderr)
+        return 2
+    video = pathlib.Path(args.file).resolve()
+    if not video.is_file() or video.suffix.lower() != ".mp4":
+        print(f"{args.file} isn't an .mp4 file", file=sys.stderr)
+        return 2
+    ok, why = video_check(video)
+    if not ok:
+        print(f"The video check fails, so it isn't attached: {why}", file=sys.stderr)
+        return 3
+    try:
+        meta["video"] = str(video.relative_to(root.resolve()))
+    except ValueError:
+        meta["video"] = str(video)
+    if meta.get("type") == "carousel":
+        meta["channel"] = "publora"
+    wf_state.write_item(path, meta, body)
+    print(f"{path.stem}: video {video.name} attached" +
+          ("; the carousel can be scheduled as a video once approved" if meta.get("type") == "carousel" else ""))
+    return 0
+
+
+def cmd_link_draft(root, args) -> int:
+    path = wf_state.find_item(root, args.item)
+    if not path:
+        print(f"no item {args.item}", file=sys.stderr)
+        return 2
+    meta, body = wf_state.read_item(path)
+    rec = wf_state.active_approval(root, path.stem)
+    if meta.get("status") != "approved" or not rec or \
+            rec.get("full_sha") != wf_state.item_hashes(body)["full_sha"]:
+        print(f"{path.stem} has no approval matching its current text.", file=sys.stderr)
+        return 3
+    meta["publora_post_group_id"] = args.post_group_id
+    wf_state.write_item(path, meta, body)
+    print(f"{path.stem}: linked to Publora draft {args.post_group_id}")
+    return 0
+
+
 def cmd_set_status(root, args) -> int:
     path = wf_state.find_item(root, args.item)
     if not path:
@@ -215,6 +303,12 @@ def cmd_set_status(root, args) -> int:
         rec = wf_state.active_approval(root, path.stem)
         if not rec or rec.get("full_sha") != wf_state.item_hashes(body)["full_sha"]:
             print(f"{path.stem} has no approval matching its current text.", file=sys.stderr)
+            return 3
+    if new == "scheduled" and meta.get("type") == "carousel":
+        why = wf_state.video_problem(root, meta, rec)
+        if why:
+            print(f"{path.stem} is a carousel and {why}, so it goes manual (the scheduler takes no PDFs).",
+                  file=sys.stderr)
             return 3
     if new == "manual" and meta.get("type") not in wf_state.MANUAL_TYPES and not args.force_manual:
         print("Only polls, articles, carousels and ebooks go manual (or pass --force-manual).", file=sys.stderr)
@@ -394,6 +488,9 @@ def cmd_review_pack(root, args) -> int:
                 out += [f"### {name.capitalize()}", "", sec[name], ""]
         if sec.get("visual spec"):
             out += ["### Visual", "", sec["visual spec"], ""]
+        if meta.get("video"):
+            out += ["### Video", "", f"{meta['video']} (approving this item approves this video too; "
+                    "watch it before you approve)", ""]
         claims = rep.get("claims") or []
         if claims:
             out += ["### Claims and sources", ""]
@@ -465,6 +562,13 @@ def main(argv) -> int:
     s.add_argument("status", choices=wf_state.STATUSES)
     s.add_argument("--publora-id")
     s.add_argument("--force-manual", action="store_true")
+    v = sub.add_parser("set-video")
+    v.add_argument("item")
+    v.add_argument("file", nargs="?")
+    v.add_argument("--clear", action="store_true")
+    ld = sub.add_parser("link-draft")
+    ld.add_argument("item")
+    ld.add_argument("post_group_id")
     li = sub.add_parser("list")
     li.add_argument("--week")
     li.add_argument("--status")
@@ -483,7 +587,8 @@ def main(argv) -> int:
     sub.add_parser("summary")
     args = p.parse_args(argv)
     root = wf_state.state_dir()
-    return {"init": cmd_init, "new-item": cmd_new_item, "set-status": cmd_set_status, "list": cmd_list,
+    return {"init": cmd_init, "new-item": cmd_new_item, "set-status": cmd_set_status,
+            "set-video": cmd_set_video, "link-draft": cmd_link_draft, "list": cmd_list,
             "check": cmd_check, "review-pack": cmd_review_pack, "write-review": cmd_write_review,
             "cut-unsourced": cmd_cut_unsourced, "summary": cmd_summary}[args.cmd](root, args)
 

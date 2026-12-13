@@ -8,6 +8,7 @@ All notable changes to this plugin. The format follows
 
 ### Added
 
+- Slide videos: with motion on, a carousel also becomes `<slug>-slides.mp4` (20 to 45 seconds) that opens on the finished cover, pushes each page in with its elements arriving in reading order, shows a progress marker and ends on the closing page (or the cover again), plus a poster and a check report; the PDF is still made. Limits are in `config/video_limits.json` (`slides`). The scheduler can now post a carousel as its slide video: `state_cli.py set-video` attaches a checked video before review, the approval records its hash, `link-draft` ties the Publora draft to the item, and the publish hook allows `get_upload_url` only for that file name, `complete_media`, and scheduling only while the video is the approved one. Without a video a carousel still goes manual.
 - Motion loops: a single image also gets `<slug>.mp4`, a short loop (8 seconds by default, 6 to 15) that opens on the finished image, clears it to the backdrop, brings the elements in top to bottom at the brand's motion pace (`calm`, `steady` or `lively`) and holds the finished image to the end, plus `<slug>-poster.png`. Frames are drawn with Pillow and piped to ffmpeg (H.264); ffprobe checks the file against the new `config/video_limits.json`, and `motion.py check` checks any video. On by default (`/setup motion --on|--off|--check`); without ffmpeg the loop is skipped with an install hint and the health check warns.
 - Your own design skill: `/setup` asks whether you already have one, and `scripts/design_import.py stage --from PATH` brings it in as text and pictures (scripts kept as text, never run), listing any lines that reach beyond design. `approve design-skill <ID>` puts it into use in `<state>/design-skill/imported/`, where the visual designer reads it; a new brand guide keeps it, and `revoke design-skill <ID>` takes it out.
 - Image tools and the picture guard: `/setup images` picks where pictures
@@ -143,6 +144,7 @@ All notable changes to this plugin. The format follows
 
 ### Added
 
+- Slide videos: with motion on, a carousel also becomes `<slug>-slides.mp4` (20 to 45 seconds) that opens on the finished cover, pushes each page in with its elements arriving in reading order, shows a progress marker and ends on the closing page (or the cover again), plus a poster and a check report; the PDF is still made. Limits are in `config/video_limits.json` (`slides`). The scheduler can now post a carousel as its slide video: `state_cli.py set-video` attaches a checked video before review, the approval records its hash, `link-draft` ties the Publora draft to the item, and the publish hook allows `get_upload_url` only for that file name, `complete_media`, and scheduling only while the video is the approved one. Without a video a carousel still goes manual.
 - Tests for the neutral defaults and a scan that fails if owner-specific
   wording ships in the plugin; the plugin tests now run in CI.
 
@@ -150,6 +152,7 @@ All notable changes to this plugin. The format follows
 
 ### Added
 
+- Slide videos: with motion on, a carousel also becomes `<slug>-slides.mp4` (20 to 45 seconds) that opens on the finished cover, pushes each page in with its elements arriving in reading order, shows a progress marker and ends on the closing page (or the cover again), plus a poster and a check report; the PDF is still made. Limits are in `config/video_limits.json` (`slides`). The scheduler can now post a carousel as its slide video: `state_cli.py set-video` attaches a checked video before review, the approval records its hash, `link-draft` ties the Publora draft to the item, and the publish hook allows `get_upload_url` only for that file name, `complete_media`, and scheduling only while the video is the approved one. Without a video a carousel still goes manual.
 - `/setup` wizard (`setup-wizard` skill, `setup_wizard.py`): profile,
   connectors, voice, story bank, blocked names, pillars, workflow plan,
   routines and a `doctor` health check. Resumable and re-runnable per section.
@@ -175,6 +178,7 @@ All notable changes to this plugin. The format follows
 
 ### Added
 
+- Slide videos: with motion on, a carousel also becomes `<slug>-slides.mp4` (20 to 45 seconds) that opens on the finished cover, pushes each page in with its elements arriving in reading order, shows a progress marker and ends on the closing page (or the cover again), plus a poster and a check report; the PDF is still made. Limits are in `config/video_limits.json` (`slides`). The scheduler can now post a carousel as its slide video: `state_cli.py set-video` attaches a checked video before review, the approval records its hash, `link-draft` ties the Publora draft to the item, and the publish hook allows `get_upload_url` only for that file name, `complete_media`, and scheduling only while the video is the approved one. Without a video a carousel still goes manual.
 - Stage agents (reach analyst, release watcher, trend scout, content
   strategist, post and long-form writers, visual designer, compliance
   reviewer, publisher), method skills, the rule check, and hooks for the

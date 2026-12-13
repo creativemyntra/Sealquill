@@ -11,13 +11,22 @@ and Bash (to stop the bundle's posting scripts and raw API calls).
   comments or reshares                                 allowed only when the
                                                        exact text matches an
                                                        active approval
+  get_upload_url for a video                          allowed only for a draft
+                                                       linked to an item whose
+                                                       approval covers a video
+                                                       of that file name
+  complete_media (finishes an upload on a draft)      allowed unless publishing
+                                                       is off in this session
   every other write (reactions, deletes, company_*)    denied: the owner does it
                                                        in Publora himself
   Bash running schedule_post.py, post_comment.py, or calling the Publora or
   LinkedIn API directly                                denied
-  a scheduler call that would put a carousel (or any PDF) live
-                                                       denied: carousels go
-                                                       to manual hand-over
+  a scheduler call that would put a PDF live          denied
+  a scheduler call that would put a carousel live     allowed only as its
+                                                       slide video, when the
+                                                       owner's approval
+                                                       covers that exact file;
+                                                       otherwise manual hand-over
 
 The hook fails closed: if it can't read the state or the denylist, it denies.
 """
@@ -84,14 +93,41 @@ def item_by_post_id(root: pathlib.Path, post_id: str):
 
 CAROUSEL_REASON = ("Carousels are PDFs and the scheduler doesn't take PDFs, so an approved carousel "
                    "goes to manual hand-over: the publisher gives the owner the PDF and the post text "
-                   "to post by hand. Text with an image can still be scheduled.")
+                   "to post by hand. Text with an image can still be scheduled, and so can a carousel's "
+                   "slide video once the owner's approval covers it.")
+VIDEO_EXT = (".mp4", ".mov", ".m4v")
 
 
-def has_pdf(data: dict) -> bool:
+def media_list(data: dict) -> list:
     media = data.get("mediaUrls") or data.get("media") or []
     if isinstance(media, str):
         media = [media]
-    return any(isinstance(m, str) and m.lower().split("?")[0].endswith(".pdf") for m in media)
+    return [m for m in media if isinstance(m, str)]
+
+
+def has_video(data: dict) -> bool:
+    return any(m.lower().split("?")[0].endswith(VIDEO_EXT) for m in media_list(data))
+
+
+def carousel_video_ok(root: pathlib.Path, item_id: str, data: dict, rec, needs_media: bool) -> str:
+    # needs_media: the call itself must carry the video (create_post going live); otherwise any
+    # media it adds must be a video (update_post, where the upload may already be on the draft)
+    """'' when a carousel may go live as its approved slide video, else the reason it can't."""
+    path = wf_state.find_item(root, item_id) if item_id else None
+    if not path:
+        return CAROUSEL_REASON
+    meta, _ = wf_state.read_item(path)
+    why = wf_state.video_problem(root, meta, rec)
+    if why:
+        return f"{item_id} is a carousel and {why}. " + CAROUSEL_REASON
+    if (needs_media or media_list(data)) and not has_video(data):
+        return (f"{item_id} is a carousel: schedule its approved slide video, not an image or a PDF. "
+                + CAROUSEL_REASON)
+    return ""
+
+
+def has_pdf(data: dict) -> bool:
+    return any(m.lower().split("?")[0].endswith(".pdf") for m in media_list(data))
 
 
 def is_carousel(root: pathlib.Path, item_id: str) -> bool:
@@ -100,6 +136,26 @@ def is_carousel(root: pathlib.Path, item_id: str) -> bool:
         return False
     meta, _ = wf_state.read_item(path)
     return str(meta.get("type", "")).strip().lower() == "carousel"
+
+
+def upload_check(root: pathlib.Path, data: dict) -> tuple[str, str]:
+    """A video upload goes only to a linked draft, and only as the file the owner approved."""
+    why = publishing_blocked(root)
+    if why:
+        return "deny", why
+    found_item = item_by_post_id(root, str(data.get("postGroupId", "")))
+    if not found_item:
+        return "deny", ("Link the Publora draft to its item first (state_cli.py link-draft <ITEM-ID> "
+                        "<postGroupId>), so the upload can be checked against the approved video.")
+    path, meta, _ = found_item
+    rec = wf_state.active_approval(root, path.stem)
+    why = wf_state.video_problem(root, meta, rec)
+    if why:
+        return "deny", f"{path.stem}: {why}."
+    want = pathlib.Path(str(meta.get("video"))).name
+    if str(data.get("fileName", "")) != want:
+        return "deny", f"Upload the approved video {want} for {path.stem}, under that file name."
+    return "allow", ""
 
 
 def publishing_blocked(root: pathlib.Path) -> str:
@@ -127,6 +183,8 @@ def guard(event: dict) -> tuple[str, str]:
         return "allow", ""
 
     short = tool.split("__")[-1]
+    if short == "get_upload_url" and str(data.get("type", "")).lower() == "video":
+        return upload_check(root, data)
     if READ_ONLY.search(tool) or READ_ONLY.search(short):
         return "allow", ""
 
@@ -153,7 +211,9 @@ def guard(event: dict) -> tuple[str, str]:
             return "deny", why
         rec = wf_state.approved_by_hash(root, wf_state.sha(text))
         if rec and is_carousel(root, rec.get("id", "")):
-            return "deny", CAROUSEL_REASON
+            why = carousel_video_ok(root, rec["id"], data, rec, needs_media=True)
+            if why:
+                return "deny", why
         return "allow", ""
 
     if short == "update_post":
@@ -171,11 +231,13 @@ def guard(event: dict) -> tuple[str, str]:
                                 "(publora_post_group_id), so its approval can't be checked.")
             return "allow", ""
         path, meta, body = found_item
-        if goes_live and str(meta.get("type", "")).strip().lower() == "carousel":
-            return "deny", CAROUSEL_REASON
         rec = wf_state.active_approval(root, path.stem)
         if not rec:
             return "deny", f"{path.stem} has no active approval."
+        if (goes_live or media_list(data)) and str(meta.get("type", "")).strip().lower() == "carousel":
+            why = carousel_video_ok(root, path.stem, data, rec, needs_media=False)
+            if why:
+                return "deny", why
         hashes = wf_state.item_hashes(body)
         if hashes["post_sha"] != rec.get("post_sha") or hashes["comment_sha"] != rec.get("comment_sha", ""):
             return "deny", f"{path.stem} was edited after {wf_state.owner_name(root)} approved it."
@@ -185,6 +247,9 @@ def guard(event: dict) -> tuple[str, str]:
                 wf_state.sha(comment_text(data)) != rec.get("comment_sha", ""):
             return "deny", f"The first comment differs from the one {wf_state.owner_name(root)} approved for {path.stem}."
         return "allow", ""
+
+    if short == "complete_media":
+        return ("deny", live_block) if live_block else ("allow", "")
 
     if short in ("linkedin_create_comment", "linkedin_create_reshare"):
         if live_block:
