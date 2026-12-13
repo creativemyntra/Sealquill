@@ -13,6 +13,7 @@ import json
 import re
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -2447,6 +2448,196 @@ print(json.dumps(made))
         own = f'python3 -I "{SCRIPTS}/voice.py" request --item X'
         self.assertEqual(self.image_guard("Bash", {"command": own})[0], "pass")
         self.assertEqual(self.image_guard("mcp__Notion__notion-search")[0], "pass")
+
+    # ---------------------------------------------------------- D11 / D12: quality checks, best version
+    @staticmethod
+    def qa_mod():
+        sys.path.insert(0, str(PLUGIN / "skills" / "visual-engine" / "scripts"))
+        import qa
+        return qa
+
+    def visual_item(self, visual_text="Review\nCheck the sources first\nThe unchecked line\nRead it before you send it."):
+        item = self.new_item()
+        path = self.fill(item)
+        text = path.read_text(encoding="utf-8")
+        if visual_text:
+            text = text.replace("## Visual text\n", f"## Visual text\n\n{visual_text}\n", 1)
+        path.write_text(text, encoding="utf-8")
+        return item
+
+    def check_json(self, out_dir, slug="t"):
+        return json.loads((out_dir / f"{slug}-check.json").read_text(encoding="utf-8"))
+
+    def test_d11_spelling_is_checked_against_the_approved_text(self):
+        self.need_image_libs()
+        item = self.visual_item()
+        out, out_dir = self.render(self.one_image(), "--item", item)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertTrue(self.check_json(out_dir)["pass"])
+        out, out_dir = self.render(self.one_image("Check the *sorces* first"), "--item", item)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("spelling: 'sorces' looks like 'sources'", out.stdout)
+        out, out_dir = self.render(self.one_image("Check the *budget* first"), "--item", item)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("'budget' is not in the approved text", out.stdout)
+        # an item with no Visual text yet: nothing to check against, and the render says so
+        bare = self.visual_item(visual_text="")
+        out, out_dir = self.render(self.one_image("Check the *budget* first"), "--item", bare)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("spelling not checked", self.check_json(out_dir)["note"])
+
+    def test_d11_fonts_and_colours_stay_inside_the_brand_kit(self):
+        self.need_pil()
+        qa = self.qa_mod()
+        from PIL import Image, ImageDraw
+        palette = ["#F4F7F6", "#111827", "#2563EB"]
+        settings = {"distance": 28, "page_off_share": 0.02, "picture_off_share": 0.35}
+        manifest = {"texts": [{"font": "Inter-Regular.ttf", "kind": "body", "text": "x"}], "picture_layer": []}
+        img = Image.new("RGB", (1080, 1350), "#F4F7F6")
+        draw = ImageDraw.Draw(img)
+        draw.rectangle((96, 96, 600, 400), fill="#111827")
+        draw.rectangle((96, 500, 600, 700), fill="#8AA6F0")          # a tint of the accent on the page
+        self.assertEqual(qa.brand_issues(img, manifest, palette, ["Inter-Regular.ttf"], settings), ([], []))
+        # a colour from outside the kit across part of the page fails
+        draw.rectangle((96, 800, 900, 1100), fill="#22C55E")
+        issues, _ = qa.brand_issues(img, manifest, palette, ["Inter-Regular.ttf"], settings)
+        self.assertTrue(any("outside the brand kit" in i and "#22C55E" in i for i in issues), issues)
+        # the same colour inside a picture from the image tool is only a warning
+        pic = {**manifest, "picture_layer": [{"box": [96, 800, 804, 300]}]}
+        issues, warnings = qa.brand_issues(img, pic, palette, ["Inter-Regular.ttf"], settings)
+        self.assertEqual(issues, [])
+        self.assertTrue(any("picture is mostly outside" in w for w in warnings), warnings)
+        # a font the kit doesn't have fails
+        other = {**manifest, "texts": [{"font": "Comic.ttf", "kind": "body", "text": "x"}]}
+        issues, _ = qa.brand_issues(Image.new("RGB", (1080, 1350), "#F4F7F6"), other, palette,
+                                    ["Inter-Regular.ttf"], settings)
+        self.assertEqual(issues, ["font Comic.ttf is not in the brand kit"])
+
+    def test_d11_every_preset_passes_its_own_brand_check(self):
+        self.need_image_libs()
+        sys.path.insert(0, str(PLUGIN / "skills" / "visual-engine" / "scripts"))
+        import brand as brand_mod
+        for preset in brand_mod.presets():
+            env = {**self.env, "LINKEDIN_BRAND_PRESET": preset}
+            spec = self.one_image()
+            spec["pages"][0]["scene"] = self.AGENT_SCENES[3]   # the busiest scene: glows, status dots
+            out, out_dir = self.render(spec, env=env)
+            self.assertEqual(out.returncode, 0, f"{preset}: {out.stdout}{out.stderr}")
+            self.assertNotIn("outside the brand kit", out.stdout)
+
+    def test_d11_copy_check_against_third_party_references(self):
+        self.need_image_libs()
+        out, out_dir = self.render(self.one_image())
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        copy = pathlib.Path(self.tmp.name) / "theirs-copy.png"
+        shutil.copy(out_dir / "t.png", copy)
+        self.add_ref(str(copy), "layout", "third-party")
+        out, out_dir = self.render(self.one_image())
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("too close to third-party reference", out.stdout)
+
+    def test_d11_linkedin_file_limits(self):
+        self.need_pil()
+        qa = self.qa_mod()
+        from PIL import Image
+        limits = {"linkedin_image": {"max_bytes": 5242880, "min_ratio": 0.8, "max_ratio": 1.91, "min_width": 552},
+                  "linkedin_document": {"max_bytes": 104857600, "max_pages": 300}}
+        tmp = pathlib.Path(self.tmp.name)
+        Image.new("RGB", (1080, 1350), "#FFFFFF").save(tmp / "ok.png")
+        self.assertEqual(qa.file_issues(tmp / "ok.png", limits), [])
+        Image.new("RGB", (1080, 400), "#FFFFFF").save(tmp / "wide.png")
+        self.assertTrue(any("1080 x 400" in i for i in qa.file_issues(tmp / "wide.png", limits)))
+        Image.new("RGB", (400, 500), "#FFFFFF").save(tmp / "small.png")
+        self.assertTrue(any("400 px wide" in i for i in qa.file_issues(tmp / "small.png", limits)))
+        tight = {**limits, "linkedin_image": {**limits["linkedin_image"], "max_bytes": 100}}
+        self.assertTrue(any("keep images under" in i for i in qa.file_issues(tmp / "ok.png", tight)))
+        pages = [Image.new("RGB", (1080, 1350), c) for c in ("#FFFFFF", "#EEEEEE", "#DDDDDD")]
+        pages[0].save(tmp / "deck.pdf", save_all=True, append_images=pages[1:])
+        self.assertEqual(qa.file_issues(tmp / "deck.pdf", limits), [])
+        short = {**limits, "linkedin_document": {"max_bytes": 104857600, "max_pages": 2}}
+        self.assertTrue(any("has 3 pages" in i for i in qa.file_issues(tmp / "deck.pdf", short)))
+        small = {**limits, "linkedin_document": {"max_bytes": 100, "max_pages": 300}}
+        self.assertTrue(any("takes documents up to" in i for i in qa.file_issues(tmp / "deck.pdf", small)))
+
+    def variant_spec(self):
+        spec = self.one_image()
+        spec["variants"] = [
+            {"name": "long", "pages": [{"headline": "Check every source before anything at all goes out to the team"}]},
+            {"name": "funnel", "pages": [{"scene": {"type": "filter", "top_label": "Drafts", "bottom_label": "Signed"}}]},
+        ]
+        return spec
+
+    def test_d12_the_best_version_is_shown_and_show_another_cycles(self):
+        self.need_image_libs()
+        qa = self.qa_mod()
+        ranked = qa.rank([
+            {"name": "x", "summary": {"pass": False, "issues": 1, "warnings": 0, "words": 5, "min_contrast": 9}},
+            {"name": "y", "summary": {"pass": True, "issues": 0, "warnings": 0, "words": 14, "min_contrast": 9}},
+            {"name": "z", "summary": {"pass": True, "issues": 0, "warnings": 0, "words": 11, "min_contrast": 9}}])
+        self.assertEqual([v["name"] for v in ranked], ["z", "y", "x"])   # passing first, then fewer words
+        spec = self.variant_spec()
+        out, out_dir = self.render(spec)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        check = self.check_json(out_dir)
+        self.assertTrue(check["pass"])
+        self.assertNotEqual(check["shown"], "long")                       # the failing version is never shown first
+        self.assertEqual(check["versions"][-1]["name"], "long")
+        self.assertFalse(check["versions"][-1]["pass"])
+        self.assertEqual(len(check["other_passing"]), 1)
+        for name in ("a", "long", "funnel"):
+            self.assertTrue((out_dir / "t-versions" / name / "t.png").is_file())
+        first = check["shown"]
+        out, _ = self.render(spec, "--show-another")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        second = self.check_json(out_dir)["shown"]
+        self.assertNotIn(second, (first, "long"))
+        out, _ = self.render(spec, "--show-another")
+        self.assertEqual(self.check_json(out_dir)["shown"], first)          # round to the best again
+        out, _ = self.render(spec, "--version", "long")
+        self.assertEqual(out.returncode, 1)
+        self.assertEqual(self.check_json(out_dir)["shown"], "long")
+        # with no other passing version there is nothing else to show
+        out, _ = self.render(self.one_image(), "--show-another")
+        self.assertEqual(out.returncode, 3)
+        self.assertIn("no other version passed", out.stdout)
+
+    def test_d11_failed_checks_are_retried_up_to_the_limit(self):
+        self.need_image_libs()
+        bad = self.one_image("Check every source before anything at all goes out to the team")
+        out, out_dir = self.render(bad)
+        self.assertEqual((out.returncode, self.check_json(out_dir)["attempt"]), (1, 1))
+        self.assertIn("render again (try 1 of 3)", out.stdout)
+        out, out_dir = self.render(self.one_image())                         # fixed on the second try
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(self.check_json(out_dir)["attempt"], 2)
+        for attempt in (1, 2, 3):                                            # a new failure starts a new count
+            out, out_dir = self.render(bad)
+            self.assertEqual(out.returncode, 1)
+            check = self.check_json(out_dir)
+            self.assertEqual(check["attempt"], attempt)
+            self.assertTrue(check["issues"])
+        self.assertTrue(check["gave_up"])
+        self.assertIn("Tries used up (3 of 3): stop and show the owner", out.stdout)
+        out, out_dir = self.render(self.one_image())                         # after the owner has seen it
+        self.assertEqual(self.check_json(out_dir)["attempt"], 1)
+
+    def test_d12_review_pack_shows_the_check_result(self):
+        self.need_image_libs()
+        out, out_dir = self.render(self.variant_spec())
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        item = self.to_reviewed()
+        path = self.item_path(item)
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("## Visual spec\n", f"## Visual spec\n\nmetaphor, {out_dir / 't.png'}\n", 1),
+                        encoding="utf-8")
+        pack = self.cli("review-pack", "--week", WEEK).stdout
+        self.assertIn("Checks: t passed all automatic checks", pack)
+        self.assertIn("the best of 3 drawn", pack)
+        self.assertIn('Say "show another"', pack)
+        out, _ = self.render(self.one_image("Check every source before anything at all goes out to the team"))
+        pack = self.cli("review-pack", "--week", WEEK).stdout
+        self.assertIn("still fails after try 1 of 3", pack)
+        self.assertIn("headline has", pack)
 
 if __name__ == "__main__":
     unittest.main()

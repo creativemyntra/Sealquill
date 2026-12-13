@@ -287,8 +287,8 @@ class Page:
 
     def _log(self, txt, role, size, color, kind, signal, lines=1):
         self.manifest["texts"].append({
-            "text": txt, "role": role, "size": size, "color": color, "kind": kind,
-            "words": len(re.findall(r"[A-Za-z0-9'’-]+", txt)), "lines": lines,
+            "text": txt, "role": role, "font": FONT_FILES.get(role, role), "size": size,
+            "color": color, "kind": kind, "words": len(re.findall(r"[A-Za-z0-9'’-]+", txt)), "lines": lines,
             "contrast": round(contrast(color, self.bg), 2), "signal": signal,
         })
 

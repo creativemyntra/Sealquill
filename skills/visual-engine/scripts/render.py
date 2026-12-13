@@ -3,6 +3,7 @@
 Usage:
   python3 -I render.py <spec.json> <out_dir> [--name slug] [--brand brand.json] [--state DIR]
                        [--motion | --no-motion] [--seconds N] [--item ITEM-ID] [--voiceover | --no-voiceover]
+                       [--show-another | --version NAME]
 
   --brand      a brand file to use instead of <state>/brand.json
   --state      the workflow state folder (default: LINKEDIN_STATE_DIR, else ./linkedin-state);
@@ -15,12 +16,23 @@ Usage:
                its slide video reads the item's approved post text aloud, with captions
   --voiceover  read it aloud even if profile.json has narration off (still needs --item)
   --no-voiceover  a silent slide video, even if narration is on
+               (--item also turns on the spelling check: every word a reader sees on the
+               visual must be a word of the item's approved text)
+  --show-another  show the next version that passed its checks instead of the one on show
+               (the spec's "variants"); exit 3 when no other version passed
+  --version    show this version by name
 
 Writes to out_dir:
   <slug>-p01.png ...        each page at full size (1080 x 1350, ebook 1240 x 1754)
   <slug>.pdf                carousel / ebook only: all pages in one PDF (a carousel is posted as a LinkedIn document)
   <slug>-sheet.png          360 px thumbnails of every page: the glance-test view
-  <slug>-qa.json            the automated checks
+  <slug>-qa.json            the automated checks, page by page
+  <slug>-check.json         the version on show, how every version did, and the try count:
+                            a fresh render after a failed check is the next try, and at
+                            max_tries (config/qa.json) the designer stops and shows the owner
+  <slug>-versions/<name>/   with "variants": every version drawn and checked; the best one
+                            (passing first, then fewest issues, fewest words, most contrast)
+                            is drawn again into out_dir
   carousel, motion on:
   <slug>-slides.mp4         a slide video (20 to 45 seconds): each page swipes in, its elements arrive,
                             it holds, and the video ends on the closing page; a marker along the
@@ -37,7 +49,8 @@ Writes to out_dir:
   <slug>.mp4                a short loop that brings the elements in, in the brand's motion pace
   <slug>-poster.png         the still that opens and closes the loop (the video's poster frame)
   <slug>-motion.json        the video check (ffprobe against config/video_limits.json), or why it was skipped
-Exit code 1 if any automated check fails, 2 if the spec, brand or fonts can't be used.
+Exit code 1 if any automated check fails, 2 if the spec, brand or fonts can't be used,
+3 if "show another" found no other version that passed.
 Without ffmpeg the loop is skipped with an install hint and the still is used on its own.
 
 Spec shape: see ../references/spec-format.md
@@ -81,16 +94,117 @@ def page_count_problem(spec):
     return ""
 
 
+VALUE_OPTIONS = ("--name", "--brand", "--state", "--seconds", "--item", "--version")
+FLAG_OPTIONS = ("--motion", "--no-motion", "--voiceover", "--no-voiceover", "--show-another")
+
+
+def versions_of(spec):
+    """[(name, spec)]: the spec itself first, then each of its "variants" applied to it.
+
+    A variant is {"name": ..., any top-level key to replace, "pages": [page changes by
+    position]}; a page change is merged into that page, and an empty one leaves it as it is."""
+    base = {k: v for k, v in spec.items() if k != "variants"}
+    out = [(str(spec.get("version_name") or "a"), base)]
+    for n, var in enumerate(spec.get("variants") or [], 1):
+        name = str(var.get("name") or chr(ord("a") + n))
+        alt = json.loads(json.dumps(base))
+        for k, v in var.items():
+            if k not in ("name", "pages"):
+                alt[k] = v
+        for i, change in enumerate(var.get("pages") or []):
+            if change and i < len(alt["pages"]):
+                alt["pages"][i] = {**alt["pages"][i], **change}
+        out.append((name, alt))
+    names = [n for n, _ in out]
+    if len(set(names)) != len(names):
+        raise ValueError(f"version names must differ: {', '.join(names)}")
+    return out
+
+
+def resolve_pictures(spec, spec_dir):
+    for pg in spec.get("pages") or []:
+        pic = pg.get("picture")
+        if isinstance(pic, dict) and pic.get("file") and not os.path.isabs(pic["file"]):
+            pic["file"] = os.path.join(spec_dir, pic["file"])
+
+
+def render_version(spec, out, slug, ctx):
+    """Draw every page of one version into out and check it. Returns (pages, images, results)."""
+    LAYOUTS, engine, qa = ctx["LAYOUTS"], ctx["engine"], ctx["qa"]
+    os.makedirs(out, exist_ok=True)
+    pages = [dict(pg) for pg in spec["pages"]]
+    spec = {**spec, "pages": pages}
+    images, results, made = [], [], []
+    for i, pg in enumerate(pages, 1):
+        layout = LAYOUTS.get(pg["layout"])
+        if not layout:
+            raise engine.SpecError(f"unknown layout {pg['layout']}. Known: {', '.join(LAYOUTS)}")
+        pg.setdefault("name", f"{pg['layout']}" if len(pages) == 1 else f"{pg['layout']}-{i:02d}")
+        page = layout(spec, pg, i if len(pages) > 1 else None)
+        img = page.render()
+        made.append(page)
+        path = os.path.join(out, f"{slug}-p{i:02d}.png" if len(pages) > 1 else f"{slug}.png")
+        img.save(path, optimize=True)
+        images.append(img)
+        result = qa.check(page.manifest, ctx["rules"], ctx["denylist"], ctx["allow"])
+        qa.add(result, qa.spelling_issues(page.manifest, ctx["vocab"]))
+        qa.add(result, *qa.brand_issues(img, page.manifest, ctx["palette"], ctx["fonts"], ctx["cfg"]["palette"]))
+        qa.add(result, qa.copy_issues(img, ctx["state"]))
+        if page.manifest["picture_layer"]:
+            result["pictures_used"] = page.manifest["picture_layer"]
+        results.append(result)
+    if len(images) > 1:
+        pdf = os.path.join(out, f"{slug}.pdf")
+        images[0].save(pdf, save_all=True, append_images=images[1:], resolution=144)
+        qa.add(results[0], qa.file_issues(pdf, ctx["cfg"]))
+    else:
+        qa.add(results[0], qa.file_issues(os.path.join(out, f"{slug}.png"), ctx["cfg"]))
+    qa.contact_sheet(images, os.path.join(out, f"{slug}-sheet.png"), cols=min(3, len(images)),
+                     bg=engine.mix(engine.PAPER, engine.INK, 0.08))
+    return spec, made, images, results
+
+
+def read_check(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def pick(ranked, argv, previous):
+    """(name to show, message) or (None, why not)."""
+    names = [v["name"] for v in ranked]
+    wanted = option(argv, "--version")
+    if wanted:
+        if wanted not in names:
+            return None, f"no version {wanted}. Versions: {', '.join(names)}"
+        return wanted, ""
+    if "--show-another" in argv:
+        if len(ranked) == 1:
+            return None, "no other version passed its checks (the spec has no variants)"
+        passing = [v["name"] for v in ranked if v["summary"].get("pass")]
+        shown = previous.get("shown")
+        others = [n for n in passing if n != shown]
+        if not others:
+            return None, "no other version passed its checks"
+        if shown in passing:   # the next one after the version on show, round to the best again
+            i = passing.index(shown)
+            return (passing[i + 1:] + passing[:i])[0], ""
+        return others[0], ""
+    return names[0], ""
+
+
 def main(argv):
     args, skip = [], False
     for i, a in enumerate(argv):
         if skip:
             skip = False
             continue
-        if a in ("--name", "--brand", "--state", "--seconds", "--item"):
+        if a in VALUE_OPTIONS:
             skip = True
             continue
-        if a in ("--motion", "--no-motion", "--voiceover", "--no-voiceover"):
+        if a in FLAG_OPTIONS:
             continue
         args.append(a)
     if len(args) < 2:
@@ -104,14 +218,17 @@ def main(argv):
 
     spec = json.load(open(args[0], encoding="utf-8"))
     spec_dir = os.path.dirname(os.path.abspath(args[0]))
-    for pg in spec.get("pages") or []:
-        pic = pg.get("picture")
-        if isinstance(pic, dict) and pic.get("file") and not os.path.isabs(pic["file"]):
-            pic["file"] = os.path.join(spec_dir, pic["file"])
-    problem = page_count_problem(spec)
-    if problem:
-        print(f"Render stopped: {problem}", file=sys.stderr)
+    try:
+        versions = versions_of(spec)
+    except ValueError as exc:
+        print(f"Render stopped: {exc}", file=sys.stderr)
         return 2
+    for name, vspec in versions:
+        resolve_pictures(vspec, spec_dir)
+        problem = page_count_problem(vspec)
+        if problem:
+            print(f"Render stopped: {problem}" + (f" (version {name})" if len(versions) > 1 else ""), file=sys.stderr)
+            return 2
 
     import brand  # noqa: E402  (after the environment is set)
     try:
@@ -126,46 +243,91 @@ def main(argv):
     os.makedirs(out, exist_ok=True)
     slug = option(argv, "--name") or spec.get("slug") or os.path.splitext(os.path.basename(args[0]))[0]
     rules, denylist = qa.content_rules(os.environ.get("LINKEDIN_STATE_DIR"))
-    allow = tuple(w.lower() for w in spec.get("allow_words", []))
-    images, results, made = [], [], []
-    pages = spec["pages"]
+    vocab, vocab_note = qa.item_vocab(option(argv, "--item"))
+    palette, fonts = qa.kit(engine)
+    ctx = {"LAYOUTS": LAYOUTS, "engine": engine, "qa": qa, "rules": rules, "denylist": denylist,
+           "allow": tuple(w.lower() for w in spec.get("allow_words", [])), "vocab": vocab,
+           "palette": palette, "fonts": fonts, "cfg": qa.config(),
+           "state": os.environ.get("LINKEDIN_STATE_DIR") or "linkedin-state"}
+    check_path = os.path.join(out, f"{slug}-check.json")
+    previous = read_check(check_path)
+
     try:
-        for i, pg in enumerate(pages, 1):
-            layout = LAYOUTS.get(pg["layout"])
-            if not layout:
-                print(f"Render stopped: unknown layout {pg['layout']}. Known: {', '.join(LAYOUTS)}", file=sys.stderr)
-                return 2
-            pg.setdefault("name", f"{pg['layout']}" if len(pages) == 1 else f"{pg['layout']}-{i:02d}")
-            page = layout(spec, pg, i if len(pages) > 1 else None)
-            img = page.render()
-            made.append(page)
-            path = os.path.join(out, f"{slug}-p{i:02d}.png" if len(pages) > 1 else f"{slug}.png")
-            img.save(path, optimize=True)
-            images.append(img)
-            result = qa.check(page.manifest, rules, denylist, allow)
-            if page.manifest["picture_layer"]:
-                result["pictures_used"] = page.manifest["picture_layer"]
-            results.append(result)
+        ranked = []
+        if len(versions) > 1:   # draw and check every version, then show the best
+            for name, vspec in versions:
+                folder = os.path.join(out, f"{slug}-versions", name)
+                _, _, _, res = render_version(vspec, folder, slug, ctx)
+                ranked.append({"name": name, "folder": folder, "summary": qa.summary(res)})
+            ranked = qa.rank(ranked)
+        else:
+            ranked = [{"name": versions[0][0], "folder": out, "summary": {}}]
+        shown, why = pick(ranked, argv, previous)
+        if not shown:
+            print(f"Show another: {why}")
+            return 3
+        chosen = dict(versions)[shown]
+        chosen, made, images, results = render_version(chosen, out, slug, ctx)
     except (brand.BrandError, engine.SpecError) as exc:
         print(f"Render stopped: {exc}", file=sys.stderr)
         return 2
-    if len(images) > 1:
-        pdf = os.path.join(out, f"{slug}.pdf")
-        images[0].save(pdf, save_all=True, append_images=images[1:], resolution=144)
-    qa.contact_sheet(images, os.path.join(out, f"{slug}-sheet.png"), cols=min(3, len(images)),
-                     bg=engine.mix(engine.PAPER, engine.INK, 0.08))
+    pages = chosen["pages"]
+    page = made[-1]
     print(f"Brand: {engine.BRAND['source']} (preset {engine.BRAND['preset']})")
+    if vocab_note:
+        print(f"QA note: {vocab_note}")
     ok = qa.report(results, os.path.join(out, f"{slug}-qa.json"))
-    if motion_wanted(argv, spec, qa):
+    write_check(check_path, slug, ranked, shown, results, previous, argv, ctx["cfg"], vocab_note, qa)
+    if motion_wanted(argv, chosen, qa):
         if len(pages) == 1:
             ok = make_loop(page, images[0], out, slug, option(argv, "--seconds"), engine) and ok
-        elif is_carousel(spec):
+        elif is_carousel(chosen):
             shots = list(zip(made, images))
             if pages[0]["layout"] == "cover":   # the video's cover has no swipe cue
-                vc = LAYOUTS["cover"](spec, {**pages[0], "swipe_cue": False}, 1)
+                vc = LAYOUTS["cover"](chosen, {**pages[0], "swipe_cue": False}, 1)
                 shots[0] = (vc, vc.render())
-            ok = make_slides(shots, spec, out, slug, option(argv, "--seconds"), engine, argv) and ok
+            ok = make_slides(shots, chosen, out, slug, option(argv, "--seconds"), engine, argv) and ok
     return 0 if ok else 1
+
+
+def write_check(path, slug, ranked, shown, results, previous, argv, cfg, note, qa):
+    """<slug>-check.json: which version is on show, how each version did, and the try count.
+
+    A fresh render after a failed check is the next try; "show another" and --version
+    don't count as tries. At max_tries the designer stops and shows the owner the issues;
+    the render after that starts a new count."""
+    result = qa.summary(results)
+    choosing = "--show-another" in argv or option(argv, "--version")
+    if choosing:
+        attempt = previous.get("attempt", 1)
+    elif previous and not previous.get("pass", True) and not previous.get("gave_up"):
+        attempt = previous.get("attempt", 1) + 1
+    else:
+        attempt = 1
+    max_tries = int(cfg.get("max_tries", 3))
+    if len(ranked) == 1:
+        ranked[0]["summary"] = result
+    gave_up = not result["pass"] and attempt >= max_tries
+    others = [v["name"] for v in ranked if v["name"] != shown and v["summary"].get("pass")]
+    data = {"slug": slug, "shown": shown, "pass": result["pass"],
+            "issues": [f"{r['page']}: {i}" for r in results for i in r["issues"]],
+            "warnings": [f"{r['page']}: {w}" for r in results for w in r.get("warnings", [])],
+            "attempt": attempt, "max_tries": max_tries,
+            "gave_up": gave_up, "other_passing": others,
+            "versions": [{"name": v["name"], "folder": v["folder"], **v["summary"]} for v in ranked]}
+    if note:
+        data["note"] = note
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2)
+    if len(ranked) > 1:
+        print(f"Versions: {', '.join(v['name'] + (' PASS' if v['summary'].get('pass') else ' FAIL') for v in ranked)}"
+              f"; showing {shown}" + (f"; other passing: {', '.join(others)}" if others else ""))
+    if result["pass"]:
+        return
+    if gave_up:
+        print(f"Tries used up ({attempt} of {max_tries}): stop and show the owner these issues.")
+    else:
+        print(f"Fix the issues and render again (try {attempt} of {max_tries}).")
 
 
 def is_carousel(spec):

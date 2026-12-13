@@ -1,0 +1,19 @@
+{
+  "_note": "Settings for the automatic checks on every visual (skills/visual-engine/scripts/qa.py). max_tries: how many renders of one visual the designer may make to fix failed checks before it stops and reports them. palette: how far a colour may sit from the brand kit (RGB distance to the nearest blend of two kit colours) and how much of the page may be off-kit before the check fails; pictures from the image tool are measured on their own and only warned about. linkedin_image and linkedin_document: what LinkedIn accepts, from guides and help pages when this file was written; check them again before relying on them.",
+  "max_tries": 3,
+  "palette": {
+    "distance": 28,
+    "page_off_share": 0.02,
+    "picture_off_share": 0.35
+  },
+  "linkedin_image": {
+    "max_bytes": 5242880,
+    "min_ratio": 0.8,
+    "max_ratio": 1.91,
+    "min_width": 552
+  },
+  "linkedin_document": {
+    "max_bytes": 104857600,
+    "max_pages": 300
+  }
+}

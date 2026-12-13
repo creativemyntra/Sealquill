@@ -233,6 +233,17 @@ loops (length, default length, frame rate) and for carousel slide videos
 limits, so check them against its help pages and edit this file rather than
 the code.
 
+## Visual checks
+
+`config/qa.json` (in the plugin) holds the settings for the checks every
+visual goes through: `max_tries` (how many renders the designer makes to fix
+failed checks before it stops and shows you the issues, default 3), `palette`
+(how far a colour may sit from your brand kit, and how much of a page may be
+off the kit before the check fails), and `linkedin_image` and
+`linkedin_document` (what LinkedIn accepts for an image and for a PDF
+document). LinkedIn can change its limits, so check them against its help
+pages and edit this file rather than the code.
+
 ## Content rules
 
 On for every owner: AI-signature phrasing (`banned_phrases`), the blocked

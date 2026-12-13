@@ -56,11 +56,26 @@ Pictures come from the image tool picked at setup (`images.py status`):
 
 For each item at `drafted` whose plan slot names a visual:
 1. Write a spec JSON in the week folder (`<state>/weeks/<monday>/visuals/<ID>.json`)
-   using only the words in the item's `## Visual text`.
-2. Render: `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/visual-engine/scripts/render.py" <spec> <state>/weeks/<monday>/visuals/ --state <state>`.
+   using only the words in the item's `## Visual text`. Add two or three
+   `variants` (another scene, layout or headline break from the same words)
+   so the checks can pick the best one; the owner sees only that one.
+2. Render: `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/visual-engine/scripts/render.py" <spec> <state>/weeks/<monday>/visuals/ --state <state> --item <ID>`.
    The QA runs the same content lint as posts, so the owner's `rule dates`
-   and `rule quantities` switches and blocked names apply. It also fails pages
-   with too many words or no picture. Fix the spec until QA passes.
+   and `rule quantities` switches and blocked names apply. It also checks
+   words against the item's approved text (spelling), the brand kit's fonts
+   and colours, closeness to third-party references, the page's words and
+   picture, and LinkedIn's file limits. Every version is drawn and checked;
+   the best one is drawn again into the visuals folder and named in
+   `<slug>-check.json`. If it fails, fix the spec and render again. The
+   check counts tries (`max_tries` in `config/qa.json`); when it prints
+   "Tries used up", stop and show the owner the visual and its issues
+   instead of trying again. A picture warning (a picture mostly outside the
+   palette) is for the owner to judge; mention it, and fall back to a code
+   scene if they would rather.
+   When the owner says "show another", render the same spec with
+   `--show-another` (exit 3 means no other version passed), show the new
+   one and leave the item's paths as they are: the files are replaced in
+   place. `--version <name>` shows a named one.
    Exit code 2 means the render stopped before drawing (bad brand file,
    missing font, carousel over nine pages): report the message to the owner,
    don't work around it.
@@ -86,10 +101,11 @@ For each item at `drafted` whose plan slot names a visual:
    video is made silent; tell the owner the install line once. A paid voice
    needs the owner's `approve voice <REQ-ID>` first (`scripts/voice.py request
    --item <ID>` prints it), and scheduled runs never use one.
-3. If the owner has third-party references, run
-   `python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/brand_kit.py" similar --image <png>` on each page.
-   Exit 1 means it is too close to someone else's design: change the spacing,
-   art, type or colour and render again.
+3. The render checks every page against the owner's third-party references.
+   A "too close" issue means it looks like someone else's design: change the
+   spacing, art, type or colour and render again.
+   (`python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/brand_kit.py" similar --image <png>`
+   checks any other picture.)
 4. Look at the glance sheet: could someone in the owner's audience get the idea in two seconds on a
    phone? If not, simplify.
 5. Put the spec and output paths (the loop and poster too, when made) in `## Visual spec`, then

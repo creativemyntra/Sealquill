@@ -479,6 +479,40 @@ def cmd_cut_unsourced(root, args) -> int:
     return 0
 
 
+VISUAL_FILE = re.compile(r"[^\s`'\"()<>]+\.(?:png|pdf|mp4|json)")
+VISUAL_SUFFIX = re.compile(r"(-p\d\d|-sheet|-qa|-check|-slides-poster|-poster|-slides|-motion)$")
+
+
+def visual_checks(root: pathlib.Path, spec_text: str) -> list:
+    """Review-pack lines from the <slug>-check.json beside each visual the Visual spec names."""
+    lines, seen = [], set()
+    for token in VISUAL_FILE.findall(spec_text):
+        path = pathlib.Path(token)
+        stem = VISUAL_SUFFIX.sub("", path.stem)
+        for folder in ([path.parent] if path.is_absolute() else [path.parent, root / path.parent]):
+            check = folder / f"{stem}-check.json"
+            if check in seen or not check.is_file():
+                continue
+            seen.add(check)
+            try:
+                data = json.loads(check.read_text(encoding="utf-8"))
+            except ValueError:
+                continue
+            drawn = len(data.get("versions") or [])
+            which = f"version {data.get('shown')}, the best of {drawn} drawn" if drawn > 1 else "one version drawn"
+            if data.get("pass"):
+                lines.append(f"Checks: {stem} passed all automatic checks ({which}).")
+            else:
+                tries = f"try {data.get('attempt', 1)} of {data.get('max_tries', 3)}"
+                lines.append(f"Checks: {stem} still fails after {tries} ({which}). Look at these before you approve:")
+                lines += [f"- {i}" for i in data.get("issues") or []]
+            lines += [f"- Note: {w}" for w in data.get("warnings") or []]
+            if data.get("other_passing"):
+                lines.append('Another version also passed. Say "show another" to see it before you approve.')
+            break
+    return lines
+
+
 def cmd_review_pack(root, args) -> int:
     week = args.week or wf_state.monday_of()
     out = [f"# Review pack, week of {week}", "",
@@ -496,6 +530,9 @@ def cmd_review_pack(root, args) -> int:
                 out += [f"### {name.capitalize()}", "", sec[name], ""]
         if sec.get("visual spec"):
             out += ["### Visual", "", sec["visual spec"], ""]
+            checks = visual_checks(root, sec["visual spec"])
+            if checks:
+                out += checks + [""]
         if meta.get("video"):
             out += ["### Video", "", f"{meta['video']} (approving this item approves this video too; "
                     "watch it before you approve)", ""]

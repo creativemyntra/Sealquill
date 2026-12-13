@@ -23,8 +23,12 @@ Open the `-sheet.png` contact sheet, where each page is 360 px wide, the size of
 | Contrast | WCAG AA: 4.5:1 under 40 px, 3:1 at 40 px and above |
 | Accent | The brand accent colour on one element at most |
 | Content rules | Every word, header, footer and stamp included, goes through the same lint as posts. The owner's `rule dates` and `rule quantities` switches decide whether months, dates and quantities are flagged. Blocked names are always flagged |
+| Spelling | With `--item`: every word a reader sees is in the item's approved text (Visual text, Post, First comment) |
+| Brand | Fonts from the brand kit; colours from the kit or blends of two kit colours, at most 2% of the page outside (pictures only warned) |
+| Copy | Not too close to any third-party reference |
+| LinkedIn limits | Image size, shape and width; PDF size and page count (`config/qa.json`) |
 
-`render.py` exits with code 1 and prints the issue when a check fails. Fix the spec (cut words, split the page) and render again.
+`render.py` exits with code 1 and prints the issue when a check fails. Fix the spec (cut words, split the page) and render again, up to `max_tries` in `config/qa.json`; then stop and show the owner the issues. With `variants`, only the best version is shown, and "show another" shows the next one that passed.
 
 ## 3. Anti-generic checklist (fail any one, redesign)
 

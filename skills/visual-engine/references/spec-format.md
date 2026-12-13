@@ -19,6 +19,17 @@ Text rules for every field:
 - `header_left` and `footer_left` default to the brand's `header` and `author`; leave them out to use the brand.
 - `allow_words` (top level, optional): words the content check should let through. Use it only when the owner has approved the wording.
 
+## Versions (`"variants"`, optional)
+
+```json
+"variants": [
+  {"name": "funnel", "pages": [{"scene": {"type": "filter", "top_label": "Drafts", "bottom_label": "Signed"}}]},
+  {"name": "dark", "dark": true}
+]
+```
+
+The spec itself is the first version (`version_name`, default `a`). Each variant replaces any top-level key it names, and its `pages` list merges into the pages by position (`{}` leaves a page as it is). Names must differ. `render.py` draws and checks every version, shows the best and keeps the rest for "show another" (`--show-another`, `--version NAME`).
+
 ## Single post image layouts (1080 x 1350)
 
 | Layout | Keys | Use |

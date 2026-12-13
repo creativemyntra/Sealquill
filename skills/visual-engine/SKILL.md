@@ -83,15 +83,23 @@ kit, the templates, the guide and the logo beside it.
 ## Render
 
 ```bash
-python3 -I scripts/render.py <spec.json> <out_dir> [--name slug] [--brand brand.json] [--state linkedin-state] [--motion | --no-motion] [--seconds N] [--item ID] [--voiceover | --no-voiceover]
+python3 -I scripts/render.py <spec.json> <out_dir> [--name slug] [--brand brand.json] [--state linkedin-state] [--motion | --no-motion] [--seconds N] [--item ID] [--voiceover | --no-voiceover] [--show-another | --version NAME]
 ```
 
 Output in `out_dir`:
 - `<slug>.png` for one page, or `<slug>-p01.png` onwards plus `<slug>.pdf` for several pages.
 - `<slug>-sheet.png`: every page at 360 px, for the glance test.
-- `<slug>-qa.json`: the automated checks.
+- `<slug>-qa.json`: the automated checks, page by page.
+- `<slug>-check.json`: the version on show, how every version did, its issues and warnings, and the try count.
+- `<slug>-versions/<name>/`: with `variants` in the spec, every version drawn and checked.
 
-Exit codes: 0 when every check passes, 1 when a QA check fails, 2 when the render stops before drawing (a bad brand file, a missing font, or a carousel over the page limit).
+Exit codes: 0 when every check passes, 1 when a QA check fails, 2 when the render stops before drawing (a bad brand file, a missing font, or a carousel over the page limit), 3 when `--show-another` finds no other version that passed.
+
+## Best version and "show another"
+
+A spec can carry `variants` (see `references/spec-format.md`). The render draws and checks each one, ranks them (passing first, then fewest issues and warnings, fewest words to read, highest contrast) and draws the best one again into `out_dir`, so the review pack only ever shows one. `--show-another` draws the next passing version instead, round to the best again; `--version NAME` draws a named one. Neither counts as a try.
+
+A fresh render after a failed check is the next try. At `max_tries` in `config/qa.json` the render prints "Tries used up": the designer stops and shows the owner the issues. The render after that starts a new count.
 
 ## Motion loops
 
@@ -133,6 +141,15 @@ With `narration.on` in `profile.json` (off by default) and `--item ID`, the slid
 ## Content checks follow the owner's switches
 
 `qa.py` runs the same lint as posts (`scripts/lint_content.py` in the plugin) on every word in the visual. The owner's `rule dates` and `rule quantities` switches in `profile.json` decide whether months, dates and quantities are flagged; the blocked-names list is always checked. A spec can let named words through with `allow_words`.
+
+With `--item ID` and the item's `## Visual text` written, every word a reader sees (headers and footers aside) must also be a word of the item's approved text: a near miss is reported as a spelling mistake, anything else as a word nobody approved.
+
+## Brand, copy and file checks
+
+- Fonts: every text must be set in one of the brand kit's font files.
+- Colours: the page's colours must be the kit's colours, its tints, black and white, or a blend of two of them (edges, glows, shadows). Over 2% of the page outside that fails. A picture from the image tool is measured on its own and only warned about, since a photo style may be the owner's choice.
+- Copy: each page is scored against every third-party reference (`similarity.py`); too close fails.
+- LinkedIn limits: a single image's size, shape and width, a carousel or ebook PDF's size and page count, from `config/qa.json`.
 
 ## Extend it
 

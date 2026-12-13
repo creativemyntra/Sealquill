@@ -179,7 +179,12 @@ when connected, an image API key, or none for code scenes) through
 are found in the brand's `fonts_dir`, the owner's `brand/fonts/` or the bundled `assets/fonts/`; a missing
 font stops the render and names the file. The visual QA calls
 `lint_content.lint_text`, so visuals follow the same rule switches and blocked
-names as posts. Carousels (PDF) always go to manual hand-over.
+names as posts. It also checks every word against the item's approved text,
+the fonts and colours against the brand kit, each page against third-party
+references and the file against LinkedIn's limits (`config/qa.json`). A spec
+can carry variants: all are drawn and checked, the best one is shown, the
+owner can ask for "show another", and a failing visual is redone up to
+`max_tries` before the owner sees its issues. Carousels (PDF) always go to manual hand-over.
 
 Design references (`/setup refs`) are kept in `<state>/brand/refs.json` with
 an owner tag. `own` references may be reused exactly; `third-party` ones are
