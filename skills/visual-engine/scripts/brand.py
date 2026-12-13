@@ -15,9 +15,19 @@ A brand file names a preset and overrides any part of it:
    "fonts": {"display": "Inter-SemiBold.otf", "display_italic": "Inter-Medium.otf",
              "mono": "IBMPlexMono-Medium.ttf", "sans": "Inter-Regular.otf",
              "sans_medium": "Inter-Medium.otf", "sans_semibold": "Inter-SemiBold.otf"},
-   "fonts_dir": "", "author": "", "header": "", "stamp": ["REVIEWED", ""], "look": ""}
+   "fonts_dir": "", "author": "", "header": "", "stamp": ["REVIEWED", ""], "look": "",
+   "version": 2, "logo": "ref-1a2b3c4d5e", "image_style": "flat line drawings, no people",
+   "motion": {"pace": "calm"}}
 
-Fonts are looked up in fonts_dir (if set) and then in ../assets/fonts/. A font
+Version 2 keys (all optional; a brand file without them still loads):
+  logo         the id of a reference the owner added as their own logo
+               (see refs.py); the renderer places it only where a layout asks
+  image_style  one or two lines on the pictures the owner wants, passed to
+               the picture tool chosen at setup
+  motion       {"pace": "calm" | "steady" | "lively"} for animated visuals
+
+Fonts are looked up in fonts_dir (if set), then in <state>/brand/fonts/ (the
+owner's own font files added as references), then in ../assets/fonts/. A font
 that is in neither place stops the render with its file name; there is no
 download and no fallback to another font.
 """
@@ -35,6 +45,10 @@ DEFAULT_PRESET = "clean"
 COLOR_KEYS = ("background", "text", "muted", "line", "accent", "surface")
 FONT_KEYS = ("display", "display_italic", "mono", "sans", "sans_medium", "sans_semibold")
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
+REF_ID = re.compile(r"^ref-[0-9a-f]{10}$")
+PACES = ("calm", "steady", "lively")
+IMAGE_STYLE_MAX = 300
+V2_DEFAULTS = {"logo": "", "image_style": "", "motion": {"pace": "steady"}}
 
 
 class BrandError(SystemExit):
@@ -93,6 +107,18 @@ def problems(brand: dict) -> list[str]:
     if stamp is not None and not (isinstance(stamp, list) and 1 <= len(stamp) <= 2
                                   and all(isinstance(s, str) for s in stamp)):
         out.append("stamp must be one or two short lines of text")
+    version = brand.get("version", 1)
+    if not (isinstance(version, int) and not isinstance(version, bool) and version in (1, 2)):
+        out.append("version must be 1 or 2")
+    logo = brand.get("logo", "")
+    if not (logo == "" or (isinstance(logo, str) and REF_ID.match(logo))):
+        out.append("logo must be the id of one of your references, like ref-1a2b3c4d5e")
+    style = brand.get("image_style", "")
+    if not isinstance(style, str) or len(style) > IMAGE_STYLE_MAX:
+        out.append(f"image_style must be text under {IMAGE_STYLE_MAX} characters")
+    motion = brand.get("motion", {})
+    if not (isinstance(motion, dict) and motion.get("pace", "steady") in PACES):
+        out.append(f"motion.pace must be one of {', '.join(PACES)}")
     return out
 
 
@@ -109,7 +135,7 @@ def load(path: pathlib.Path | None = None, preset: str | None = None) -> dict:
         if not isinstance(data, dict):
             raise BrandError(f"Brand file {path} must hold a JSON object.")
     name = data.get("preset") or preset or os.environ.get("LINKEDIN_BRAND_PRESET") or DEFAULT_PRESET
-    brand = merge(load_preset(name), data)
+    brand = merge(merge(V2_DEFAULTS, load_preset(name)), data)
     brand["preset"] = name
     brand["source"] = str(path) if path is not None else f"preset {name}"
     bad = problems(brand)
@@ -126,6 +152,9 @@ def font_dirs(brand: dict) -> list[pathlib.Path]:
     dirs = []
     if brand.get("fonts_dir"):
         dirs.append(pathlib.Path(brand["fonts_dir"]).expanduser())
+    own = state_dir() / "brand" / "fonts"
+    if own.is_dir():
+        dirs.append(own)
     dirs.append(FONTS_DIR)
     return dirs
 

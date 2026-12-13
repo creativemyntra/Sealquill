@@ -861,6 +861,140 @@ class WorkflowTest(unittest.TestCase):
         out, _ = self.render(self.one_image())
         self.assertIn("preset bold", out.stdout)
 
+    # ---- D1: design references, owner tags and brand kit v2 ----
+
+    def ref_file(self, name, head):
+        path = pathlib.Path(self.tmp.name) / name
+        path.write_bytes(head + b"\x00" * 64 + name.encode("utf-8"))
+        return str(path)
+
+    def refs_json(self):
+        out = self.wizard("refs", "list", "--json")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)["refs"]
+
+    def test_d1_references_keep_files_links_and_owner_tags(self):
+        png = b"\x89PNG\r\n\x1a\n"
+        logo = self.ref_file("mark.png", png)
+        added = self.wizard("refs", "add", "--file", logo, "--kind", "logo", "--owner", "own", "--note", "main mark")
+        self.assertEqual(added.returncode, 0, added.stderr)
+        self.assertTrue(json.loads((self.root / "profile.json").read_text(encoding="utf-8"))["setup"]["refs"])
+        # someone else's work is a style reference only
+        theirs = self.ref_file("theirs.png", png + b"x")
+        refused = self.wizard("refs", "add", "--file", theirs, "--kind", "logo", "--owner", "third-party")
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("can't be a logo", refused.stderr)
+        self.assertEqual(self.wizard("refs", "add", "--file", theirs, "--kind", "look",
+                                     "--owner", "third-party").returncode, 0)
+        # type comes from the bytes, not the name; duplicates and empty files are refused
+        fake = self.ref_file("fake.png", b"not an image")
+        self.assertIn("isn't a file type", self.wizard("refs", "add", "--file", fake, "--kind", "look",
+                                                         "--owner", "own").stderr)
+        self.assertIn("already reference", self.wizard("refs", "add", "--file", logo, "--kind", "logo",
+                                                         "--owner", "own").stderr)
+        empty = pathlib.Path(self.tmp.name) / "empty.png"
+        empty.write_bytes(b"")
+        self.assertEqual(self.wizard("refs", "add", "--file", str(empty), "--kind", "look", "--owner", "own").returncode, 2)
+        self.assertEqual(self.wizard("refs", "add", "--kind", "look", "--owner", "own").returncode, 2)
+        # a LinkedIn link waits for a screenshot; other links wait to be read
+        link = self.wizard("refs", "add", "--url", "https://www.linkedin.com/posts/someone_topic",
+                           "--kind", "layout", "--owner", "third-party")
+        self.assertEqual(link.returncode, 0, link.stderr)
+        self.assertIn("screenshot", link.stdout)
+        self.assertEqual(self.wizard("refs", "add", "--url", "https://example.com/style", "--kind", "theme",
+                                     "--owner", "own").returncode, 0)
+        self.assertEqual(self.wizard("refs", "add", "--url", "ftp://example.com/x", "--kind", "theme",
+                                     "--owner", "own").returncode, 2)
+        self.assertEqual(self.wizard("refs", "add", "--url", "https://user:pw@example.com/x", "--kind", "theme",
+                                     "--owner", "own").returncode, 2)
+        refs = {r.get("url") or r.get("original_name"): r for r in self.refs_json()}
+        self.assertEqual(refs["https://www.linkedin.com/posts/someone_topic"]["status"], "needs-screenshot")
+        self.assertEqual(refs["https://example.com/style"]["status"], "to-read")
+        self.assertEqual(refs["mark.png"]["type"], "png")
+        self.assertEqual(refs["theirs.png"]["owner"], "third-party")
+        check = self.wizard("refs", "check")
+        self.assertEqual(check.returncode, 0, check.stdout)
+        self.assertIn("TODO", check.stdout)
+        lid = refs["https://www.linkedin.com/posts/someone_topic"]["id"]
+        self.assertEqual(self.wizard("refs", "attach", "--id", lid, "--file", fake).returncode, 2)
+        shot = self.ref_file("shot.png", png + b"shot")
+        self.assertEqual(self.wizard("refs", "attach", "--id", lid, "--file", shot).returncode, 0)
+        self.assertNotIn("TODO", self.wizard("refs", "check").stdout)
+        # a stored file that changes or goes missing fails the check and the health check
+        stored = self.root / "brand" / "refs" / refs["mark.png"]["file"]
+        stored.write_bytes(b"changed")
+        broken = self.wizard("refs", "check")
+        self.assertEqual(broken.returncode, 1)
+        self.assertIn("has changed", broken.stdout)
+        self.assertIn("FAIL  design references intact", self.wizard("doctor").stdout)
+        # remove takes the stored files with it
+        self.assertEqual(self.wizard("refs", "remove", "--id", refs["mark.png"]["id"]).returncode, 0)
+        self.assertFalse(stored.exists())
+        self.assertEqual(self.wizard("refs", "check").returncode, 0)
+        self.assertEqual(self.wizard("refs", "remove", "--id", "ref-0000000000").returncode, 2)
+
+    def test_d1_brand_kit_v2_logo_style_and_motion(self):
+        # an old brand file without the new keys still loads, with the defaults
+        (self.root / "brand.json").write_text(json.dumps({"preset": "calm", "colors": {"accent": "#B45309"}}),
+                                              encoding="utf-8")
+        self.assertEqual(self.wizard("brand", "--check").returncode, 0)
+        sys.path.insert(0, str(PLUGIN / "skills" / "visual-engine" / "scripts"))
+        import brand as brand_mod
+        old = brand_mod.load(self.root / "brand.json")
+        self.assertEqual((old["logo"], old["image_style"], old["motion"]["pace"]), ("", "", "steady"))
+        for bad in ({"logo": "my-logo.png"}, {"motion": {"pace": "fast"}}, {"image_style": "x" * 301},
+                    {"version": 3}):
+            with self.assertRaises(brand_mod.BrandError):
+                path = pathlib.Path(self.tmp.name) / "bad.json"
+                path.write_text(json.dumps(bad), encoding="utf-8")
+                brand_mod.load(path)
+        png = b"\x89PNG\r\n\x1a\n"
+        self.wizard("refs", "add", "--file", self.ref_file("mark.png", png), "--kind", "logo", "--owner", "own")
+        self.wizard("refs", "add", "--file", self.ref_file("look.png", png + b"l"), "--kind", "look", "--owner", "own")
+        ids = {r["kind"]: r["id"] for r in self.refs_json()}
+        # only an own logo reference can be the logo
+        refused = self.wizard("brand", "--logo", ids["look"])
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("can't be the logo", refused.stderr)
+        self.assertEqual(self.wizard("brand", "--logo", "ref-0000000000").returncode, 2)
+        done = self.wizard("brand", "--preset", "calm", "--logo", ids["logo"], "--image-style", "flat line drawings",
+                           "--motion-pace", "calm")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        saved = json.loads((self.root / "brand.json").read_text(encoding="utf-8"))
+        self.assertEqual((saved["version"], saved["logo"], saved["motion"]), (2, ids["logo"], {"pace": "calm"}))
+        self.assertEqual(self.wizard("brand", "--check").returncode, 0)
+        # the logo reference going away makes the brand check fail, naming it
+        self.wizard("refs", "remove", "--id", ids["logo"])
+        gone = self.wizard("brand", "--check")
+        self.assertEqual(gone.returncode, 1)
+        self.assertIn(ids["logo"], gone.stderr)
+        self.assertEqual(self.wizard("brand", "--motion-pace", "fast").returncode, 2)
+
+    def test_d1_own_font_reference_is_usable_without_a_fonts_dir(self):
+        font = PLUGIN / "skills" / "visual-engine" / "assets" / "fonts" / "Inter-Regular.otf"
+        copy = pathlib.Path(self.tmp.name) / "MyBrand Sans.otf"
+        copy.write_bytes(font.read_bytes())
+        added = self.wizard("refs", "add", "--file", str(copy), "--kind", "font", "--owner", "own")
+        self.assertEqual(added.returncode, 0, added.stderr)
+        self.assertTrue((self.root / "brand" / "fonts" / "MyBrand-Sans.otf").is_file())
+        done = self.wizard("brand", "--sans", "MyBrand-Sans.otf")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        # someone else's font file is refused
+        self.assertIn("can't be a font", self.wizard("refs", "add", "--file", str(font), "--kind", "font",
+                                                    "--owner", "third-party").stderr)
+
+    def test_d1_ledger_guard_keeps_owner_tags_out_of_agent_edits(self):
+        target = str(self.root / "brand" / "refs.json")
+        for tool, tool_input in (("Write", {"file_path": target, "content": "{}"}),
+                                 ("Edit", {"file_path": target, "old_string": "third-party", "new_string": "own"}),
+                                 ("Bash", {"command": f"sed -i s/third-party/own/ {target}"})):
+            out = run("guard_ledger.py", stdin={"tool_name": tool, "tool_input": tool_input}, env=self.env)
+            self.assertIn("deny", out.stdout, tool)
+        wizard = PLUGIN / "scripts" / "setup_wizard.py"
+        ok = run("guard_ledger.py", stdin={"tool_name": "Bash", "tool_input": {
+            "command": f"python3 -I {wizard} refs list"}}, env=self.env)
+        self.assertNotIn("deny", ok.stdout)
+
     def test_r9_carousel_over_the_page_limit_stops_with_the_reason(self):
         self.need_image_libs()
         pages = [{"layout": "point", "tag": "Point", "icon": "source", "title": "A *point*", "body": "One line."}] * 10

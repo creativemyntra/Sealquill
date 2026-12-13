@@ -195,7 +195,44 @@ low volume, and never from a scheduled run. Chrome must be open when the
 weekly review runs. If LinkedIn isn't signed in then, the review stops and asks
 for pasted numbers; it never signs in for the owner.
 
-### 10. brand
+### 10. refs (design references)
+
+Before the brand questions, ask for references: what they want their visuals
+to look like, as pictures, links or both. One kind at a time:
+
+1. **Theme and look:** posts, pages or designs whose look they like (kind
+   `theme` or `look`), and any layouts they want to follow (kind `layout`).
+2. **Logo:** their own logo file, if they have one (kind `logo`).
+3. **Fonts:** their own font files, if they have them (kind `font`).
+4. **Assets:** their own pictures they want placed in visuals (kind `asset`).
+
+For every reference, ask whose it is and pass `--owner`:
+- `own`: they made it or hold the rights (their posts, their logo, fonts they
+  licensed). It may be reused exactly.
+- `third-party`: someone else's work. Its style is learned and its layouts
+  adapted, never copied. A third-party reference can't be a logo, a font file
+  or an asset; the command refuses it and says so.
+
+```bash
+python3 -I "$W" refs add --file ~/brand/logo.png --kind logo --owner own
+python3 -I "$W" refs add --file ~/Downloads/admired-post.png --kind look --owner third-party --note "the colour blocks"
+python3 -I "$W" refs add --url https://example.com/portfolio --kind theme --owner own
+python3 -I "$W" refs add --file ~/brand/MyBrand-Bold.otf --kind font --owner own
+python3 -I "$W" refs list
+python3 -I "$W" refs check
+python3 -I "$W" refs --none        # no references: the brand step works from answers or a preset
+```
+
+LinkedIn pages can't be read by a fetch. When they give a LinkedIn link, the
+command marks it as needing a screenshot: ask them for one and add it with
+`refs attach --id <ref-id> --file <picture>`. Files are recognised by their
+content (pictures, PDF, MP4, font files) and kept in `<state>/brand/`; never
+copy or edit `brand/refs.json` yourself.
+
+A font file they add is saved under `<state>/brand/fonts/` and can be named
+in the brand step without `--fonts-dir`.
+
+### 11. brand
 
 Every visual uses the owner's own colours and fonts. Ask, one at a time:
 
@@ -210,6 +247,11 @@ Every visual uses the owner's own colours and fonts. Ask, one at a time:
    page or post they admire). Saved as `look` for the visual designer.
 4. Optional labels: the footer name (`--author`), a running header, and the
    stamp text (one or two short lines, split with `/`).
+5. Their logo: if they added one in the refs step, pass its id with
+   `--logo <ref-id>`. Only an own reference of kind `logo` is accepted.
+6. The pictures they want, in a line (`--image-style`, for example "flat line
+   drawings, no people"), and how lively animated visuals should feel
+   (`--motion-pace calm|steady|lively`).
 
 Start from the preset closest to what they described: `clean` (white,
 blue accent, Inter), `calm` (soft grey-green, teal accent, serif headline) or
@@ -217,6 +259,7 @@ blue accent, Inter), `calm` (soft grey-green, teal accent, serif headline) or
 
 ```bash
 python3 -I "$W" brand --preset clean --accent "#0F766E" --author "THEIR NAME" --look "calm, editorial"
+python3 -I "$W" brand --preset calm --logo ref-1a2b3c4d5e --image-style "flat line drawings" --motion-pace calm
 python3 -I "$W" brand --skip --preset calm      # no brand of their own: a neutral preset
 python3 -I "$W" brand --check
 ```
@@ -226,7 +269,7 @@ exactly what it says and ask again; nothing is saved until it passes.
 Offer to render one sample (`skills/visual-engine/scripts/render.py` with an
 example spec and `--state`) so they see the brand before the first post.
 
-### 11. routines
+### 12. routines
 
 Optional scheduled runs, each with what it does. See `docs/ROUTINES.md` for
 the prompts.
@@ -246,7 +289,7 @@ python3 -I "$W" routines --enable reach-review,weekly-plan   # or: routines --no
 This only records the choice. Creating the routine itself is a separate step
 the owner confirms in their Claude app.
 
-### 12. health
+### 13. health
 
 ```bash
 python3 -I "$W" doctor

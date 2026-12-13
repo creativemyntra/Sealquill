@@ -39,9 +39,9 @@ Presets live in `presets/`: `clean` (white, blue accent, Inter), `calm` (soft gr
  "author": "YOUR NAME", "header": "FIELD NOTES", "stamp": ["CHECKED"]}
 ```
 
-Keys: `colors` (`background`, `text`, `muted`, `line`, `accent`, `surface`, all hex), `tints` (five soft fills behind pictures), `fonts` (`display`, `display_italic`, `mono`, `sans`, `sans_medium`, `sans_semibold`, as file names), `fonts_dir`, `author` (footer), `header` (running header), `stamp` (one or two short lines), `look` (a note on the look the owner likes, for the designer agent).
+Keys: `colors` (`background`, `text`, `muted`, `line`, `accent`, `surface`, all hex), `tints` (five soft fills behind pictures), `fonts` (`display`, `display_italic`, `mono`, `sans`, `sans_medium`, `sans_semibold`, as file names), `fonts_dir`, `author` (footer), `header` (running header), `stamp` (one or two short lines), `look` (a note on the look the owner likes, for the designer agent). Version 2 adds `logo` (the id of an own logo reference from `/setup refs`), `image_style` (a line on the pictures the owner wants) and `motion` (`{"pace": "calm" | "steady" | "lively"}`); all optional.
 
-Fonts are found in `fonts_dir` and then in `assets/fonts/`. A missing font stops the render and names the file; there is no silent fallback and no download. The bundled fonts are open-licence: Source Serif 4 (Semibold, Semibold Italic), IBM Plex Mono Medium, Inter (Regular, Medium, SemiBold), with their licence texts beside them.
+Fonts are found in `fonts_dir`, then in `<state>/brand/fonts/` (own font files added with `/setup refs`), then in `assets/fonts/`. A missing font stops the render and names the file; there is no silent fallback and no download. The bundled fonts are open-licence: Source Serif 4 (Semibold, Semibold Italic), IBM Plex Mono Medium, Inter (Regular, Medium, SemiBold), with their licence texts beside them.
 
 ## Render
 

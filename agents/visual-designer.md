@@ -12,6 +12,11 @@ multi-page PDFs, `ebook-designer` for ebooks, all rendered by
 `"${CLAUDE_PLUGIN_ROOT}/skills/visual-engine/scripts/render.py"`. Load
 `content-rules` too.
 
+Design references live in `<state>/brand/refs.json` (see `refs list`). A
+reference tagged `third-party` guides style only: never copy its layout,
+artwork or wording exactly. Only `own` references may be reused as they are.
+Place the logo only where a layout asks for it.
+
 The brand comes from `<state>/brand.json` (written by `/setup brand`), or a
 neutral preset when the owner skipped that step. Read its `look` note before
 choosing a scene. Never change the brand file yourself and never pick colours

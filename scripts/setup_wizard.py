@@ -22,9 +22,15 @@ Every command writes only to the local state folder (LINKEDIN_STATE_DIR, else
                             --start on-demand|scheduled
     setup_wizard.py chrome --result ready|no-extension|no-chrome-tools|skipped
                            --analytics chrome|paste|scraper
+    setup_wizard.py refs add --file PATH | --url URL --kind theme|font|logo|look|layout|asset
+                             --owner own|third-party [--note TEXT]
+                                                keep a design reference (picture, link, logo or font file)
+    setup_wizard.py refs attach --id REF --file PICTURE   screenshot for a link (LinkedIn links need one)
+    setup_wizard.py refs list [--json] | refs remove --id REF | refs check | refs --none
     setup_wizard.py brand --preset clean|calm|bold [--accent HEX] [--background HEX] [--text HEX]
                           [--muted HEX] [--line HEX] [--surface HEX] [--display FILE] [--sans FILE]
                           [--fonts-dir DIR] [--author TEXT] [--header TEXT] [--stamp TEXT] [--look TEXT]
+                          [--logo REF] [--image-style TEXT] [--motion-pace calm|steady|lively]
                                                 write brand.json for every visual (colours, fonts, labels)
     setup_wizard.py brand --skip [--preset NAME]  no brand of your own: visuals use a neutral preset
     setup_wizard.py brand --check               does the brand load, and are its fonts there?
@@ -57,9 +63,10 @@ import wf_state  # noqa: E402
 VISUAL_ENGINE = wf_state.plugin_root() / "skills" / "visual-engine"
 sys.path.insert(0, str(VISUAL_ENGINE / "scripts"))
 import brand as brand_mod  # noqa: E402
+import refs as refs_mod  # noqa: E402
 
 SECTIONS = ["profile", "connectors", "voice", "story", "names", "pillars", "workflow", "choices", "chrome",
-            "brand", "routines", "health"]
+            "refs", "brand", "routines", "health"]
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 ROUTINES = {
     "reach-review": "weekly: logs last week's results and proposes learnings",
@@ -132,6 +139,7 @@ def section_state(root: pathlib.Path) -> dict:
         "workflow": bool(profile["workflow"].get("days") and profile["workflow"].get("publish_channel")),
         "choices": bool(done.get("choices")),
         "chrome": bool(done.get("chrome")),
+        "refs": bool(done.get("refs")),
         "brand": bool(done.get("brand")),
         "routines": bool(done.get("routines")),
         "health": bool(done.get("health")),
@@ -394,6 +402,76 @@ def brand_file(root: pathlib.Path) -> pathlib.Path:
     return root / "brand.json"
 
 
+def describe_ref(r: dict) -> str:
+    where = r.get("url") or r.get("original_name", "")
+    extra = f", font {r['font_file']}" if r.get("font_file") else ""
+    return f"{r['id']}  {r['kind']:6} {r['owner']:11} {r['status']:16} {where}{extra}"
+
+
+def cmd_refs(root, args) -> int:
+    ensure_state(root)
+    try:
+        if args.none:
+            save(root, lambda p: mark(p, "refs"))
+            print("No references: the brand step builds your look from your answers or a preset. "
+                  "Add references any time with refs add.")
+            return 0
+        action = args.action
+        if action == "add":
+            if bool(args.file) == bool(args.url):
+                print("Give exactly one of --file or --url.", file=sys.stderr)
+                return 2
+            if not args.kind or not args.owner:
+                print("Say what the reference is (--kind) and whose it is (--owner own|third-party).",
+                      file=sys.stderr)
+                return 2
+            note = args.note or ""
+            ref = (refs_mod.add_file(args.file, args.kind, args.owner, note, root) if args.file
+                   else refs_mod.add_url(args.url, args.kind, args.owner, note, root))
+            save(root, lambda p: mark(p, "refs"))
+            print("Added " + describe_ref(ref))
+            if ref.get("font_file"):
+                print(f"Font saved as {ref['font_file']}: name it in the brand step (--display or --sans).")
+            if ref["status"] == "needs-screenshot":
+                print("LinkedIn pages can't be read automatically. Add a screenshot: "
+                      f"refs attach --id {ref['id']} --file PICTURE")
+            if ref["owner"] == "third-party":
+                print("Third-party: its style is learned and its layouts adapted, never copied exactly.")
+            return 0
+        if action == "attach":
+            ref = refs_mod.attach(args.id, args.file or "", root)
+            print("Screenshot added: " + describe_ref(ref))
+            return 0
+        if action == "remove":
+            ref = refs_mod.remove(args.id, root)
+            print(f"Removed {ref['id']} and its stored files.")
+            return 0
+        if action == "list":
+            data = refs_mod.load(root)
+            if args.json:
+                print(json.dumps(data, indent=2, ensure_ascii=False))
+            elif not data["refs"]:
+                print("No references yet.")
+            else:
+                for r in data["refs"]:
+                    print(describe_ref(r) + (f"  ({r['note']})" if r.get("note") else ""))
+            return 0
+        if action == "check":
+            broken, todo = refs_mod.problems(root)
+            for line in broken:
+                print("FAIL  " + line)
+            for line in todo:
+                print("TODO  " + line)
+            count = len(refs_mod.load(root)["refs"])
+            print(f"References: {'broken' if broken else 'ok'} ({count} kept)")
+            return 1 if broken else 0
+    except refs_mod.RefError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print("Choose add, attach, list, remove or check (or --none).", file=sys.stderr)
+    return 2
+
+
 def cmd_brand(root, args) -> int:
     ensure_state(root)
     path = brand_file(root)
@@ -408,6 +486,12 @@ def cmd_brand(root, args) -> int:
             print("Font files not found: " + ", ".join(missing) + ". Looked in: " +
                   ", ".join(str(d) for d in brand_mod.font_dirs(brand)) + ".", file=sys.stderr)
             return 1
+        if brand.get("logo"):
+            try:
+                refs_mod.usable_logo(brand["logo"], root)
+            except refs_mod.RefError as exc:
+                print(str(exc), file=sys.stderr)
+                return 1
         print(f"Brand ready: {brand['source']} (accent {brand['colors']['accent']}).")
         return 0
     data = {"preset": args.preset}
@@ -433,6 +517,19 @@ def cmd_brand(root, args) -> int:
                 data[key] = getattr(args, key)
         if args.stamp:
             data["stamp"] = [s.strip() for s in args.stamp.split("/") if s.strip()][:2]
+        if args.logo:
+            try:
+                refs_mod.usable_logo(args.logo, root)
+            except refs_mod.RefError as exc:
+                print(str(exc), file=sys.stderr)
+                return 2
+            data["logo"] = args.logo
+        if args.image_style:
+            data["image_style"] = args.image_style.strip()
+        if args.motion_pace:
+            data["motion"] = {"pace": args.motion_pace}
+        if any(k in data for k in ("logo", "image_style", "motion")):
+            data["version"] = 2
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     try:
@@ -602,6 +699,16 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
             if missing else "")
     except brand_mod.BrandError as exc:
         add(False, "brand loads", str(exc))
+    try:
+        broken, todo = refs_mod.problems(root)
+        kept = refs_mod.load(root)["refs"]
+        add(not broken, "design references intact", "; ".join(broken))
+        add(bool(kept) or state["refs"], "design references added",
+            "" if kept else "add pictures or links of the look you want with /setup refs", warn=True)
+        for line in todo:
+            add(False, "reference screenshot", line, warn=True)
+    except refs_mod.RefError as exc:
+        add(False, "design references intact", str(exc))
     add(state["brand"], "brand step done",
         "" if state["brand"] else "visuals use the clean preset until you run /setup brand", warn=True)
 
@@ -683,8 +790,19 @@ def main(argv) -> int:
     for key in BRAND_COLORS:
         b.add_argument(f"--{key}")
     for key in ("display", "display-italic", "sans", "sans-medium", "sans-semibold", "mono",
-                "fonts-dir", "author", "header", "stamp", "look"):
+                "fonts-dir", "author", "header", "stamp", "look", "logo", "image-style"):
         b.add_argument(f"--{key}")
+    b.add_argument("--motion-pace", choices=list(brand_mod.PACES))
+    rf = sub.add_parser("refs")
+    rf.add_argument("action", nargs="?", choices=["add", "attach", "list", "remove", "check"])
+    rf.add_argument("--none", action="store_true")
+    rf.add_argument("--file")
+    rf.add_argument("--url")
+    rf.add_argument("--kind", choices=list(refs_mod.KINDS))
+    rf.add_argument("--owner", choices=list(refs_mod.OWNERS))
+    rf.add_argument("--note")
+    rf.add_argument("--id")
+    rf.add_argument("--json", action="store_true")
     r = sub.add_parser("routines")
     rg = r.add_mutually_exclusive_group(required=True)
     rg.add_argument("--enable")
@@ -698,7 +816,7 @@ def main(argv) -> int:
                 "voice": cmd_voice, "story": cmd_check_file("story-bank.md"),
                 "names": cmd_names, "pillars": cmd_pillars, "phrases": cmd_phrases,
                 "workflow": cmd_workflow, "choices": cmd_choices,
-                "chrome": cmd_chrome, "brand": cmd_brand, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
+                "chrome": cmd_chrome, "brand": cmd_brand, "refs": cmd_refs, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
     return handlers[args.cmd](root, args)
 
 

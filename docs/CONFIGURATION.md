@@ -15,6 +15,9 @@ linkedin-state/
   story-bank.md       material your posts draw on
   denylist.txt        names that must never appear
   brand.json          colours, fonts and labels for every visual (from /setup brand)
+  brand/refs.json     your design references and their owner tags (from /setup refs)
+  brand/refs/         the stored reference files
+  brand/fonts/        your own font files, found by the renderer without fonts_dir
   approvals.jsonl     approval ledger (written only by the approval hook)
   post-log.md         one row per published item
   learnings.md        Keep, Stop, Test
@@ -79,8 +82,28 @@ only what differs:
  "author": "YOUR NAME", "header": "FIELD NOTES", "stamp": ["CHECKED"], "look": "calm, editorial"}
 ```
 
-Colours are hex. Fonts are file names, found in `fonts_dir` and then in the
-plugin's bundled fonts; a missing font stops the render and names the file.
+Version 2 adds three optional keys: `logo` (the id of a reference you added
+as your own logo), `image_style` (a line on the pictures you want) and
+`motion` (`{"pace": "calm" | "steady" | "lively"}`). Older files load as they are.
+
+Colours are hex. Fonts are file names, found in `fonts_dir`, then in
+`brand/fonts/`, then in the plugin's bundled fonts; a missing font stops the
+render and names the file.
+
+## brand/refs.json
+
+Written only by `/setup refs`. Each reference has a kind (`theme`, `font`,
+`logo`, `look`, `layout`, `asset`) and an owner tag:
+
+| Tag | Meaning | How it may be used |
+| --- | --- | --- |
+| `own` | You made it or hold the rights | Reused exactly, including layouts |
+| `third-party` | Someone else's work | Style learned, layouts adapted; never a logo, font or placed asset |
+
+Files are recognised by their content and kept in `brand/refs/` with a
+checksum; `refs check` and `/setup health` fail when one changes or goes
+missing. LinkedIn links need a screenshot (`refs attach`), since LinkedIn
+pages can't be read by a fetch. Agents can't edit this file directly.
 The visual checks use the same rule switches and blocked names as posts.
 See `skills/visual-engine/SKILL.md` for every key.
 

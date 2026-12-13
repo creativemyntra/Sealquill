@@ -8,6 +8,18 @@ All notable changes to this plugin. The format follows
 
 ### Added
 
+- Design references: `/setup refs` keeps the pictures, links, logo and font
+  files you want your visuals to follow, each tagged `own` (reuse allowed) or
+  `third-party` (style only, layouts adapted, never copied). Someone else's
+  logo, font or asset is refused. LinkedIn links wait for a screenshot.
+  Files are checked by content and kept in `<state>/brand/`; the health check
+  fails when a stored file changes or goes missing.
+- Brand kit version 2: `brand.json` can name your logo (an own reference),
+  the pictures you want (`image_style`) and the pace of animated visuals
+  (`motion`). Older brand files load unchanged.
+- Your own font files added as references are found without `--fonts-dir`.
+- The ledger guard keeps agents from editing `brand/refs.json`, so owner tags
+  change only through `/setup refs`.
 - Your brand on every visual: `/setup brand` saves `brand.json` (colours,
   fonts, footer, header, stamp, a note on the look you like). Without it,
   visuals use a neutral preset: `clean`, `calm` or `bold`. The `calm`

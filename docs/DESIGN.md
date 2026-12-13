@@ -169,10 +169,16 @@ approval and publishing, where the hooks apply.
 The visual engine ships in `skills/visual-engine/`. Colours, fonts, header,
 footer and stamp come from `<state>/brand.json`, written by `/setup brand`;
 without it the engine uses a neutral preset (`clean`, `calm`, `bold`). Fonts
-are found in the brand's `fonts_dir` or the bundled `assets/fonts/`; a missing
+are found in the brand's `fonts_dir`, the owner's `brand/fonts/` or the bundled `assets/fonts/`; a missing
 font stops the render and names the file. The visual QA calls
 `lint_content.lint_text`, so visuals follow the same rule switches and blocked
 names as posts. Carousels (PDF) always go to manual hand-over.
+
+Design references (`/setup refs`) are kept in `<state>/brand/refs.json` with
+an owner tag. `own` references may be reused exactly; `third-party` ones are
+style references only, so their layouts are adapted and they can never be a
+logo, font file or placed asset. The ledger guard keeps agents from editing
+the list, so a tag changes only through the wizard.
 
 ## Limits and what isn't verified
 
