@@ -38,6 +38,13 @@ def _scene(p, sc, x, y, w, h):
             if k in args and args[k]:
                 args[k] = tuple(args[k])
         return scenes.road(p, x, y, w, h, **args)
+    if kind == "agent_hub":
+        args["nodes"] = [tuple(s) for s in args["nodes"]]
+        if args.get("core"):
+            args["core"] = tuple(args["core"])
+        if isinstance(args.get("stamp_text"), list):
+            args["stamp_text"] = tuple(args["stamp_text"])
+        return scenes.agent_hub(p, x, y, w, h, **args)
     if kind == "inspect":
         return scenes.inspect(p, x, y, w, h, **args)
     if kind == "compare":

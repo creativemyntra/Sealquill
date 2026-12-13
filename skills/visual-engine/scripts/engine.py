@@ -438,7 +438,7 @@ def stamp(p, cx, cy, r=86, line1=None, line2=None, rot=-12):
         line1, line2 = line1.strip().split(" ", 1)  # two short lines read better than one tiny one
     longest = max(len(line1), len(line2))
     if longest:
-        size = min(size, int(room / (longest * per_char)))
+        size = max(20, min(size, int(room / (longest * per_char))))  # 20 px is the smallest readable size
     col = readable(SIGNAL, p.manifest["bg"])
     if line2:
         p.text(cx, cy - size * 1.2, line1, "mono", size, col, kind="meta", anchor="ma", tracking=size * 0.12)

@@ -839,6 +839,31 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn((0xB4, 0x53, 0x09), colours)  # the owner's accent
         self.assertEqual(img.getpixel((4, 4)), (0xF4, 0xF7, 0xF6))  # the calm preset's page colour
 
+    def test_r11_agent_hub_on_a_dark_page_and_a_long_stamp_fit(self):
+        self.need_image_libs()
+        hub = {"slug": "h", "dark": True, "pages": [{
+            "layout": "metaphor", "kicker": "Before go-live", "headline": "Can the team *stop* it?",
+            "scene": {"type": "agent_hub", "nodes": [["person", "Who says yes"], ["report", "What it records"],
+                                                     ["gate", "Stop it"], ["handoff", "Undo it"]],
+                      "stamp_text": ["GO-LIVE"]},
+            "takeaway": "Run a drill first."}]}
+        out, out_dir = self.render(hub)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        qa = json.loads((out_dir / "h-qa.json").read_text(encoding="utf-8"))
+        self.assertIn("PASS", out.stdout)
+        self.assertTrue(qa)
+        from PIL import Image
+        img = Image.open(out_dir / "h.png").convert("RGB")
+        self.assertLess(sum(img.getpixel((4, 4))), 200)  # dark page
+        # a one-line stamp too wide for its ring splits and stays readable
+        (self.root / "brand.json").write_text(json.dumps({"preset": "clean", "stamp": ["SIGNED OFF"]}),
+                                              encoding="utf-8")
+        road = {"slug": "r", "pages": [{"layout": "metaphor", "kicker": "Review", "headline": "Every *draft*",
+                                        "scene": {"type": "road", "steps": [["source", "Sources"], ["signoff", "Sign"]]},
+                                        "takeaway": "Read it first."}]}
+        out, _ = self.render(road)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
     def test_r11_missing_font_names_the_file_and_never_falls_back(self):
         self.need_image_libs()
         (self.root / "brand.json").write_text(json.dumps({"preset": "clean", "fonts": {"display": "NoSuchFont.ttf"}}),

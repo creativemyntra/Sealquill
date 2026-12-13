@@ -70,6 +70,7 @@ The spec itself is the first version (`version_name`, default `a`). Each variant
 | `orchestrate` | `agents` ([icon, label] x 2 to 4), `lead` ([icon, LABEL], default orchestrator LEAD AGENT), `end` ([icon, LABEL], default approve A PERSON SIGNS OFF) | A lead agent hands work to helper agents, and their work meets at a person who signs off |
 | `pipeline` | `stages` ([icon, label] x 2 to 5), `end` ([icon, LABEL], default approve APPROVED BY A PERSON) | A vertical line of agent stages with work passing between them, ending at a sign-off |
 | `dashboard` | `agents` ([icon, label, status] x 2 to 6; status `ok`, `busy` or `flag`), `title` (AGENTS) | A control panel of agent cards; the first `flag` card (NEEDS A PERSON) takes the accent |
+| `agent_hub` | `nodes` ([icon, label] x 3 to 6), `core` ([icon, LABEL], default agent AGENT), `stamp_text` (default the brand stamp; `false` for none), `label_size` | An AI agent at the centre wired to the checks or tools around it, with a glow and data moving along the links. Best with `"dark": true` at the top of the spec |
 
 ## Pictures (`"picture": {...}` on `metaphor`, `flow`, `scene` and `point` pages)
 

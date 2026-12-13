@@ -78,6 +78,9 @@ All notable changes to this plugin. The format follows
 - Your own font files added as references are found without `--fonts-dir`.
 - The ledger guard keeps agents from editing `brand/refs.json`, so owner tags
   change only through `/setup refs`.
+- `agent_hub` scene and `agent` icon for posts about AI agents: the agent at
+  the centre wired to the checks around it, with a glow and colour on a dark
+  page.
 - Your brand on every visual: `/setup brand` saves `brand.json` (colours,
   fonts, footer, header, stamp, a note on the look you like). Without it,
   visuals use a neutral preset: `clean`, `calm` or `bold`. The `calm`
@@ -159,6 +162,12 @@ All notable changes to this plugin. The format follows
 - Slide videos: with motion on, a carousel also becomes `<slug>-slides.mp4` (20 to 45 seconds) that opens on the finished cover, pushes each page in with its elements arriving in reading order, shows a progress marker and ends on the closing page (or the cover again), plus a poster and a check report; the PDF is still made. Limits are in `config/video_limits.json` (`slides`). The scheduler can now post a carousel as its slide video: `state_cli.py set-video` attaches a checked video before review, the approval records its hash, `link-draft` ties the Publora draft to the item, and the publish hook allows `get_upload_url` only for that file name, `complete_media`, and scheduling only while the video is the approved one. Without a video a carousel still goes manual.
 - Tests for the neutral defaults and a scan that fails if owner-specific
   wording ships in the plugin; the plugin tests now run in CI.
+
+### Fixed
+
+- `approve plan 2026-12-14.` with a full stop at the end is now recorded, and
+  `approve plan` with no week says the week is needed.
+- A one-line stamp too wide for its ring now splits onto two lines and fits.
 
 ## [0.2.0]
 

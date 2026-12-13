@@ -28,6 +28,7 @@ One image, one idea, read in about two seconds. The picture does the explaining;
 | One hidden flaw | `inspect` | A document with one wrong line under a magnifier |
 | Where to spend effort | `filter` | Many outputs pour into a funnel; one signed item comes out |
 | The risky way and the right way | `compare` (layout `flow`) | Two lanes side by side |
+| An AI agent and its guardrails or tools | `agent_hub` (spec `"dark": true`) | The agent at the centre, wired to the checks around it, glowing links |
 
 If none fits, write the metaphor in one line and add a scene to the engine rather than falling back to text.
 
