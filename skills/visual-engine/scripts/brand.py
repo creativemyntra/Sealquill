@@ -17,7 +17,7 @@ A brand file names a preset and overrides any part of it:
              "sans_medium": "Inter-Medium.otf", "sans_semibold": "Inter-SemiBold.otf"},
    "fonts_dir": "", "author": "", "header": "", "stamp": ["REVIEWED", ""], "look": "",
    "version": 2, "logo": "ref-1a2b3c4d5e", "image_style": "flat line drawings, no people",
-   "motion": {"pace": "calm"}}
+   "motion": {"pace": "calm"}, "style": {"background": "wash", "panels": "soft"}}
 
 Version 2 keys (all optional; a brand file without them still loads):
   logo         the id of a reference the owner added as their own logo
@@ -25,6 +25,13 @@ Version 2 keys (all optional; a brand file without them still loads):
   image_style  one or two lines on the pictures the owner wants, passed to
                the picture tool chosen at setup
   motion       {"pace": "calm" | "steady" | "lively"} for animated visuals
+  style        how pages are dressed (engine v2):
+                 background  solid | wash (soft colour fields) | grid | dots | glow
+                             (for dark brands: light fields over a dark page)
+                 panels      outline | soft (tinted cards with a gentle shadow) |
+                             bold (tinted cards, ink outline, offset shadow)
+               Each preset sets a style and a brand file can override either key;
+               with no style anywhere the page is plain: solid and outline.
 
 Fonts are looked up in fonts_dir (if set), then in <state>/brand/fonts/ (the
 owner's own font files added as references), then in ../assets/fonts/. A font
@@ -48,7 +55,10 @@ HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 REF_ID = re.compile(r"^ref-[0-9a-f]{10}$")
 PACES = ("calm", "steady", "lively")
 IMAGE_STYLE_MAX = 300
-V2_DEFAULTS = {"logo": "", "image_style": "", "motion": {"pace": "steady"}}
+BACKGROUNDS = ("solid", "wash", "grid", "dots", "glow")
+PANELS = ("outline", "soft", "bold")
+V2_DEFAULTS = {"logo": "", "image_style": "", "motion": {"pace": "steady"},
+               "style": {"background": "solid", "panels": "outline"}}
 
 
 class BrandError(SystemExit):
@@ -119,6 +129,14 @@ def problems(brand: dict) -> list[str]:
     motion = brand.get("motion", {})
     if not (isinstance(motion, dict) and motion.get("pace", "steady") in PACES):
         out.append(f"motion.pace must be one of {', '.join(PACES)}")
+    style = brand.get("style", {})
+    if not isinstance(style, dict):
+        out.append("style must be an object like {\"background\": \"wash\", \"panels\": \"soft\"}")
+    else:
+        if style.get("background", "solid") not in BACKGROUNDS:
+            out.append(f"style.background must be one of {', '.join(BACKGROUNDS)}")
+        if style.get("panels", "outline") not in PANELS:
+            out.append(f"style.panels must be one of {', '.join(PANELS)}")
     return out
 
 

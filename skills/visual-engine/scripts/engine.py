@@ -1,11 +1,16 @@
 """Core of the visual engine.
 
-A Page holds two layers:
-  1. graphics: SVG markup (shapes, icons, illustrated scenes), rendered by CairoSVG
+A Page is composed in four layers, bottom to top:
+  1. backdrop: the brand's page dressing (style.background: soft colour fields,
+     a grid, dots or a glow), never under-contrast for text;
+  2. picture: an optional raster picture (from the image tool chosen at setup, or
+     any file the owner supplies), cropped into a box; its provenance is logged.
+     Pictures carry no words: every word on the page is drawn in layer 4;
+  3. graphics: SVG markup (shapes, icons, illustrated scenes), rendered by CairoSVG
      so every curve is anti-aliased vector art;
-  2. text: drawn with Pillow + FreeType/Raqm from the brand's font files, so kerning
+  4. text: drawn with Pillow + FreeType/Raqm from the brand's font files, so kerning
      and the exact weights are kept.
-Both are drawn at SCALE x size and downsampled once, which keeps edges crisp.
+All are drawn at SCALE x size and downsampled once, which keeps edges crisp.
 
 Colours and fonts come from the owner's brand (see brand.py): the brand file the
 setup wizard saved, or a neutral preset when there is none.
@@ -13,6 +18,8 @@ setup wizard saved, or a neutral preset when there is none.
 Every text call is logged in page.manifest so qa.py can run the glance test
 (word counts, sizes, contrast, accent use, picture present, content rules).
 """
+import base64
+import hashlib
 import io
 import os
 import re
@@ -24,6 +31,8 @@ try:
 except ImportError:  # pragma: no cover
     raise SystemExit("CairoSVG is missing. Install the image libraries once with: "
                      "python3 -m pip install cairosvg pillow")
+
+import pathlib
 
 import brand as brand_mod
 
@@ -84,6 +93,8 @@ DARK = {"PAPER": INK, "INK": PAPER, "GRAPHITE": mix(PAPER, INK, 0.35), "HAIR": m
 AUTHOR = BRAND.get("author") or ""
 HEADER = BRAND.get("header") or ""
 STAMP = list(BRAND.get("stamp") or ["REVIEWED"])
+STYLE = {"background": "solid", "panels": "outline", **(BRAND.get("style") or {})}
+DARK_BRAND = luminance(PAPER) < 0.2
 
 FONT_FILES = {
     "display": BRAND["fonts"]["display"],
@@ -119,9 +130,62 @@ class Page:
             self.c.update(DARK)
         self.bg = bg or self.c["PAPER"]
         self.svg = []
+        self.under = []      # backdrop layer
+        self.pics = []       # picture layer
         self.text_ops = []
+        self._ids = 0
         self.manifest = {"name": name, "w": w, "h": h, "bg": self.bg, "texts": [],
-                         "signal_uses": 0, "pictures": 0, "kind": None}
+                         "signal_uses": 0, "pictures": 0, "kind": None,
+                         "backdrop": STYLE["background"], "picture_layer": []}
+        backdrop(self, STYLE["background"])
+
+    def uid(self, stem="g"):
+        self._ids += 1
+        return f"{stem}{self._ids}"
+
+    # ---- picture layer
+    def picture(self, file, x, y, w, h, fit="cover", radius=24, provenance=None, scrim=0.0):
+        """Place a raster picture in a box, cropped (cover) or letterboxed (contain).
+
+        The picture is embedded in the page, so the PNG and PDF carry it; its file name,
+        SHA-256 and provenance go into the manifest for the review pack."""
+        path = pathlib.Path(file)
+        if not path.is_file():
+            raise PictureError(f"Picture file {file} not found.")
+        try:
+            raw = path.read_bytes()
+            img = Image.open(io.BytesIO(raw))
+            img.load()
+        except (OSError, ValueError) as exc:
+            raise PictureError(f"Picture file {file} can't be read as an image: {exc}")
+        img = img.convert("RGBA")
+        bw, bh = int(round(w * SCALE)), int(round(h * SCALE))
+        if fit == "contain":
+            img.thumbnail((bw, bh), Image.LANCZOS)
+        else:
+            ratio = max(bw / img.width, bh / img.height)
+            img = img.resize((max(bw, round(img.width * ratio)), max(bh, round(img.height * ratio))), Image.LANCZOS)
+            left, top = (img.width - bw) // 2, (img.height - bh) // 2
+            img = img.crop((left, top, left + bw, top + bh))
+        buf = io.BytesIO()
+        img.save(buf, "PNG", optimize=True)
+        data = base64.b64encode(buf.getvalue()).decode("ascii")
+        iw, ih = img.width / SCALE, img.height / SCALE
+        ix, iy = x + (w - iw) / 2, y + (h - ih) / 2
+        clip = self.uid("clip")
+        self.pics.append(f'<defs><clipPath id="{clip}"><rect x="{x}" y="{y}" width="{w}" height="{h}" '
+                         f'rx="{radius}"/></clipPath></defs>'
+                         f'<image x="{ix:.1f}" y="{iy:.1f}" width="{iw:.1f}" height="{ih:.1f}" '
+                         f'clip-path="url(#{clip})" preserveAspectRatio="none" '
+                         f'href="data:image/png;base64,{data}"/>')
+        if scrim:
+            self.pics.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}" fill="{self.bg}" '
+                             f'fill-opacity="{scrim}"/>')
+        self.manifest["pictures"] += 1
+        self.manifest["picture_layer"].append({
+            "file": path.name, "sha256": hashlib.sha256(raw).hexdigest(),
+            "box": [round(x), round(y), round(w), round(h)], "fit": fit,
+            "provenance": provenance or {"source": "owner file"}})
 
     # ---- graphics layer
     def add(self, markup, picture=False, signal=False):
@@ -231,8 +295,9 @@ class Page:
     # ---- output
     def render(self):
         S = SCALE
-        body = "".join(self.svg)
-        doc = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w * S}" height="{self.h * S}" '
+        body = "".join(self.under) + "".join(self.pics) + "".join(self.svg)
+        doc = (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+               f'width="{self.w * S}" height="{self.h * S}" '
                f'viewBox="0 0 {self.w} {self.h}"><rect width="100%" height="100%" fill="{self.bg}"/>{body}</svg>')
         png = cairosvg.svg2png(bytestring=doc.encode("utf-8"))
         img = Image.open(io.BytesIO(png)).convert("RGB")
@@ -257,6 +322,72 @@ class Page:
                     d.text((cx, y * S), w, font=f, fill=color)
                     cx += f.getlength(w) + space
         return img.resize((self.w, self.h), Image.LANCZOS)
+
+
+class SpecError(SystemExit):
+    """A page spec asks for something the engine can't draw (render exits 2)."""
+
+
+class PictureError(SpecError):
+    """A picture file the owner (or the image tool) gave can't be used."""
+
+
+# ---------------------------------------------------------------- backdrop layer
+def _glow(p, cx, cy, r, color, opacity):
+    gid = p.uid("glow")
+    p.under.append(f'<defs><radialGradient id="{gid}" cx="{cx}" cy="{cy}" r="{r}" gradientUnits="userSpaceOnUse">'
+                   f'<stop offset="0" stop-color="{color}" stop-opacity="{opacity}"/>'
+                   f'<stop offset="0.6" stop-color="{color}" stop-opacity="{opacity * 0.45:.3f}"/>'
+                   f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></radialGradient></defs>'
+                   f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#{gid})"/>')
+
+
+def backdrop(p, kind):
+    """Dress the page. Fields sit in the corners away from the top-left, so running
+    headers stay on the plain page colour, and stay soft enough that text contrast
+    against the page colour still holds."""
+    w, h = p.w, p.h
+    t = BRAND["tints"]
+    dark = luminance(p.bg) < 0.2
+    if kind == "solid":
+        return
+    if kind in ("wash", "dots"):
+        _glow(p, w * 1.02, h * 0.18, w * 0.62, t[1], 0.85 if not dark else 0.5)
+        _glow(p, -w * 0.05, h * 0.96, w * 0.66, t[0], 0.75 if not dark else 0.45)
+    if kind == "dots":
+        pid = p.uid("dots")
+        dot = mix(p.bg, p.c["INK"], 0.16)
+        p.under.append(f'<defs><pattern id="{pid}" x="0" y="0" width="36" height="36" patternUnits="userSpaceOnUse">'
+                       f'<circle cx="18" cy="18" r="1.8" fill="{dot}"/></pattern></defs>'
+                       f'<rect x="0" y="0" width="{w}" height="{h}" fill="url(#{pid})"/>')
+    if kind in ("grid", "glow"):
+        col = mix(p.bg, p.c["INK"], 0.07 if not dark else 0.09)
+        lines = "".join(f'<path d="M{x} 0V{h}"/>' for x in range(27, w, 54))
+        lines += "".join(f'<path d="M0 {y}H{w}"/>' for y in range(27, h, 54))
+        p.under.append(f'<g stroke="{col}" stroke-width="1">{lines}</g>')
+    if kind == "grid":
+        _glow(p, w * 0.98, h * 0.12, w * 0.55, t[1], 0.8)
+    if kind == "glow":
+        _glow(p, w * 0.95, h * 0.16, w * 0.62, SIGNAL, 0.22 if dark else 0.12)
+        _glow(p, w * 0.02, h * 0.92, w * 0.7, t[1], 0.55 if dark else 0.6)
+
+
+def panel(p, x, y, w, h, fill=None, r=22, opacity=None):
+    """A card behind a picture or a group of icons, dressed by style.panels."""
+    fill = fill or SURFACE
+    kind = STYLE["panels"]
+    ink = p.c["INK"]
+    if kind == "bold":
+        p.add(f'<rect x="{x + 10}" y="{y + 10}" width="{w}" height="{h}" rx="{r}" fill="{ink}"/>'
+              f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" stroke="{ink}" stroke-width="3"/>')
+    elif kind == "soft":
+        shadow = mix(p.bg, "#000000", 0.35 if luminance(p.bg) < 0.2 else 0.07)
+        op = 0.85 if opacity is None else opacity
+        p.add(f'<rect x="{x}" y="{y + 12}" width="{w}" height="{h}" rx="{r}" fill="{shadow}" fill-opacity="0.8"/>'
+              f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" fill-opacity="{op}"/>')
+    else:
+        op = 0.5 if opacity is None else opacity
+        p.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" fill-opacity="{op}"/>')
 
 
 # ---------------------------------------------------------------- shared furniture

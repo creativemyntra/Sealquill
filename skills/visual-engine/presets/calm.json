@@ -1,10 +1,11 @@
 {
-  "description": "Soft grey-green page, deep green text, one teal accent, a Source Serif headline with Inter.",
+  "description": "Soft grey-green page on a dotted field with sage and sky washes, deep green text, one teal accent, a Source Serif headline with Inter, soft cards.",
   "colors": {"background": "#F4F7F6", "text": "#12302C", "muted": "#47605B", "line": "#C9D6D2",
              "accent": "#0F766E", "surface": "#FFFFFF"},
-  "tints": ["#CCE7E2", "#D9E4F0", "#E4EDD5", "#F1E8D0", "#E3E8E6"],
+  "tints": ["#B9DFD7", "#CFDDF0", "#DCE8C6", "#F0DFB6", "#DDE5E2"],
   "fonts": {"display": "SourceSerif4-Semibold.ttf", "display_italic": "SourceSerif4-SemiboldIt.ttf",
             "mono": "IBMPlexMono-Medium.ttf", "sans": "Inter-Regular.otf",
             "sans_medium": "Inter-Medium.otf", "sans_semibold": "Inter-SemiBold.otf"},
-  "fonts_dir": "", "author": "", "header": "", "stamp": ["REVIEWED"], "look": ""
+  "fonts_dir": "", "author": "", "header": "", "stamp": ["REVIEWED"], "look": "",
+  "style": {"background": "dots", "panels": "soft"}
 }

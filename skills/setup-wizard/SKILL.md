@@ -281,9 +281,11 @@ Every visual uses the owner's own colours and fonts. Ask, one at a time:
    drawings, no people"), and how lively animated visuals should feel
    (`--motion-pace calm|steady|lively`).
 
-Start from the preset closest to what they described: `clean` (white,
-blue accent, Inter), `calm` (soft grey-green, teal accent, serif headline) or
-`bold` (white, violet accent, heavy sans), and pass only what differs.
+Start from the preset closest to what they described: `clean` (cool white,
+soft blue wash, Inter), `calm` (soft grey-green dot field, teal accent, serif
+headline), `bold` (white grid, violet accent, heavy sans) or `agent` (dark
+night blue with a glow, cyan accent, for posts about AI agents), and pass only
+what differs.
 
 ```bash
 python3 -I "$W" brand --preset clean --accent "#0F766E" --author "THEIR NAME" --look "calm, editorial"

@@ -54,10 +54,26 @@ Text rules for every field:
 | `compare` | `left_title`, `right_title`, `left`, `right` ([icon, label] x 2 to 4 each) | Two lanes: the risky route and the checked route |
 | `filter` | `top_label`, `bottom_label` | Many AI outputs pour into a funnel; one signed item comes out |
 | `strip` | `items` ([icon, LABEL]), `size`, `label_size`, `accent_last` | A left-to-right chain of icons with arrows |
+| `agent_loop` | `stages` ([icon, label] x 3 to 6), `center` ([icon, LABEL], default agent AGENT), `accent_last` (true), `label_size` | An agent core with its stages on an orbit and arrows round the loop; the last stage (usually a person approving) in the accent |
+| `orchestrate` | `agents` ([icon, label] x 2 to 4), `lead` ([icon, LABEL], default orchestrator LEAD AGENT), `end` ([icon, LABEL], default approve A PERSON SIGNS OFF) | A lead agent hands work to helper agents, and their work meets at a person who signs off |
+| `pipeline` | `stages` ([icon, label] x 2 to 5), `end` ([icon, LABEL], default approve APPROVED BY A PERSON) | A vertical line of agent stages with work passing between them, ending at a sign-off |
+| `dashboard` | `agents` ([icon, label, status] x 2 to 6; status `ok`, `busy` or `flag`), `title` (AGENTS) | A control panel of agent cards; the first `flag` card (NEEDS A PERSON) takes the accent |
+
+## Pictures (`"picture": {...}` on `metaphor`, `flow`, `scene` and `point` pages)
+
+| Key | Meaning |
+| --- | --- |
+| `file` | A PNG, JPEG or WebP file; a relative path is read from the spec's folder |
+| `fit` | `cover` (default, crops to fill) or `contain` (letterboxes on the page colour) |
+| `box` | `scene` (default, the picture box) or `full` (behind the whole page, under a scrim so the text stays readable) |
+| `radius` | Corner radius in px (24) |
+| `provenance` | Where the picture came from, copied into the QA report (default `{"source": "owner file"}`) |
+
+A page may have a picture, a scene, or both (the scene is drawn over the picture). The picture must hold no words; all words are drawn by code.
 
 ## House icons
 
-`source`, `assumption`, `missing`, `risk`, `signoff`, `magnifier`, `ai_output`, `person`, `team`, `gate`, `client`, `leader`, `checklist`, `stack`, `chat`, `clock`, `lock`, `eye`, `flag`, `handoff`, `code`, `report`.
+`source`, `assumption`, `missing`, `risk`, `signoff`, `magnifier`, `ai_output`, `person`, `team`, `gate`, `client`, `leader`, `checklist`, `stack`, `chat`, `clock`, `lock`, `eye`, `flag`, `handoff`, `code`, `report`, and for agent posts `agent`, `orchestrator`, `tool`, `memory`, `loop`, `plan`, `spark`, `plug`, `approve`.
 
 All are drawn in `scripts/icons.py` on a 64-unit grid: ink line art, one stroke weight, round caps, a soft tint shape behind. Add new icons there in the same style; never import downloaded icon sets.
 

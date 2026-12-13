@@ -1,0 +1,11 @@
+{
+  "description": "Deep night-blue page on a fine grid with a cyan and indigo glow, light text, one cyan accent, Inter with IBM Plex Mono labels, soft dark cards. Made for posts about AI agents and automation.",
+  "colors": {"background": "#0B1020", "text": "#EEF2FF", "muted": "#A5B0CC", "line": "#2A3350",
+             "accent": "#22D3EE", "surface": "#141C33"},
+  "tints": ["#1C3A63", "#33276B", "#0F4447", "#433518", "#232C47"],
+  "fonts": {"display": "Inter-SemiBold.otf", "display_italic": "Inter-Medium.otf",
+            "mono": "IBMPlexMono-Medium.ttf", "sans": "Inter-Regular.otf",
+            "sans_medium": "Inter-Medium.otf", "sans_semibold": "Inter-SemiBold.otf"},
+  "fonts_dir": "", "author": "", "header": "", "stamp": ["CHECKED"], "look": "",
+  "style": {"background": "glow", "panels": "soft"}
+}

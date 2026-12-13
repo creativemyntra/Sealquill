@@ -1,10 +1,11 @@
 {
-  "description": "White page, near-black text, one blue accent, Inter throughout.",
-  "colors": {"background": "#FFFFFF", "text": "#111827", "muted": "#4B5563", "line": "#D1D5DB",
-             "accent": "#2563EB", "surface": "#F9FAFB"},
-  "tints": ["#DBEAFE", "#E0E7FF", "#DCFCE7", "#FEF3C7", "#F3F4F6"],
+  "description": "Cool off-white page with soft blue and lilac colour fields, near-black text, one blue accent, Inter throughout, soft cards.",
+  "colors": {"background": "#F7F9FC", "text": "#0F172A", "muted": "#475569", "line": "#CBD5E1",
+             "accent": "#2563EB", "surface": "#FFFFFF"},
+  "tints": ["#BFDBFE", "#DDD6FE", "#BBF7D0", "#FDE68A", "#E2E8F0"],
   "fonts": {"display": "Inter-SemiBold.otf", "display_italic": "Inter-Medium.otf",
             "mono": "IBMPlexMono-Medium.ttf", "sans": "Inter-Regular.otf",
             "sans_medium": "Inter-Medium.otf", "sans_semibold": "Inter-SemiBold.otf"},
-  "fonts_dir": "", "author": "", "header": "", "stamp": ["REVIEWED"], "look": ""
+  "fonts_dir": "", "author": "", "header": "", "stamp": ["REVIEWED"], "look": "",
+  "style": {"background": "wash", "panels": "soft"}
 }

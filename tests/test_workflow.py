@@ -861,6 +861,86 @@ class WorkflowTest(unittest.TestCase):
         out, _ = self.render(self.one_image())
         self.assertIn("preset bold", out.stdout)
 
+    # ---- D6, D14: engine v2, layered pages, agent scenes and refreshed presets ----
+
+    AGENT_SCENES = [
+        {"type": "agent_loop", "stages": [["plan", "Plan"], ["tool", "Use tools"], ["memory", "Remember"],
+                                          ["approve", "A person approves"]]},
+        {"type": "orchestrate", "agents": [["agent", "Research"], ["agent", "Draft"], ["agent", "Check"]]},
+        {"type": "pipeline", "stages": [["source", "Read"], ["agent", "Draft"], ["risk", "Check"]]},
+        {"type": "dashboard", "agents": [["agent", "Research", "ok"], ["tool", "Draft", "busy"],
+                                         ["risk", "Check", "flag"], ["memory", "Notes", "ok"]]},
+    ]
+
+    def test_d14_agent_scenes_render_in_every_preset(self):
+        self.need_image_libs()
+        sys.path.insert(0, str(PLUGIN / "skills" / "visual-engine" / "scripts"))
+        import brand as brand_mod
+        self.assertIn("agent", brand_mod.presets())
+        for preset in brand_mod.presets():
+            env = {**self.env, "LINKEDIN_BRAND_PRESET": preset}
+            for scene in self.AGENT_SCENES:
+                spec = {"slug": "t", "pages": [{"layout": "metaphor", "kicker": "Agents",
+                                                "headline": "Agents do the work, *people* sign off",
+                                                "scene": scene, "takeaway": "Keep a person at the gate."}]}
+                out, out_dir = self.render(spec, env=env)
+                self.assertEqual(out.returncode, 0, f"{preset} {scene['type']}: {out.stdout}{out.stderr}")
+                qa = json.loads((out_dir / "t-qa.json").read_text(encoding="utf-8"))[0]
+                self.assertTrue(qa["pass"])
+                self.assertLessEqual(qa["signal_uses"], 1)
+        # the agent preset draws a dark page
+        from PIL import Image
+        out, out_dir = self.render(self.one_image(), env={**self.env, "LINKEDIN_BRAND_PRESET": "agent"})
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(Image.open(out_dir / "t.png").convert("RGB").getpixel((4, 4)), (0x0B, 0x10, 0x20))
+        bad = {"slug": "t", "pages": [{"layout": "metaphor", "headline": "x", "scene": {"type": "no_such"}}]}
+        self.assertEqual(self.render(bad)[0].returncode, 2)
+
+    def test_d6_picture_layer_records_provenance_and_keeps_text_in_code(self):
+        self.need_image_libs()
+        from PIL import Image
+        pic = pathlib.Path(self.tmp.name) / "pic.png"
+        Image.new("RGB", (600, 400), (40, 90, 160)).save(pic)
+        spec = {"slug": "t", "pages": [{"layout": "metaphor", "kicker": "Picture",
+                                        "headline": "A picture with *words* from code",
+                                        "picture": {"file": "pic.png", "provenance": {"source": "test"}},
+                                        "takeaway": "Words stay sharp."}]}
+        out, out_dir = self.render(spec)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        qa = json.loads((out_dir / "t-qa.json").read_text(encoding="utf-8"))[0]
+        used = qa["pictures_used"]
+        self.assertEqual(len(used), 1)
+        self.assertEqual(used[0]["provenance"], {"source": "test"})
+        import hashlib
+        self.assertEqual(used[0]["sha256"], hashlib.sha256(pic.read_bytes()).hexdigest())
+        colours = {c for _, c in Image.open(out_dir / "t.png").convert("RGB").getcolors(1 << 24)}
+        self.assertIn((40, 90, 160), colours)
+        # a missing picture is an error, never a silent blank
+        spec["pages"][0]["picture"]["file"] = "missing.png"
+        out, _ = self.render(spec)
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("missing.png", out.stdout + out.stderr)
+        # a page needs a picture or a scene
+        del spec["pages"][0]["picture"]
+        self.assertEqual(self.render(spec)[0].returncode, 2)
+
+    def test_d14_page_style_is_checked_and_old_brands_stay_plain(self):
+        sys.path.insert(0, str(PLUGIN / "skills" / "visual-engine" / "scripts"))
+        import brand as brand_mod
+        path = pathlib.Path(self.tmp.name) / "b.json"
+        path.write_text(json.dumps({"preset": "clean", "style": {"background": "glow", "panels": "bold"}}),
+                        encoding="utf-8")
+        self.assertEqual(brand_mod.load(path)["style"], {"background": "glow", "panels": "bold"})
+        for bad in ({"style": "glow"}, {"style": {"background": "neon"}}, {"style": {"panels": "glass"}}):
+            path.write_text(json.dumps(bad), encoding="utf-8")
+            with self.assertRaises(brand_mod.BrandError):
+                brand_mod.load(path)
+        # every preset sets a style; a custom brand with no preset style falls back to plain
+        for preset in brand_mod.presets():
+            path.write_text(json.dumps({"preset": preset}), encoding="utf-8")
+            self.assertIn(brand_mod.load(path)["style"]["background"], brand_mod.BACKGROUNDS)
+        self.assertEqual(brand_mod.V2_DEFAULTS["style"], {"background": "solid", "panels": "outline"})
+
     # ---- D1: design references, owner tags and brand kit v2 ----
 
     def ref_file(self, name, head):

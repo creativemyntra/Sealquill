@@ -3,7 +3,8 @@
 Style: ink line drawing (round caps, 3 unit stroke on a 64 grid) sitting on a soft tint blob,
 like the spot illustrations in an editorial report. Every icon names one concrete object,
 so it reads in under a second. Deliberately absent: lightbulbs, rockets, gears, targets,
-robots, brains, circuit boards (see the anti-generic list).
+robots, brains, circuit boards (see the anti-generic list). Agent icons (agent, orchestrator,
+tool, memory, loop, plan, spark, plug, approve) draw AI systems as nodes, tools and loops.
 
 icon(name, ink, tint, accent) returns SVG markup in a 64 x 64 viewBox.
 """
@@ -179,9 +180,89 @@ def report(ink, tint, accent):
             + _lines(ink, 20, 18, 1, 14))
 
 
+# ---- agent icons (engine v2): systems drawn as nodes, tools and loops, never as robot heads
+def _hex(cx, cy, r):
+    import math
+    return " ".join(f"{cx + r * math.cos(math.radians(a)):.1f},{cy + r * math.sin(math.radians(a)):.1f}"
+                    for a in range(-90, 270, 60))
+
+
+def agent(ink, tint, accent):
+    """An agent as a node: a hexagon core with a spark, two ports."""
+    star = "M0-8C.8-2.2 2.2-.8 8 0C2.2.8.8 2.2 0 8C-.8 2.2-2.2.8-8 0C-2.2-.8-.8-2.2 0-8z"
+    return (_blob(tint) + f'<polygon points="{_hex(32, 32, 20)}" fill="{LIGHT}" stroke="{ink}" stroke-width="3" '
+            f'stroke-linejoin="round"/>'
+            f'<path transform="translate(32 32)" d="{star}" fill="{accent or ink}"/>'
+            f'<path d="M4 32h8M52 32h8" {_s(ink, 3)}/><circle cx="4" cy="32" r="2.6" fill="{ink}"/>'
+            f'<circle cx="60" cy="32" r="2.6" fill="{ink}"/>')
+
+
+def orchestrator(ink, tint, accent):
+    """One node directing three others."""
+    return (_blob(tint) + f'<path d="M32 22L13 46M32 22v24M32 22l19 24" {_s(ink, 2.6)}/>'
+            f'<circle cx="32" cy="18" r="9" fill="{accent or LIGHT}" stroke="{ink}" stroke-width="3"/>'
+            + "".join(f'<circle cx="{x}" cy="48" r="6.5" fill="{LIGHT}" stroke="{ink}" stroke-width="3"/>'
+                      for x in (13, 32, 51)))
+
+
+def tool(ink, tint, accent):
+    """A wrench: the tools an agent can call."""
+    return (_blob(tint) +
+            f'<path d="M41 9a12 12 0 0 0-11 16L11 44a5 5 0 0 0 7 7l19-19a12 12 0 0 0 16-11l-7 4-6-2-2-6z" '
+            f'fill="{LIGHT}" stroke="{ink}" stroke-width="3" stroke-linejoin="round"/>'
+            f'<circle cx="15" cy="47" r="2" fill="{ink}"/>')
+
+
+def memory(ink, tint, accent):
+    """Stacked records: what the agent remembers."""
+    return (_blob(tint) +
+            f'<path d="M14 16v32c0 4 8 7 18 7s18-3 18-7V16" fill="{LIGHT}" stroke="{ink}" stroke-width="3"/>'
+            f'<ellipse cx="32" cy="16" rx="18" ry="7" fill="{LIGHT}" stroke="{ink}" stroke-width="3"/>'
+            f'<path d="M14 27c0 4 8 7 18 7s18-3 18-7M14 38c0 4 8 7 18 7s18-3 18-7" {_s(ink, 2.6)}/>')
+
+
+def loop(ink, tint, accent):
+    """Two arrows chasing each other: plan, act, check, repeat."""
+    return (_blob(tint) +
+            f'<path d="M14 30a18 18 0 0 1 31-12" {_s(ink, 3.4)}/><path d="M46 9v10h-10" {_s(ink, 3.4)}/>'
+            f'<path d="M50 34a18 18 0 0 1-31 12" {_s(accent or ink, 3.4)}/><path d="M18 55V45h10" {_s(accent or ink, 3.4)}/>')
+
+
+def plan(ink, tint, accent):
+    """A plan board: tasks with a route through them."""
+    return (_blob(tint) + f'<rect x="10" y="10" width="44" height="44" rx="4" fill="{LIGHT}" stroke="{ink}" stroke-width="3"/>'
+            f'<path d="M20 22h4M20 32h4M20 42h4" {_s(ink, 3.4)}/>'
+            f'<path d="M30 22h14M30 32h10M30 42h14" {_s(ink, 2.6)}/>'
+            f'<path d="M48 22c6 4 6 16 0 20" {_s(accent or ink, 2.4)} stroke-dasharray="3 4"/>')
+
+
+def spark(ink, tint, accent):
+    """The model itself: a four-point spark with two small ones."""
+    star = "M0-14C1.3-4 4-1.3 14 0C4 1.3 1.3 4 0 14C-1.3 4-4 1.3-14 0C-4-1.3-1.3-4 0-14z"
+    return (_blob(tint) + f'<path transform="translate(28 34)" d="{star}" fill="{LIGHT}" stroke="{ink}" '
+            f'stroke-width="3" stroke-linejoin="round"/>'
+            f'<path transform="translate(48 16) scale(.45)" d="{star}" fill="{accent or ink}"/>'
+            f'<path transform="translate(50 46) scale(.3)" d="{star}" fill="{ink}"/>')
+
+
+def plug(ink, tint, accent):
+    """A connector: an integration or API the agent reaches through."""
+    return (_blob(tint) + f'<path d="M24 8v12M40 8v12" {_s(ink, 3.4)}/>'
+            f'<path d="M16 20h32v10a16 16 0 0 1-32 0z" fill="{LIGHT}" stroke="{ink}" stroke-width="3" '
+            f'stroke-linejoin="round"/><path d="M32 46v12" {_s(accent or ink, 3.4)}/>')
+
+
+def approve(ink, tint, accent):
+    """A person's badge with a tick: the human approval step."""
+    return (_blob(tint) + f'<rect x="12" y="12" width="40" height="40" rx="20" fill="{accent or LIGHT}" '
+            f'stroke="{ink}" stroke-width="3"/>'
+            f'<path d="M22 33l7 7 14-15" {_s(LIGHT if accent else ink, 4)}/>')
+
+
 ICONS = {f.__name__: f for f in (source, assumption, missing, risk, signoff, magnifier, ai_output, person, team,
                                  gate, client, leader, checklist, stack, chat, clock, lock, eye, flag, handoff,
-                                 code, report)}
+                                 code, report, agent, orchestrator, tool, memory, loop, plan, spark, plug,
+                                 approve)}
 
 
 def icon(name, ink=None, tint=None, accent=None):

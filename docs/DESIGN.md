@@ -168,7 +168,9 @@ approval and publishing, where the hooks apply.
 
 The visual engine ships in `skills/visual-engine/`. Colours, fonts, header,
 footer and stamp come from `<state>/brand.json`, written by `/setup brand`;
-without it the engine uses a neutral preset (`clean`, `calm`, `bold`). Fonts
+without it the engine uses a neutral preset (`clean`, `calm`, `bold`, `agent`). Pages are
+layered: a code backdrop, an optional picture (logged with its SHA-256 and source), code
+graphics, and code text on top, so no AI-drawn lettering reaches a visual. Fonts
 are found in the brand's `fonts_dir`, the owner's `brand/fonts/` or the bundled `assets/fonts/`; a missing
 font stops the render and names the file. The visual QA calls
 `lint_content.lint_text`, so visuals follow the same rule switches and blocked

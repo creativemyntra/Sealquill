@@ -3,7 +3,7 @@ and the words are cut to what the picture cannot say.
 
 Canvas sizes: LinkedIn 1080 x 1350 (4:5). Ebook pages 1240 x 1754 (A4 at 150 dpi).
 """
-from engine import Page, chrome, stamp, M, INK, GRAPHITE, SIGNAL, TINTS, HAIR, AUTHOR, HEADER
+from engine import Page, SpecError, chrome, stamp, panel, M, INK, GRAPHITE, SIGNAL, TINTS, HAIR, AUTHOR, HEADER
 from icons import icon, LIGHT
 import scenes
 
@@ -47,7 +47,34 @@ def _scene(p, sc, x, y, w, h):
         return scenes.filter_scene(p, x, y, w, h, **args)
     if kind == "strip":
         return scenes.strip(p, x, y, w, [tuple(a) for a in args.pop("items")], **args)
-    raise SystemExit(f"Unknown scene {kind}")
+    if kind in ("agent_loop", "orchestrate", "pipeline", "dashboard"):
+        for key in ("stages", "agents"):
+            if key in args:
+                args[key] = [tuple(a) for a in args[key]]
+        for key in ("center", "lead", "end"):
+            if key in args:
+                args[key] = tuple(args[key])
+        return scenes.SCENES[kind](p, x, y, w, h, **args)
+    raise SpecError(f"Unknown scene {kind}. Known: {', '.join(scenes.SCENES)}")
+
+
+def _picture(p, pic, x, y, w, h):
+    """The picture layer: a supplied picture in the scene box, or behind the whole page."""
+    if pic.get("box") == "full":
+        return p.picture(pic["file"], 0, 0, p.w, p.h, pic.get("fit", "cover"), 0, pic.get("provenance"),
+                         scrim=pic.get("scrim", 0.82))
+    return p.picture(pic["file"], x, y, w, h, pic.get("fit", "cover"), pic.get("radius", 24),
+                     pic.get("provenance"), scrim=pic.get("scrim", 0.0))
+
+
+def _visual(p, pg, x, y, w, h):
+    """What fills the picture box: a supplied picture, a code scene, or a picture with a scene drawn over it."""
+    if pg.get("picture"):
+        _picture(p, pg["picture"], x, y, w, h)
+    if pg.get("scene"):
+        _scene(p, pg["scene"], x, y, w, h)
+    if not pg.get("picture") and not pg.get("scene"):
+        raise SpecError(f"Page {pg.get('name', '')} needs a scene or a picture.")
 
 
 # ------------------------------------------------------------ single post image
@@ -60,7 +87,7 @@ def metaphor(spec, pg, n=None):
     hh = _headline(p, M, 172, pg["headline"], W - 2 * M, pg.get("headline_size", 80))
     top = 172 + hh + 36
     bottom = H - 96 - (170 if pg.get("takeaway") else 40)
-    _scene(p, pg["scene"], M, top, W - 2 * M, bottom - top)
+    _visual(p, pg, M, top, W - 2 * M, bottom - top)
     if pg.get("takeaway"):
         p.line(M, H - 214, M + 60, H - 214, p.c["INK"], 3)
         p.para(M, H - 194, pg["takeaway"], W - 2 * M - 40, "sans_m", 32, p.c["INK"], kind="body", leading=1.25)
@@ -114,8 +141,7 @@ def cover(spec, pg, n=None):
     hh = _headline(p, M, 196, pg["headline"], W - 2 * M, pg.get("headline_size", 128))
     if pg.get("strip"):
         sy = 196 + hh + 110
-        p.add(f'<rect x="{M}" y="{sy - 50}" width="{W - 2 * M}" height="360" rx="24" fill="{TINTS["stone"]}" '
-              f'fill-opacity="0.5"/>')
+        panel(p, M, sy - 50, W - 2 * M, 360, TINTS["stone"], r=24, opacity=0.5)
         scenes.strip(p, M + 50, sy, W - 2 * M - 100, [tuple(a) for a in pg["strip"]], size=210, label_size=22)
     if pg.get("sub"):
         p.para(M, (196 + hh + 110 + 370) if pg.get("strip") else 1040, pg["sub"], W - 2 * M - 200, "sans_m", 36, p.c["INK"], kind="body", leading=1.25)
@@ -145,10 +171,13 @@ def point(spec, pg, n=None):
     _kicker(p, 176, pg.get("tag", ""))
     # picture block
     bx, by, bs = M, 236, 560
-    p.add(f'<rect x="{bx}" y="{by}" width="{W - 2 * M}" height="{bs}" rx="24" fill="{scenes.tint(pg.get("tint", 0))}" '
-          f'fill-opacity="0.45"/>', picture=True)
-    p.place(icon(pg["icon"], INK, LIGHT, SIGNAL if pg.get("accent") else None), (W - 440) / 2, by + 60, 440, 440,
-            (64, 64), signal=bool(pg.get("accent")))
+    panel(p, bx, by, W - 2 * M, bs, scenes.tint(pg.get("tint", 0)), r=24, opacity=0.45)
+    if pg.get("picture"):
+        _picture(p, pg["picture"], bx, by, W - 2 * M, bs)
+    else:
+        p.place(icon(pg["icon"], INK, LIGHT, SIGNAL if pg.get("accent") else None), (W - 440) / 2, by + 60, 440, 440,
+                (64, 64), signal=bool(pg.get("accent")))
+    p.manifest["pictures"] = max(p.manifest["pictures"], 1)
     ty = by + bs + 56
     th = _headline(p, M, ty, pg["title"], W - 2 * M, pg.get("title_size", 100))
     p.para(M, ty + th + 28, pg["body"], W - 2 * M - 40, "sans", 38, p.c["INK"], kind="body", leading=1.3)
@@ -163,7 +192,7 @@ def scene_page(spec, pg, n=None):
     th = _headline(p, M, 184, pg["title"], W - 2 * M, pg.get("title_size", 80))
     top = 184 + th + 40
     bottom = H - 96 - (150 if pg.get("body") else 40)
-    _scene(p, pg["scene"], M, top, W - 2 * M, bottom - top)
+    _visual(p, pg, M, top, W - 2 * M, bottom - top)
     if pg.get("body"):
         p.para(M, H - 96 - 130, pg["body"], W - 2 * M - 40, "sans", 32, p.c["INK"], kind="body", leading=1.3)
     return p

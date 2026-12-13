@@ -15,6 +15,10 @@ Writes to out_dir:
 Exit code 1 if any automated check fails, 2 if the spec, brand or fonts can't be used.
 
 Spec shape: see ../references/spec-format.md
+
+A page's "picture" ({"file": ..., "box": "scene" | "full", "provenance": {...}}) is
+read from a path relative to the spec file. Its name, SHA-256 and provenance are
+listed in the QA report so the review pack can say where each picture came from.
 """
 import json
 import os
@@ -71,6 +75,11 @@ def main(argv):
         os.environ["LINKEDIN_BRAND_FILE"] = brand_file
 
     spec = json.load(open(args[0], encoding="utf-8"))
+    spec_dir = os.path.dirname(os.path.abspath(args[0]))
+    for pg in spec.get("pages") or []:
+        pic = pg.get("picture")
+        if isinstance(pic, dict) and pic.get("file") and not os.path.isabs(pic["file"]):
+            pic["file"] = os.path.join(spec_dir, pic["file"])
     problem = page_count_problem(spec)
     if problem:
         print(f"Render stopped: {problem}", file=sys.stderr)
@@ -104,8 +113,11 @@ def main(argv):
             path = os.path.join(out, f"{slug}-p{i:02d}.png" if len(pages) > 1 else f"{slug}.png")
             img.save(path, optimize=True)
             images.append(img)
-            results.append(qa.check(page.manifest, rules, denylist, allow))
-    except brand.BrandError as exc:
+            result = qa.check(page.manifest, rules, denylist, allow)
+            if page.manifest["picture_layer"]:
+                result["pictures_used"] = page.manifest["picture_layer"]
+            results.append(result)
+    except (brand.BrandError, engine.SpecError) as exc:
         print(f"Render stopped: {exc}", file=sys.stderr)
         return 2
     if len(images) > 1:

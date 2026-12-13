@@ -74,7 +74,7 @@ Agents may append a name; they can't remove one or rewrite the file.
 ## brand.json
 
 Written by `/setup brand`. Every visual reads it; without it, visuals use the
-`clean` preset. It names a preset (`clean`, `calm` or `bold`) and overrides
+`clean` preset. It names a preset (`clean`, `calm`, `bold` or `agent`) and overrides
 only what differs:
 
 ```json
@@ -86,6 +86,10 @@ only what differs:
 Version 2 adds three optional keys: `logo` (the id of a reference you added
 as your own logo), `image_style` (a line on the pictures you want) and
 `motion` (`{"pace": "calm" | "steady" | "lively"}`). Older files load as they are.
+
+`style` sets how pages look: `{"background": "solid" | "wash" | "grid" | "dots" | "glow",
+"panels": "outline" | "soft" | "bold"}`. Each preset sets one; override either key, or leave
+it out to keep the preset's.
 
 Colours are hex. Fonts are file names, found in `fonts_dir`, then in
 `brand/fonts/`, then in the plugin's bundled fonts; a missing font stops the

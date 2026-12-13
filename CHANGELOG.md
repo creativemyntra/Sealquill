@@ -8,6 +8,16 @@ All notable changes to this plugin. The format follows
 
 ### Added
 
+- Visual engine v2: pages are built in layers (a code backdrop, an optional
+  picture, code graphics, code text on top), so words are never AI-drawn. A
+  page can take a `picture` file; the QA report logs its name, SHA-256 and
+  source, and a missing or unreadable file stops the render. Four agent
+  scenes (`agent_loop`, `orchestrate`, `pipeline`, `dashboard`) and nine
+  agent icons. Brands gain an optional `style` (backdrop: solid, wash, grid,
+  dots or glow; cards: outline, soft or bold). The `clean`, `calm` and `bold`
+  presets are refreshed with richer colour and texture, and a new dark
+  `agent` preset suits posts about AI agents. Spec problems such as an
+  unknown scene or a page with nothing to draw now exit 2.
 - Brand guide and your own design skill: `scripts/brand_kit.py propose`
   turns the style profile into a proposed kit and a one-page brand guide (PNG
   and PDF) showing colours with their contrast, type, the logo on light and
