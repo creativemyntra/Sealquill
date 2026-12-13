@@ -8,6 +8,7 @@ All notable changes to this plugin. The format follows
 
 ### Added
 
+- Your own design skill: `/setup` asks whether you already have one, and `scripts/design_import.py stage --from PATH` brings it in as text and pictures (scripts kept as text, never run), listing any lines that reach beyond design. `approve design-skill <ID>` puts it into use in `<state>/design-skill/imported/`, where the visual designer reads it; a new brand guide keeps it, and `revoke design-skill <ID>` takes it out.
 - Image tools and the picture guard: `/setup images` picks where pictures
   come from (Canva or Figma when connected, an OpenAI-compatible image API
   with your own key, or none for code scenes, the default) and saves what it

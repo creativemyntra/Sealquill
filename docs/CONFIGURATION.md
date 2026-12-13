@@ -154,6 +154,29 @@ making again (the copy check failed, or the profile changed since).
 third-party references. Agents can't edit these folders; `revoke brand <ID>`
 records that you withdrew a guide.
 
+## brand/imports/ and design-skill/imported/
+
+A design skill you already have can be brought in beside the guide:
+
+```bash
+python3 -I scripts/design_import.py stage --from PATH   # a folder with SKILL.md, or the SKILL.md
+python3 -I scripts/design_import.py show --id ID         # read what was staged
+python3 -I scripts/design_import.py status               # staged and in use
+```
+
+`stage` copies it to `brand/imports/<ID>/` with an `import.json` (name,
+description, the files kept and left out, lines that reach beyond design, a
+hash of the files). Markdown, text, JSON, YAML, CSV and pictures are kept, at
+most 60 files and 8 MB; scripts are kept as `.txt` and never run; links,
+hidden files and other types are left out. It goes into use when you type
+`approve design-skill <ID>`: the hook checks the files still match the hash,
+records the approval and copies them to `design-skill/imported/`, where the
+visual designer reads them. The one it replaces goes to `brand/versions/`.
+Approving a new brand guide keeps it. `revoke design-skill <ID>` takes it out
+of use. Your content rules, the final-text approval and the picture guard
+still come first, and `brand.json` still sets the colours and fonts the
+renderer uses.
+
 ## images/
 
 Pictures from the image tool you picked. Any tool but `none` may cost money,

@@ -260,6 +260,28 @@ the design analyst and propose again. When they approve the guide, the brand
 step below is done; skip it, or use it only for labels (`--author`, header,
 stamp) after asking them.
 
+#### A design skill they already have
+
+Ask whether they already have a design skill of their own (a folder with a
+`SKILL.md` that describes their look, layouts and checks). If they do, ask
+where it is and bring it in; it does not replace the references or the brand
+guide, it sits beside them:
+
+```bash
+python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/design_import.py" stage --from PATH
+```
+
+`PATH` is the folder or its `SKILL.md`. Text, JSON, YAML, CSV and pictures are
+kept; scripts are kept as text only and never run; links and other files are
+left out. Tell the owner what it printed, read out any lines it lists as
+reaching beyond design, and offer `design_import.py show --id <ID>` so they
+can read it. It goes into use only when they type
+`approve design-skill <ID>`; the visual designer reads it from then on, and a
+later brand guide approval keeps it. `revoke design-skill <ID>` takes it out
+of use. Their content rules and the approval of the final text still come
+first whatever the skill says, and where it names colours or fonts, offer to
+put them into the brand step so the renderer uses them.
+
 ### 11. brand
 
 Every visual uses the owner's own colours and fonts. Ask, one at a time:

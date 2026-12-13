@@ -69,6 +69,7 @@ sys.path.insert(0, str(VISUAL_ENGINE / "scripts"))
 import brand as brand_mod  # noqa: E402
 import refs as refs_mod  # noqa: E402
 import brand_kit  # noqa: E402
+import design_import  # noqa: E402
 
 SECTIONS = ["profile", "connectors", "voice", "story", "names", "pillars", "workflow", "choices", "chrome",
             "refs", "brand", "images", "routines", "health"]
@@ -781,6 +782,7 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
             add(*brand_guide_check(root), warn=True)
     except refs_mod.RefError as exc:
         add(False, "design references intact", str(exc))
+    add(*design_import_check(root), warn=True)
     for ok, check, detail, *warn in images_rows(profile):
         add(ok, check, detail, warn=bool(warn and warn[0]))
     add(state["brand"], "brand step done",
@@ -815,6 +817,18 @@ def style_profile_check(root: pathlib.Path, kept: list) -> tuple:
     if new:
         return False, "style profile", f"references added since the last analysis: {', '.join(new)}"
     return True, "style profile", ""
+
+
+def design_import_check(root: pathlib.Path) -> tuple:
+    """Doctor row for a design skill the owner brought in (read only)."""
+    cur = design_import.in_use(root)
+    rows = design_import.staged(root)
+    last = rows[-1] if rows else None
+    if last and (not cur or (last["id"] != cur.get("id") and last.get("made", "") > cur.get("made", ""))):
+        return (False, "imported design skill", f"waiting for: approve design-skill {last['id']}")
+    if cur:
+        return (True, "imported design skill", f"{cur.get('name', '')} is in use")
+    return (True, "imported design skill", "none (optional: design_import.py stage --from PATH)")
 
 
 def brand_guide_check(root: pathlib.Path) -> tuple:

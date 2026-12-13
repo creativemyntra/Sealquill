@@ -77,7 +77,7 @@ metaphor image, explainer, carousel, ebook designer) ship inside this plugin.
 
 | Event | Script | What it enforces |
 | --- | --- | --- |
-| UserPromptSubmit | `record_approval.py` | Records an approval only from the owner's own typed line (`approve <ID>`, `approve plan <monday>`, `approve brand <ID>`, `approve images <REQ-ID>`, `revoke ...`), and settings changes only from typed `rule`, `gate` and `hashtags` lines. An item approval needs a passing review of the current text and a clean rule check; the text hash is stored. |
+| UserPromptSubmit | `record_approval.py` | Records an approval only from the owner's own typed line (`approve <ID>`, `approve plan <monday>`, `approve brand <ID>`, `approve images <REQ-ID>`, `approve design-skill <ID>`, `revoke ...`), and settings changes only from typed `rule`, `gate` and `hashtags` lines. An item approval needs a passing review of the current text and a clean rule check; the text hash is stored. |
 | PreToolUse (Publora, LinkedIn tools, Bash) | `guard_publish.py` | Scheduling, publishing, comments and reshares pass only when the exact text and first comment match an active approval. Plain drafts pass if the rule check is clean. Every other write (reactions, deletes, company tools) is blocked. Shell posting scripts and direct API calls are blocked. Fails closed, including when the denylist is missing. |
 | PreToolUse (Write, Edit, Bash) | `guard_ledger.py` | Agents can't write the approval ledger, `profile.json`, the results review's state (`reach/`) or any file inside the installed plugin, and can only append names to the denylist. Running the plugin's own scripts is allowed. |
 | PreToolUse (Claude in Chrome) | `guard_chrome.py` | Only while a Chrome results review is open: pages opened must be the owner's own analytics, activity list or posts on linkedin.com, within the review's page-load cap; sign-in pages, typing, forms, scripts and uploads are blocked. Outside a review it does nothing. |
@@ -214,6 +214,15 @@ that skill on every run and checks finished visuals with
 `brand_kit.py similar`. The guard keeps agents out of the guide, the old
 versions and the design skill. The guide's motion panel shows the order
 elements enter as still frames; animated loops come in a later release.
+
+An owner who already has a design skill brings it in with
+`scripts/design_import.py stage --from PATH`: it is copied into
+`<state>/brand/imports/<ID>/` (text and pictures only; scripts kept as text,
+never run) with a hash, and lines that reach beyond design (posting, sending,
+keys, links) are listed for the owner to read. `approve design-skill <ID>`
+copies it to `<state>/design-skill/imported/`, which the visual designer reads
+after the content rules, and which a later brand guide approval keeps. The
+plugin never ships anyone's skill; it only reads the one the owner approved.
 
 ## Limits and what isn't verified
 

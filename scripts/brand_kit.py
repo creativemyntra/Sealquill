@@ -209,9 +209,17 @@ def apply(root: pathlib.Path, guide_id: str, session: str = "") -> str:
     profile = _json(p["profile"]) or {}
     owner = wf_state.load_profile(root)["owner_name"]
     skill = p["skill"]
+    imported = skill / "imported"
+    held = root / "brand" / ".imported-hold"
+    if imported.is_dir():  # an imported design skill the owner approved stays in use
+        if held.exists():
+            shutil.rmtree(held)
+        shutil.move(str(imported), str(held))
     if skill.is_dir():
         shutil.rmtree(skill)
     (skill / "assets").mkdir(parents=True)
+    if held.is_dir():
+        shutil.move(str(held), str(imported))
     (skill / "SKILL.md").write_text(skill_markdown(kit, templates, profile, guide_id, owner), encoding="utf-8")
     shutil.copy2(p["brand"], skill / "brand.json")
     shutil.copy2(p["templates"], skill / "templates.json")
