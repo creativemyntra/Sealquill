@@ -340,6 +340,14 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(verdict["decision"], "block")
         self.assertIn("Gate A", verdict["reason"])
 
+    def test_plan_approval_takes_trailing_full_stop_and_asks_for_week(self):
+        self.new_item()
+        self.write_plan()
+        self.assertIn("needs the week", self.prompt("Approve plan"))
+        self.assertFalse((self.root / "approvals.jsonl").exists()
+                         and "plan-" in (self.root / "approvals.jsonl").read_text(encoding="utf-8"))
+        self.assertIn("Recorded", self.prompt(f"approve plan {WEEK}."))
+
     def test_plan_approval_moves_items_and_is_voided_by_plan_edit(self):
         item = self.new_item()
         self.write_plan()

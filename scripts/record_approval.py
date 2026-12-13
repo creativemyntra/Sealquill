@@ -204,6 +204,12 @@ def main() -> int:
         return 0
     for verb, scope, target in matches:
         scope = scope.strip().lower()
+        # Phones add a full stop at the end of a line; "2026-12-14." means the same week.
+        target = target.rstrip(".")
+        if not scope and target.lower() in ("plan", "drafts"):
+            notes.append(f"NOT recorded: '{verb} {target}' needs the week, for example "
+                         f"'{verb.lower()} {target.lower()} 2026-12-14'.")
+            continue
         if verb.lower() == "revoke":
             note = revoke(root, target, scope == "plan", session, prefix=scope)
             if scope == "design-skill":
