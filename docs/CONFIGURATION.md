@@ -55,6 +55,10 @@ linkedin-state/
 | `images.cost_note` | `/setup images` | What the tool charges, in your words; shown on every picture request |
 | `images.api.base_url`, `model`, `size`, `key_env` | `/setup images --tool api` | An OpenAI-compatible images endpoint (https), the model, the picture size and the NAME of the environment variable that holds the key. The key itself is never saved |
 | `motion.on` | `/setup motion --on\|--off` | Single images also get an MP4 loop and its poster frame, and carousels a slide video. On by default; needs ffmpeg, stills and PDFs work without it |
+| `narration.on` | `/setup narration --on\|--off` | Slide videos read the post aloud with captions. Off by default |
+| `narration.tool`, `voice`, `speed`, `captions` | `/setup narration` | `kokoro` (free, on your computer) or `api`; the voice name; speed 0.5 to 2.0; captions on the picture |
+| `narration.api.base_url`, `model`, `voice`, `key_env` | `/setup narration --tool api` | An OpenAI-compatible speech endpoint (https), the model, its voice and the NAME of the environment variable that holds the key. The key itself is never saved |
+| `narration.cost_note` | `/setup narration --cost-note` | What the paid voice charges, in your words; shown on every voice request |
 | `routines` | `/setup routines` | Which scheduled runs you chose |
 | `rules.<group>` | you type `rule <group> on\|off` | `dates`, `quantities`, `banned_phrases`, `em_dash`, `replace_people` |
 | `rules.hashtags` | you type `hashtags <min> <max>` | Allowed hashtag range |
@@ -204,13 +208,27 @@ report. `images.py status` shows what is approved and left; `images.py list`
 shows what was kept. Agents can't edit the requests, usage or provenance files.
 Scheduled runs never ask for or make pictures.
 
+## voice/ and models/kokoro/
+
+`models/kokoro/` holds the free voice: its own Python (`venv/`) and the two
+model files, checked by SHA-256 when `/setup narration --install` downloads
+them. Delete the folder to remove it.
+
+`voice/requests/<REQ-ID>.json` is a paid voice request: the item, the lines
+to be read, the character count and your cost note. You type
+`approve voice <REQ-ID>` (or `revoke voice <REQ-ID>`); the approval is tied
+to a hash of the request, and changing the lines or the voice settings voids
+it. `voice/usage.jsonl` records each use before the call is made, so one
+approval reads one video. `voice.py status` shows the voice and the requests.
+
 ## Video limits
 
 `config/video_limits.json` (in the plugin, not the state folder) holds every
 video limit in one place: what LinkedIn accepts for an uploaded video (length,
 file size, shape, frame rate, codec) and the plugin's own range for motion
 loops (length, default length, frame rate) and for carousel slide videos
-(`slides`: shortest, longest, frame rate). The renderer and
+(`slides`: shortest, longest, frame rate) and for voiced slide videos
+(`voiced`). The renderer and
 `skills/visual-engine/scripts/motion.py check` read it. LinkedIn can change its
 limits, so check them against its help pages and edit this file rather than
 the code.
@@ -252,5 +270,6 @@ have them.
 | `LINKEDIN_BRAND_FILE` | A brand file to use instead of `<state>/brand.json` |
 | `LINKEDIN_BRAND_PRESET` | The preset to use when there is no brand file (default `clean`) |
 | `LINKEDIN_IMAGE_API_KEY` | Your image API key, if you picked `api` (or the variable named at `/setup images`). Never stored by the plugin |
+| `LINKEDIN_VOICE_API_KEY` | Your speech API key, if you picked a paid voice (or the variable named at `/setup narration`). Never stored by the plugin |
 | `LINKEDIN_SKILLS_DIR` | Where the health check looks for `linkedin-skills`, if it isn't found on its own |
 | `CLAUDE_PLUGIN_ROOT` | Set by Claude Code for hooks and commands |

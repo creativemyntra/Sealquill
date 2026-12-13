@@ -28,6 +28,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import lint_content  # noqa: E402
+import voice  # noqa: E402
 import wf_state  # noqa: E402
 
 ITEM_TEMPLATE = {
@@ -246,10 +247,17 @@ def cmd_set_video(root, args) -> int:
     if not ok:
         print(f"The video check fails, so it isn't attached: {why}", file=sys.stderr)
         return 3
+    old_video = meta.get("video")
     try:
         meta["video"] = str(video.relative_to(root.resolve()))
     except ValueError:
         meta["video"] = str(video)
+    why = voice.video_lines_problem(root, meta, body)
+    if why:
+        print(f"The video isn't attached: {why}", file=sys.stderr)
+        if old_video:
+            meta["video"] = old_video
+        return 3
     if meta.get("type") == "carousel":
         meta["channel"] = "publora"
     wf_state.write_item(path, meta, body)
@@ -491,6 +499,10 @@ def cmd_review_pack(root, args) -> int:
         if meta.get("video"):
             out += ["### Video", "", f"{meta['video']} (approving this item approves this video too; "
                     "watch it before you approve)", ""]
+            spoken = voice.video_report(root, meta).get("voiceover") or {}
+            if spoken.get("lines"):
+                out += ["It reads these lines from the post aloud, with captions:", ""]
+                out += [f"> {ln}" for ln in spoken["lines"]] + [""]
         claims = rep.get("claims") or []
         if claims:
             out += ["### Claims and sources", ""]

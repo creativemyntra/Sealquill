@@ -41,6 +41,13 @@ Every command writes only to the local state folder (LINKEDIN_STATE_DIR, else
     setup_wizard.py motion --on | --off | --check
                                                 motion loops for single images (on by default;
                                                 needs ffmpeg, which is free; stills work without it)
+    setup_wizard.py narration --on | --off | --check | --install
+                              [--tool kokoro|api] [--voice NAME] [--speed X] [--captions on|off]
+                              [--base-url URL --model NAME --api-voice NAME --key-env VAR] [--cost-note TEXT]
+                                                voiceover for carousel slide videos (off by default):
+                                                kokoro is a free voice on this computer (--install
+                                                downloads it once, about 350 MB, after the owner's yes);
+                                                api may cost money and needs `approve voice <REQ-ID>`
     setup_wizard.py routines --enable NAME[,NAME] | --none
     setup_wizard.py mark SECTION                record a section as done
     setup_wizard.py doctor                      health check (exit 1 on any FAIL)
@@ -65,6 +72,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import lint_content  # noqa: E402
+import voice as voice_mod  # noqa: E402
 import wf_state  # noqa: E402
 
 VISUAL_ENGINE = wf_state.plugin_root() / "skills" / "visual-engine"
@@ -497,6 +505,92 @@ def cmd_motion(root, args) -> int:
     return 0
 
 
+def narration_row(profile: dict, root: pathlib.Path) -> tuple:
+    """Doctor row for the voiceover (read only): (ok, check, detail)."""
+    st = profile.get("narration") or {}
+    if not st.get("on"):
+        return True, "voiceover", "off: slide videos are silent (/setup narration --on to read posts aloud)"
+    ok, detail = voice_mod.ready(root, voice_mod.settings(root))
+    return ok, "voiceover", ("on: " if ok else "on, but ") + detail
+
+
+def cmd_narration(root, args) -> int:
+    ensure_state(root)
+    if args.check:
+        ok, _, detail = narration_row(wf_state.load_profile(root), root)
+        print(("PASS  " if ok else "WARN  ") + detail)
+        return 0 if ok else 1
+    if args.install:
+        try:
+            voice_mod.install(root)
+        except (voice_mod.VoiceError, OSError, subprocess.SubprocessError) as exc:
+            print(f"The free voice was not installed: {exc}", file=sys.stderr)
+            return 3
+        return 0
+    current = wf_state.load_profile(root).get("narration") or {}
+    st = json.loads(json.dumps({**wf_state.PROFILE_DEFAULTS["narration"], **current}))
+    if args.tool:
+        st["tool"] = args.tool
+    if args.voice:
+        st["voice"] = args.voice
+    if args.speed is not None:
+        if not 0.5 <= args.speed <= 2.0:
+            print("--speed takes 0.5 to 2.0.", file=sys.stderr)
+            return 2
+        st["speed"] = args.speed
+    if args.captions:
+        st["captions"] = args.captions == "on"
+    if args.cost_note is not None:
+        st["cost_note"] = args.cost_note.strip()[:200]
+    api_flags = (args.base_url, args.model, args.api_voice, args.key_env)
+    if st["tool"] == "api":
+        api = dict(wf_state.PROFILE_DEFAULTS["narration"]["api"], **(st.get("api") or {}))
+        if args.base_url:
+            if not args.base_url.startswith("https://"):
+                print("The base URL must start with https:// so the key is never sent in the clear.",
+                      file=sys.stderr)
+                return 2
+            api["base_url"] = args.base_url.rstrip("/")
+        if args.model:
+            api["model"] = args.model
+        if args.api_voice:
+            api["voice"] = args.api_voice
+        if args.key_env:
+            if not ENV_NAME.match(args.key_env):
+                print("--key-env takes the NAME of an environment variable (like LINKEDIN_VOICE_API_KEY), "
+                      "never the key itself.", file=sys.stderr)
+                return 2
+            api["key_env"] = args.key_env
+        if not (api["base_url"] and api["model"] and api["voice"]):
+            print("The API voice needs --base-url, --model and --api-voice (an OpenAI-compatible "
+                  "/audio/speech endpoint).", file=sys.stderr)
+            return 2
+        st["api"] = api
+    elif any(api_flags):
+        print("--base-url, --model, --api-voice and --key-env are only for --tool api.", file=sys.stderr)
+        return 2
+    if args.on:
+        st["on"] = True
+    elif args.off:
+        st["on"] = False
+
+    def up(p):
+        p["narration"] = st
+        mark(p, "narration")
+    profile = save(root, up)
+    ok, _, detail = narration_row(profile, root)
+    print("Voiceover " + detail)
+    if st["on"]:
+        print("A carousel rendered with --item gets a slide video that reads the approved post aloud, "
+              "with captions and an SRT file. The post text is the only script.")
+        if st["tool"] == "api":
+            print("Each voiced video waits for you to type `approve voice <REQ-ID>`; scheduled runs use "
+                  "the free voice only and make the video silent otherwise.")
+            if not st.get("cost_note"):
+                print("Add what this voice charges with --cost-note, so each request shows it.")
+    return 0
+
+
 BRAND_COLORS = ("accent", "background", "text", "muted", "line", "surface")
 
 
@@ -818,6 +912,7 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
     for ok, check, detail, *warn in images_rows(profile):
         add(ok, check, detail, warn=bool(warn and warn[0]))
     add(*motion_row(profile), warn=True)
+    add(*narration_row(profile, root), warn=True)
     add(state["brand"], "brand step done",
         "" if state["brand"] else "visuals use the clean preset until you run /setup brand", warn=True)
 
@@ -965,6 +1060,21 @@ def main(argv) -> int:
     mg.add_argument("--on", action="store_true")
     mg.add_argument("--off", action="store_true")
     mg.add_argument("--check", action="store_true")
+    na = sub.add_parser("narration")
+    ng = na.add_mutually_exclusive_group()
+    ng.add_argument("--on", action="store_true")
+    ng.add_argument("--off", action="store_true")
+    ng.add_argument("--check", action="store_true")
+    ng.add_argument("--install", action="store_true")
+    na.add_argument("--tool", choices=list(voice_mod.TOOLS))
+    na.add_argument("--voice")
+    na.add_argument("--speed", type=float)
+    na.add_argument("--captions", choices=["on", "off"])
+    na.add_argument("--cost-note")
+    na.add_argument("--base-url")
+    na.add_argument("--model")
+    na.add_argument("--api-voice")
+    na.add_argument("--key-env")
     r = sub.add_parser("routines")
     rg = r.add_mutually_exclusive_group(required=True)
     rg.add_argument("--enable")
@@ -978,7 +1088,7 @@ def main(argv) -> int:
                 "voice": cmd_voice, "story": cmd_check_file("story-bank.md"),
                 "names": cmd_names, "pillars": cmd_pillars, "phrases": cmd_phrases,
                 "workflow": cmd_workflow, "choices": cmd_choices,
-                "chrome": cmd_chrome, "brand": cmd_brand, "images": cmd_images, "motion": cmd_motion, "refs": cmd_refs, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
+                "chrome": cmd_chrome, "brand": cmd_brand, "images": cmd_images, "motion": cmd_motion, "narration": cmd_narration, "refs": cmd_refs, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
     return handlers[args.cmd](root, args)
 
 

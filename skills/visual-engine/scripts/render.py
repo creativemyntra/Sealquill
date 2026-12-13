@@ -2,7 +2,7 @@
 
 Usage:
   python3 -I render.py <spec.json> <out_dir> [--name slug] [--brand brand.json] [--state DIR]
-                       [--motion | --no-motion] [--seconds N]
+                       [--motion | --no-motion] [--seconds N] [--item ITEM-ID] [--voiceover | --no-voiceover]
 
   --brand      a brand file to use instead of <state>/brand.json
   --state      the workflow state folder (default: LINKEDIN_STATE_DIR, else ./linkedin-state);
@@ -11,6 +11,10 @@ Usage:
   --no-motion  stills only, even if profile.json has motion on (the default)
   --seconds N  loop length (6 to 15) or slide video length (20 to 45); fitted to the pages when left out
   --seconds    loop length, inside the loop range in config/video_limits.json (default there)
+  --item       the workflow item this carousel belongs to: with narration on (/setup narration),
+               its slide video reads the item's approved post text aloud, with captions
+  --voiceover  read it aloud even if profile.json has narration off (still needs --item)
+  --no-voiceover  a silent slide video, even if narration is on
 
 Writes to out_dir:
   <slug>-p01.png ...        each page at full size (1080 x 1350, ebook 1240 x 1754)
@@ -22,7 +26,13 @@ Writes to out_dir:
                             it holds, and the video ends on the closing page; a marker along the
                             bottom edge shows progress. This is the carousel the scheduler can take.
   <slug>-slides-poster.png  the cover, for the video's thumbnail
-  <slug>-slides.json        the video check, or why it was skipped
+  <slug>-slides.json        the video check, or why it was skipped; with a voiceover, the lines it reads
+  carousel, motion on, voiceover (--item and narration on):
+  the slide video also reads the post aloud with the voice picked at setup: every page holds
+  until its lines are read, the same words are burned in as captions, and
+  <slug>-slides.srt         the captions as a subtitle file
+  Without the voice installed (or, for a paid voice, without the owner's approve voice line),
+  the video is made silent and the report says why.
   single image, motion on:
   <slug>.mp4                a short loop that brings the elements in, in the brand's motion pace
   <slug>-poster.png         the still that opens and closes the loop (the video's poster frame)
@@ -77,10 +87,10 @@ def main(argv):
         if skip:
             skip = False
             continue
-        if a in ("--name", "--brand", "--state", "--seconds"):
+        if a in ("--name", "--brand", "--state", "--seconds", "--item"):
             skip = True
             continue
-        if a in ("--motion", "--no-motion"):
+        if a in ("--motion", "--no-motion", "--voiceover", "--no-voiceover"):
             continue
         args.append(a)
     if len(args) < 2:
@@ -154,7 +164,7 @@ def main(argv):
             if pages[0]["layout"] == "cover":   # the video's cover has no swipe cue
                 vc = LAYOUTS["cover"](spec, {**pages[0], "swipe_cue": False}, 1)
                 shots[0] = (vc, vc.render())
-            ok = make_slides(shots, spec, out, slug, option(argv, "--seconds"), engine) and ok
+            ok = make_slides(shots, spec, out, slug, option(argv, "--seconds"), engine, argv) and ok
     return 0 if ok else 1
 
 
@@ -170,13 +180,70 @@ def skip_report(report, motion):
     return True
 
 
-def make_slides(shots, spec, out, slug, seconds, engine):
-    """Write <slug>-slides.mp4, its poster and <slug>-slides.json. False if the video check fails."""
+def voiceover(argv, out, slug, engine, workdir):
+    """(voice dict for motion.make_slides or None, report notes, ok).
+
+    Reads the item's approved post text with the voice picked at setup. A missing voice
+    install or a paid voice without the owner's approval gives a silent video and a note;
+    lines that aren't the post's words stop the video (ok False)."""
+    if "--no-voiceover" in argv:
+        return None, {}, True
+    item = option(argv, "--item")
+    import voice  # the plugin's scripts folder is on the path (qa imports lint_content from it)
+    root = voice.wf_state.state_dir()
+    st = voice.settings(root)
+    if not (st.get("on") or "--voiceover" in argv):
+        return None, {}, True
+    if not item:
+        note = "no item was given (--item), so there is no approved text to read"
+        print(f"Voiceover: skipped, {note}")
+        return None, {"voiceover_skipped": note}, True
+    try:
+        sc = voice.script(root, item)
+    except voice.VoiceError as exc:
+        print(f"Voiceover: FAIL  {exc}")
+        return None, {"voiceover_skipped": str(exc)}, False
+    ok, detail = voice.ready(root, st)
+    if not ok:
+        print(f"Voiceover: skipped, {detail}")
+        return None, {"voiceover_skipped": detail, "item": sc["item"]}, True
+    try:
+        clips = voice.synth(root, sc["lines"], workdir, sc["item"])
+    except voice.VoiceError as exc:
+        print(f"Voiceover: skipped, {exc}")
+        return None, {"voiceover_skipped": str(exc), "item": sc["item"]}, True
+    data = {"lines": sc["lines"], "clips": clips, "captions": bool(st.get("captions", True)),
+            "font": engine.font_path(engine.FONT_FILES["sans_m"]),
+            "srt": os.path.join(out, f"{slug}-slides.srt")}
+    notes = {"item": sc["item"], "source": sc["source"], "lines_sha": voice.lines_sha(sc["lines"]),
+             "voice": st["voice"] if st["tool"] == "kokoro" else st["api"]["voice"], "tool": st["tool"]}
+    return data, notes, True
+
+
+def make_slides(shots, spec, out, slug, seconds, engine, argv=()):
+    """Write <slug>-slides.mp4, its poster and <slug>-slides.json (and <slug>-slides.srt with a
+    voiceover). False if the video check fails."""
+    import shutil
+    import tempfile
     import motion
     report = os.path.join(out, f"{slug}-slides.json")
     pace = (engine.BRAND.get("motion") or {}).get("pace", "steady")
     if not motion.ffmpeg_path() or not motion.ffprobe_path():
         return skip_report(report, motion)
+    workdir = tempfile.mkdtemp(prefix="voice-")
+    try:
+        return _make_slides(shots, spec, out, slug, seconds, engine, argv, motion, report, pace, workdir)
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def _make_slides(shots, spec, out, slug, seconds, engine, argv, motion, report, pace, workdir):
+    voice_data, voice_notes, voice_ok = voiceover(argv, out, slug, engine, workdir)
+    if not voice_ok:
+        with open(report, "w", encoding="utf-8") as fh:
+            json.dump({"pass": False, "issues": [voice_notes.get("voiceover_skipped", "voiceover failed")]},
+                      fh, indent=2)
+        return False
     frames = []
     for page, img in shots:
         bg = page.manifest["bg"]
@@ -190,8 +257,11 @@ def make_slides(shots, spec, out, slug, seconds, engine):
         end = "cover again"
     try:
         secs = float(seconds) if seconds else None
+        if voice_data and secs is not None:
+            print("Motion: --seconds is ignored with a voiceover; the reading sets the length")
+            secs = None
         result = motion.make_slides(frames, os.path.join(out, f"{slug}-slides.mp4"), pace, secs,
-                                    margin=engine.M)
+                                    margin=engine.M, voice=voice_data)
     except ValueError:
         print("Motion: --seconds takes a number", file=sys.stderr)
         return False
@@ -202,11 +272,16 @@ def make_slides(shots, spec, out, slug, seconds, engine):
         return False
     shots[0][1].save(os.path.join(out, f"{slug}-slides-poster.png"), optimize=True)
     result.update({"poster": f"{slug}-slides-poster.png", "end_slide": end})
+    if voice_data:
+        result["voiceover"] = {**result.get("voiceover", {}), **voice_notes, "lines": voice_data["lines"]}
+    elif voice_notes:
+        result.update(voice_notes)
     with open(report, "w", encoding="utf-8") as fh:
         json.dump(result, fh, indent=2)
     f = result["facts"]
     print(("PASS" if result["pass"] else "FAIL") + f"  slide video        {f['seconds']}s {f['fps']:g}fps "
-          f"{f['width']}x{f['height']} {f['bytes'] // 1024} KB, pace {pace}, ends on the {end}")
+          f"{f['width']}x{f['height']} {f['bytes'] // 1024} KB, pace {pace}, ends on the {end}"
+          + (f", voiceover {len(voice_data['lines'])} lines" if voice_data else ""))
     for i in result["issues"]:
         print(f"      - {i}")
     return result["pass"]

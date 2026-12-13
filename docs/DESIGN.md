@@ -77,11 +77,11 @@ metaphor image, explainer, carousel, ebook designer) ship inside this plugin.
 
 | Event | Script | What it enforces |
 | --- | --- | --- |
-| UserPromptSubmit | `record_approval.py` | Records an approval only from the owner's own typed line (`approve <ID>`, `approve plan <monday>`, `approve brand <ID>`, `approve images <REQ-ID>`, `approve design-skill <ID>`, `revoke ...`), and settings changes only from typed `rule`, `gate` and `hashtags` lines. An item approval needs a passing review of the current text and a clean rule check; the text hash is stored. |
+| UserPromptSubmit | `record_approval.py` | Records an approval only from the owner's own typed line (`approve <ID>`, `approve plan <monday>`, `approve brand <ID>`, `approve images <REQ-ID>`, `approve voice <REQ-ID>`, `approve design-skill <ID>`, `revoke ...`), and settings changes only from typed `rule`, `gate` and `hashtags` lines. An item approval needs a passing review of the current text and a clean rule check; the text hash is stored. |
 | PreToolUse (Publora, LinkedIn tools, Bash) | `guard_publish.py` | Scheduling, publishing, comments and reshares pass only when the exact text and first comment match an active approval. Plain drafts pass if the rule check is clean. Every other write (reactions, deletes, company tools) is blocked. Shell posting scripts and direct API calls are blocked. Fails closed, including when the denylist is missing. |
 | PreToolUse (Write, Edit, Bash) | `guard_ledger.py` | Agents can't write the approval ledger, `profile.json`, the results review's state (`reach/`) or any file inside the installed plugin, and can only append names to the denylist. Running the plugin's own scripts is allowed. |
 | PreToolUse (Claude in Chrome) | `guard_chrome.py` | Only while a Chrome results review is open: pages opened must be the owner's own analytics, activity list or posts on linkedin.com, within the review's page-load cap; sign-in pages, typing, forms, scripts and uploads are blocked. Outside a review it does nothing. |
-| PreToolUse (image generate tools, Bash) | `guard_images.py` | A connector's generate-image tool runs only if it is the image tool picked at setup and an owner-approved picture request (`approve images <REQ-ID>`) has a picture left; each call is counted, then goes to the normal permission prompt. Never in scheduled runs. Direct calls to image endpoints from the shell are blocked; the plugin's `images.py` checks the approval itself. Fails closed. |
+| PreToolUse (image and voice generate tools, Bash) | `guard_images.py` | A connector's generate-image tool runs only if it is the image tool picked at setup and an owner-approved picture request (`approve images <REQ-ID>`) has a picture left; each call is counted, then goes to the normal permission prompt. Never in scheduled runs. Direct calls to image endpoints from the shell are blocked; the plugin's `images.py` checks the approval itself. Connector voice tools and direct calls to speech APIs are blocked too; the plugin's `voice.py` runs a paid voice only on an approved request. Fails closed. |
 | PostToolUse (Write, Edit) | `lint_hook.py` | Every item an agent writes is rule-checked; errors go back to the agent. Drafting before Gate A is flagged. Editing an approved item voids the approval and resets it to `drafted`. |
 | SessionStart | `state_cli.py summary`, `memory_cli.py inject` | Shows what waits at each gate and loads the workflow memory digest. |
 | Stop | `memory_cli.py build` | Rebuilds the memory index and digest from the state folder. |
@@ -234,6 +234,17 @@ on the closing page. A video reaches the scheduler only through
 and the publish hook refuses a carousel with no video, a PDF or picture in
 its place, an upload under another file name, and a video changed after
 approval. The PDF stays the manual hand-over.
+
+Voiceover: with narration on, the slide video reads the approved post aloud.
+The script is never written by an agent: it is the post's own sentences, or
+lines in `## Voiceover` that must each appear in the post. Each line is
+spoken by the chosen voice, slides hold until their lines are read, captions
+are burned in and an SRT is written. The free default is Kokoro (kokoro-onnx,
+MIT, weights Apache 2.0) in its own Python under the state folder, because
+the plugin's scripts run isolated with the standard library. A paid speech
+API needs `approve voice <REQ-ID>` per video, counted once and never in a
+scheduled run. The video's report keeps the lines it read, so a post edited
+after the render can't be approved with the old video.
 
 An owner who already has a design skill brings it in with
 `scripts/design_import.py stage --from PATH`: it is copied into

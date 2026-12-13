@@ -1865,6 +1865,7 @@ class WorkflowTest(unittest.TestCase):
         server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
+        self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         # The wizard insists on https; a local test server is set straight in the profile.
         prof = json.loads((self.root / "profile.json").read_text(encoding="utf-8"))
@@ -2196,6 +2197,256 @@ class WorkflowTest(unittest.TestCase):
         self.prompt(f"revoke {item}")
         self.assertEqual(self.cli("link-draft", item, "pg_other").returncode, 3)
 
+
+    # ---------------------------------------------------------- D10 voiceover and captions
+    @staticmethod
+    def voice_mod():
+        sys.path.insert(0, str(SCRIPTS))
+        import voice
+        return voice
+
+    def fake_kokoro(self):
+        """A stand-in for the free voice's own Python: writes a tone per line, about 0.3 s a word."""
+        folder = pathlib.Path(self.tmp.name) / "kokoro"
+        folder.mkdir(exist_ok=True)
+        for name in self.voice_mod().MODEL_FILES:
+            (folder / name).write_bytes(b"model")
+        fake = folder / "python"
+        fake.write_text(f"#!{sys.executable}\n" + r"""
+import json, math, pathlib, struct, sys, wave
+argv = sys.argv[1:]
+if "--list" in argv:
+    print(json.dumps(["af_heart", "am_test"])); sys.exit(0)
+out = pathlib.Path(argv[argv.index("--out") + 1]); out.mkdir(parents=True, exist_ok=True)
+made = []
+for i, line in enumerate(json.loads(sys.stdin.read())):
+    n = int(24000 * (0.3 * len(line.split()) + 0.2))
+    with wave.open(str(out / f"{i:03d}.wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
+        w.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(k / 12.0))) for k in range(n)))
+    made.append({"file": f"{i:03d}.wav", "seconds": n / 24000})
+print(json.dumps(made))
+""", encoding="utf-8")
+        fake.chmod(0o755)
+        return fake, folder
+
+    def voiced_carousel(self, post=CLEAN_POST, install=True):
+        self.assertEqual(self.wizard("narration", "--on").returncode, 0)
+        if install:
+            fake, folder = self.fake_kokoro()
+            prof = json.loads((self.root / "profile.json").read_text(encoding="utf-8"))
+            prof["narration"].update({"python": str(fake), "model_dir": str(folder)})
+            (self.root / "profile.json").write_text(json.dumps(prof), encoding="utf-8")
+        item = self.new_item(type_="carousel", slot="anchor")
+        self.fill(item, post=post)
+        return item
+
+    def test_d10_script_is_only_the_approved_post_text(self):
+        voice = self.voice_mod()
+        lines = voice.sentences("• First point here.\n→ Second one. Third one!\n\nSee https://example.com/x\n"
+                                "#AI #Teams\n- Last line?")
+        self.assertEqual(lines, ["First point here.", "Second one.", "Third one!", "Last line?"])
+        item = self.new_item(type_="carousel", slot="anchor")
+        self.fill(item)
+        sc = voice.script(self.root, item)
+        self.assertEqual(sc["source"], "post")
+        self.assertEqual(sc["lines"], voice.sentences(CLEAN_POST))
+        self.assertFalse(any("#" in ln or "http" in ln for ln in sc["lines"]))
+        path = self.item_path(item)
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text + "\n## Voiceover\n\nThey have a playbook problem.\n", encoding="utf-8")
+        self.assertEqual(voice.script(self.root, item)["lines"], ["They have a playbook problem."])
+        path.write_text(text + "\n## Voiceover\n\nAI will replace your whole team.\n", encoding="utf-8")
+        with self.assertRaises(voice.VoiceError) as err:
+            voice.script(self.root, item)
+        self.assertIn("not in the post", str(err.exception))
+
+    def test_d10_caption_timing(self):
+        m = self.motion_mod()
+        groups, where = m.group_lines([3.0, 2.0, 4.0, 3.0, 1.0, 2.0], 3)
+        self.assertEqual(where, sorted(where))                  # lines keep their reading order
+        self.assertEqual(sum(len(g) for g in groups), 6)
+        plan = m.voiced_plan(groups, "steady")
+        for k, g in enumerate(groups):                          # every slide holds until its lines are read
+            if g:
+                self.assertGreaterEqual(plan["holds"][k], sum(g) + m.VOICE_GAP * (len(g) - 1))
+        lim = m.limits()["voiced"]
+        self.assertTrue(lim["min_seconds"] <= plan["seconds"] <= lim["max_seconds"])
+        with self.assertRaises(m.MotionError):
+            m.voiced_plan([[40.0], [40.0], [20.0]], "steady")   # too long: pick fewer lines
+        long_line = "Before anything goes to a customer, I double-check every claim the draft makes against its source."
+        caps = m.captions([(1.0, 6.0, "A short line."), (8.0, 5.0, long_line)])
+        self.assertEqual(caps[0], (1.0, 7.0, "A short line."))
+        self.assertTrue(all(len(c[2]) <= m.CAPTION_CHARS for c in caps))
+        self.assertEqual(" ".join(c[2] for c in caps[1:]), long_line)
+        self.assertAlmostEqual(caps[1][0], 8.0)
+        self.assertAlmostEqual(caps[-1][1], 13.0, places=2)     # chunks share the line's time, end to end
+        for a, b in zip(caps[1:], caps[2:]):
+            self.assertAlmostEqual(a[1], b[0], places=3)
+        srt = m.srt(caps)
+        self.assertTrue(srt.startswith("1\n00:00:01,000 --> 00:00:07,000\nA short line.\n"))
+        self.assertIn("00:00:08,000 --> ", srt)
+        facts = {"file": "x.mp4", "codec": "h264", "pix_fmt": "yuv420p", "width": 1080, "height": 1350,
+                 "fps": 30.0, "seconds": 30.0, "bytes": 200000, "audio": False}
+        self.assertIn("no sound track", " ".join(m.check(facts, kind="voiced")["issues"]))
+        self.assertTrue(m.check({**facts, "audio": True}, kind="voiced")["pass"])
+
+    def test_d10_voiced_slide_video_reads_the_post_with_captions(self):
+        self.need_ffmpeg()
+        voice = self.voice_mod()
+        item = self.voiced_carousel()
+        out, out_dir = self.render(self.CAROUSEL, "--motion", "--item", item)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("voiceover", out.stdout)
+        report = json.loads((out_dir / "deck-slides.json").read_text(encoding="utf-8"))
+        self.assertTrue(report["pass"], report)
+        self.assertTrue(report["facts"]["audio"])
+        self.assertEqual(report["facts"]["audio_codec"], "aac")
+        self.assertEqual(report["voiceover"]["lines"], voice.sentences(CLEAN_POST))
+        self.assertEqual(report["voiceover"]["tool"], "kokoro")
+        lim = self.motion_mod().limits()["voiced"]
+        self.assertTrue(lim["min_seconds"] - 0.1 <= report["facts"]["seconds"] <= lim["max_seconds"] + 0.1)
+        srt = (out_dir / "deck-slides.srt").read_text(encoding="utf-8")
+        self.assertTrue(srt.startswith("1\n00:00:00,350 --> "))      # the cover's first line, after a beat
+        self.assertIn("Most teams don't have a tooling problem.", srt)
+        self.assertNotIn("#", srt)
+        # attach, review, and the pack shows what the video says
+        self.wizard("connectors", "--scheduler", "publora", "--scraper", "none")
+        self.assertEqual(self.wizard("choices", "--stops", "plan,final", "--publish", "auto").returncode, 0)
+        self.write_plan()
+        self.prompt(f"approve plan {WEEK}")
+        video = out_dir / "deck-slides.mp4"
+        for step in (("set-status", item, "drafted"), ("set-video", item, str(video)),
+                     ("write-review", item, "--verdict", "pass", "--note", "ok"), ("set-status", item, "reviewed")):
+            res = self.cli(*step)
+            self.assertEqual(res.returncode, 0, res.stderr)
+        pack = self.cli("review-pack", "--week", WEEK)
+        self.assertIn("It reads these lines from the post aloud", pack.stdout)
+        self.assertIn("> They have a playbook problem.", pack.stdout)
+        # the post changes after the video was made: the video can't be approved with it
+        path = self.item_path(item)
+        path.write_text(path.read_text(encoding="utf-8").replace("They have a playbook problem.",
+                                                                 "They have a process problem."), encoding="utf-8")
+        for step in (("write-review", item, "--verdict", "pass", "--note", "ok"),):
+            res = self.cli(*step)
+            self.assertEqual(res.returncode, 0, res.stderr)
+        note = self.prompt(f"approve {item}")
+        self.assertIn("NOT recorded", note)
+        self.assertIn("voiceover no longer matches", note)
+
+    def test_d10_without_the_free_voice_the_video_is_silent(self):
+        self.need_ffmpeg()
+        item = self.voiced_carousel(install=False)
+        out, out_dir = self.render(self.CAROUSEL, "--motion", "--item", item)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        report = json.loads((out_dir / "deck-slides.json").read_text(encoding="utf-8"))
+        self.assertTrue(report["pass"])
+        self.assertFalse(report["facts"]["audio"])
+        self.assertIn("narration --install", report["voiceover_skipped"])
+        self.assertFalse((out_dir / "deck-slides.srt").exists())
+        self.assertIn("WARN", self.wizard("narration", "--check").stdout)
+        # a voiceover line that isn't the post's words stops the video
+        path = self.item_path(item)
+        path.write_text(path.read_text(encoding="utf-8") + "\n## Voiceover\n\nBuy now.\n", encoding="utf-8")
+        out, out_dir = self.render(self.CAROUSEL, "--motion", "--item", item)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("not in the post", out.stdout)
+
+    def test_d10_paid_voice_needs_the_owners_approval_for_each_video(self):
+        import http.server
+        import threading
+        from unittest import mock
+        voice = self.voice_mod()
+        calls = []
+
+        class Speech(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                calls.append((self.path, self.headers.get("Authorization"), body["input"]))
+                import io
+                import wave
+                buf = io.BytesIO()
+                with wave.open(buf, "wb") as w:
+                    w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
+                    w.writeframes(b"\x00\x10" * 12000)
+                data = buf.getvalue()
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/wav")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *a):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Speech)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        out = self.wizard("narration", "--on", "--tool", "api", "--base-url", "http://insecure.example.com",
+                          "--model", "tts-x", "--api-voice", "alloy")
+        self.assertEqual(out.returncode, 2)                      # the key never goes out in the clear
+        out = self.wizard("narration", "--on", "--tool", "api", "--base-url", "https://api.example.com/v1",
+                          "--model", "tts-x", "--api-voice", "alloy", "--cost-note", "charged per character")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("approve voice", out.stdout)
+        prof = json.loads((self.root / "profile.json").read_text(encoding="utf-8"))
+        prof["narration"]["api"]["base_url"] = f"http://127.0.0.1:{server.server_port}/v1"
+        (self.root / "profile.json").write_text(json.dumps(prof), encoding="utf-8")
+        item = self.new_item(type_="carousel", slot="anchor")
+        self.fill(item)
+        lines = voice.script(self.root, item)["lines"]
+        env = {"LINKEDIN_VOICE_API_KEY": "test-key", "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost"}
+        work = pathlib.Path(self.tmp.name) / "work"
+        with mock.patch.dict(os.environ, env):
+            with self.assertRaises(voice.VoiceError) as err:      # no approved request: nothing is called
+                voice.synth(self.root, lines, work, item)
+            self.assertIn("voice.py request", str(err.exception))
+            self.assertEqual(calls, [])
+            res = run("voice.py", "request", "--item", item, env=self.env)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("charged per character", res.stdout)
+            req_id = re.search(r"approve voice (vo-[0-9a-f]{10})", res.stdout).group(1)
+            with mock.patch.dict(os.environ, {"LINKEDIN_RUN_MODE": "scheduled"}):
+                with self.assertRaises(voice.VoiceError):      # scheduled runs never use the paid voice
+                    voice.synth(self.root, lines, work, item)
+            note = self.prompt(f"approve voice {req_id}")
+            self.assertIn("Recorded", note)
+            self.assertIn("charged per character", note)
+            clips = voice.synth(self.root, lines, work, item)
+            self.assertEqual(len(clips), len(lines))
+            self.assertEqual([c[2] for c in calls], lines)
+            self.assertTrue(all(c[0] == "/v1/audio/speech" and c[1] == "Bearer test-key" for c in calls))
+            with self.assertRaises(voice.VoiceError):          # one approval, one video
+                voice.synth(self.root, lines, work, item)
+            res = run("voice.py", "request", "--item", item, env=self.env)
+            again = re.search(r"approve voice (vo-[0-9a-f]{10})", res.stdout).group(1)
+            self.prompt(f"approve voice {again}")
+            self.prompt(f"revoke voice {again}")
+            with self.assertRaises(voice.VoiceError):          # withdrawn before use
+                voice.synth(self.root, lines, work, item)
+        self.assertEqual(run("voice.py", "request", "--item", item,
+                             env={**self.env, "LINKEDIN_RUN_MODE": "scheduled"}).returncode, 3)
+        self.assertIn("NOT recorded", self.prompt("approve voice vo-0000000000"))
+        status = json.loads(run("voice.py", "status", "--json", env=self.env).stdout)
+        used = {r["id"]: r["used"] for r in status["requests"]}
+        self.assertEqual(used, {req_id: True, again: False})
+        self.assertNotIn("test-key", (self.root / "profile.json").read_text(encoding="utf-8"))
+
+    def test_d10_voice_guard_blocks_paid_voice_calls(self):
+        for tool in ("mcp__vidIQ__vidiq_voiceover_generate", "mcp__voices__text_to_speech",
+                     "mcp__studio__generate_speech"):
+            decision, reason = self.image_guard(tool)
+            self.assertEqual(decision, "deny", tool)
+            self.assertIn("approve voice", reason)
+        for cmd in ("curl -s https://api.openai.com/v1/audio/speech -d '{}'",
+                    "curl https://api.elevenlabs.io/v1/text-to-speech/abc"):
+            decision, reason = self.image_guard("Bash", {"command": cmd})
+            self.assertEqual(decision, "deny", cmd)
+            self.assertIn("voice APIs are blocked", reason)
+        own = f'python3 -I "{SCRIPTS}/voice.py" request --item X'
+        self.assertEqual(self.image_guard("Bash", {"command": own})[0], "pass")
+        self.assertEqual(self.image_guard("mcp__Notion__notion-search")[0], "pass")
 
 if __name__ == "__main__":
     unittest.main()

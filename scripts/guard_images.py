@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""PreToolUse hook: no picture is generated without the owner's approval.
+"""PreToolUse hook: no picture or paid voice is generated without the owner's approval.
 
 Image tools can cost money, so every generation needs an approved picture
 request (`images.py request`, then the owner types `approve images <REQ-ID>`).
+Voice tools can too: the workflow's voiceover uses the voice picked with
+/setup narration, and a paid one needs `approve voice <REQ-ID>` (voice.py).
 
   connector generate tools (Canva, Figma, any other image-generating MCP tool)
       denied in scheduled runs; denied unless the tool belongs to the image tool
@@ -12,7 +14,11 @@ request (`images.py request`, then the owner types `approve images <REQ-ID>`).
   Bash
       a direct call to an image API (images/generations endpoints and known
       image services) is denied unless it is the plugin's own images.py, which
-      checks the approval itself
+      checks the approval itself; a direct call to a text-to-speech API is denied
+      the same way unless it is the plugin's own voice.py or render.py
+  connector voice tools (text-to-speech, voiceover generate)
+      denied: the workflow reads the approved post with the free local voice, or
+      with the API voice after the owner's approve voice line
 
 The existing approval gate for publishing is unchanged. On any error reading
 the state the hook denies (fails closed), because a wrong allow may cost money.
@@ -36,8 +42,14 @@ FAMILIES = {"canva": re.compile(r"canva", re.I), "figma": re.compile(r"figma", r
 RAW_API = re.compile(r"/images/(?:generations|edits|variations)\b|/v\d+(?:beta)?/images/|"
                      r"imagen-[\w.-]*:predict|api\.stability\.ai|api\.bfl\.(?:ml|ai)|api\.ideogram\.ai|"
                      r"cloud\.leonardo\.ai|api\.runware\.ai|external\.api\.recraft\.ai", re.I)
-OWN_SCRIPT = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + re.escape(str(wf_state.plugin_root())) +
-                        r"/scripts/images\.py[\"']?")
+RAW_VOICE = re.compile(r"/audio/speech\b|api\.elevenlabs\.io|texttospeech\.googleapis\.com|api\.play\.ht|"
+                       r"api\.cartesia\.ai|api\.murf\.ai|tts\.speech\.microsoft\.com|polly\.[\w.-]*amazonaws", re.I)
+VOICE_TOOL = re.compile(r"text[-_]?to[-_]?speech|voiceover[-_]?generat|generate[-_]?(?:speech|voice)|"
+                        r"(?:^|__|_)tts(?:_|$)", re.I)
+_ROOT = re.escape(str(wf_state.plugin_root()))
+OWN_SCRIPT = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + _ROOT + r"/scripts/images\.py[\"']?")
+OWN_VOICE = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + _ROOT +
+                       r"/(?:scripts/voice\.py|skills/visual-engine/scripts/render\.py)[\"']?")
 
 
 def decide(decision: str, reason: str) -> None:
@@ -83,6 +95,20 @@ def check_bash(cmd: str) -> None:
     if RAW_API.search(rest):
         decide("deny", "Direct calls to image APIs are blocked: they may cost money. Use "
                        "images.py request and generate, which wait for the owner's approval.")
+        return
+    if RAW_VOICE.search(OWN_VOICE.sub(" ", cmd)):
+        decide("deny", "Direct calls to voice APIs are blocked: they may cost money. The voiceover "
+                       "uses the voice picked with /setup narration; a paid one needs voice.py request "
+                       "and the owner's approve voice line.")
+
+
+def check_voice_tool() -> None:
+    if wf_state.scheduled_run():
+        decide("deny", "Scheduled runs use the free local voice only.")
+        return
+    decide("deny", "Voice tools may cost money. The voiceover reads the approved post with the voice "
+                   "picked in /setup narration (free by default); a paid voice needs the owner's "
+                   "approve voice line for each video.")
 
 
 def main() -> int:
@@ -97,6 +123,8 @@ def main() -> int:
             check_bash(str(tool_input.get("command", "")))
         elif tool.startswith("mcp__") and GENERATE_TOOL.search(tool):
             check_mcp(wf_state.state_dir(data.get("cwd")), tool)
+        elif tool.startswith("mcp__") and VOICE_TOOL.search(tool):
+            check_voice_tool()
     except Exception as exc:  # noqa: BLE001 - fail closed: a wrong allow may cost money
         decide("deny", f"The picture guard couldn't check this call ({exc}), so it is blocked.")
     return 0

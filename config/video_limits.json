@@ -1,5 +1,5 @@
 {
-  "_note": "One place for every video limit. linkedin: what LinkedIn accepts for an uploaded video, from its help pages when this file was written; check them again before relying on them. loop: the plugin's own range for motion loops. slides: the plugin's own range for carousel slide videos.",
+  "_note": "One place for every video limit. linkedin: what LinkedIn accepts for an uploaded video, from its help pages when this file was written; check them again before relying on them. loop: the plugin's own range for motion loops. slides: the plugin's own range for carousel slide videos. voiced: the range for a slide video with a voiceover, which runs as long as the reading needs.",
   "linkedin": {
     "min_seconds": 3,
     "max_seconds": 900,
@@ -21,6 +21,11 @@
   "slides": {
     "min_seconds": 20,
     "max_seconds": 45,
+    "fps": 30
+  },
+  "voiced": {
+    "min_seconds": 20,
+    "max_seconds": 90,
     "fps": 30
   }
 }

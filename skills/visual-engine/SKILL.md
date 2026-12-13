@@ -83,7 +83,7 @@ kit, the templates, the guide and the logo beside it.
 ## Render
 
 ```bash
-python3 -I scripts/render.py <spec.json> <out_dir> [--name slug] [--brand brand.json] [--state linkedin-state] [--motion | --no-motion] [--seconds N]
+python3 -I scripts/render.py <spec.json> <out_dir> [--name slug] [--brand brand.json] [--state linkedin-state] [--motion | --no-motion] [--seconds N] [--item ID] [--voiceover | --no-voiceover]
 ```
 
 Output in `out_dir`:
@@ -96,7 +96,7 @@ Exit codes: 0 when every check passes, 1 when a QA check fails, 2 when the rende
 ## Motion loops
 
 For a single image, when `motion.on` is true in `profile.json` (the default), the render also writes:
-- `<slug>.mp4`: a loop (default 8 seconds, 30 frames a second, 1080 x 1350, H.264, no sound) that opens on the finished image, clears the elements back to the backdrop, brings them in one after another top to bottom, and holds the finished image to the end, so the loop has no jump. The running header and footer stay put. A tall element (a scene or picture) is wiped in from the top; a row of icon and label lifts in, left to right.
+- `<slug>.mp4`: a loop (default 8 seconds, 30 frames a second, 1080 x 1350, H.264, silent unless a voiceover is on) that opens on the finished image, clears the elements back to the backdrop, brings them in one after another top to bottom, and holds the finished image to the end, so the loop has no jump. The running header and footer stay put. A tall element (a scene or picture) is wiped in from the top; a row of icon and label lifts in, left to right.
 - `<slug>-poster.png`: the finished image, which is also the loop's first frame.
 - `<slug>-motion.json`: the video check, or why the loop was skipped.
 
@@ -112,6 +112,16 @@ For a carousel with motion on, the render also writes:
 - `<slug>-slides.json`: the video check, the pace, the seconds per page and the end slide, or why it was skipped.
 
 The length follows the pace (seconds per page from `motion.pace`) and is stretched or squeezed into the slides range in `config/video_limits.json`; `--seconds N` asks for a length inside it. A deck too long to give each page its time at that range stops with exit 1 and says so. The PDF carousel is always made too.
+
+## Voiceover and captions
+
+With `narration.on` in `profile.json` (off by default) and `--item ID`, the slide video reads the item's approved words aloud: the sentences of `## Post` (links, hashtag lines and list marks dropped), or only the lines in `## Voiceover` when that section is there, each of which must appear in the post. `--voiceover` or `--no-voiceover` overrides the profile for one render.
+
+- Each slide holds until its lines are read, so the length follows the speech, inside the `voiced` range in `config/video_limits.json` (20 to 90 seconds). Too long stops with exit 1: list fewer lines in `## Voiceover`.
+- Captions are burned in above the progress marker, in short balanced lines, and written to `<slug>-slides.srt`. `narration.captions: false` leaves them off the picture; the SRT is still written.
+- The sound is AAC in the same MP4, and the check requires it. `<slug>-slides.json` records the lines, the voice and the tool.
+- The free voice is Kokoro, run by `scripts/tts_kokoro.py` in its own Python under `<state>/models/kokoro/` (`/setup narration --install`). When it isn't installed the video is made silent and the report says how to install. A paid voice runs only on an approved request (`approve voice <REQ-ID>`), never in scheduled runs.
+- If the post changes after the video is made, `set-video` and the approval refuse the old video: render it again.
 
 ## How it draws
 

@@ -116,6 +116,14 @@ PROFILE_DEFAULTS = {
     # Motion loops for single images (MP4 made with ffmpeg, which is free). On by
     # default; `/setup motion --off` keeps visuals as stills.
     "motion": {"on": True},
+    # Voiceover for slide videos: the approved post text read aloud, with burned-in
+    # captions and an SRT file. Off until /setup narration turns it on. kokoro is a
+    # free voice on the owner's computer (one-time install); api may cost money, so
+    # each video needs the owner's typed `approve voice <REQ-ID>` and scheduled runs
+    # never use it. Not "voice", which is the writing-voice profile above.
+    "narration": {"on": False, "tool": "kokoro", "voice": "af_heart", "speed": 1.0, "lang": "en-us",
+                  "captions": True, "python": "", "model_dir": "", "cost_note": "",
+                  "api": {"base_url": "", "model": "", "voice": "", "key_env": "LINKEDIN_VOICE_API_KEY"}},
     "routines": [],
     "setup": {},
     "rules": {

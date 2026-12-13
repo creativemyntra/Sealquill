@@ -79,6 +79,13 @@ For each item at `drafted` whose plan slot names a visual:
    post the carousel, attach the video with
    `state_cli.py set-video <ID> <slug>-slides.mp4` before review (it reads the
    check beside the file); the owner's approval then covers that video.
+   When narration is on (`setup_wizard.py narration --check`), pass
+   `--item <ID>` so the slide video reads the post aloud with captions. Never
+   write a script of your own: to shorten it, add a `## Voiceover` section
+   whose lines are copied from the post. If the voice isn't installed, the
+   video is made silent; tell the owner the install line once. A paid voice
+   needs the owner's `approve voice <REQ-ID>` first (`scripts/voice.py request
+   --item <ID>` prints it), and scheduled runs never use one.
 3. If the owner has third-party references, run
    `python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/brand_kit.py" similar --image <png>` on each page.
    Exit 1 means it is too close to someone else's design: change the spacing,

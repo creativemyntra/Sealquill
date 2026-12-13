@@ -19,11 +19,17 @@ cover again when there is no closing page). A thin marker along the bottom edge 
 how far through the video the viewer is. The length is fitted to the slides-range in
 config/video_limits.json.
 
+Voiceover (when render.py is given an item and narration is on): each spoken line is
+placed on a slide in reading order, every slide holds until its lines have been read,
+and the sound track, burned-in captions (the same words) and an SRT file are made to
+the same timing. A voiced video's length is held to the voiced range instead.
+
 Usage:
-  python3 -I motion.py check <file.mp4> [--loop | --slides]   check any video against the limits
+  python3 -I motion.py check <file.mp4> [--loop | --slides | --voiced]   check a video against the limits
   python3 -I motion.py limits                                 print the limits in use
 Loops and slide videos are made by render.py (--motion), which has the stills and backdrops.
 """
+import bisect
 import json
 import math
 import os
@@ -31,6 +37,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import wave
 
 HERE = pathlib.Path(__file__).resolve().parent
 LIMITS_FILE = HERE.parents[2] / "config" / "video_limits.json"
@@ -285,15 +292,18 @@ class Loop:
         encode(self.frames(), self.full.size, self.fps, out, crf)
 
 
-def encode(frames, size, fps, out, crf=CRF_STEPS[0]):
-    """Pipe rgb24 frames (bytes) to ffmpeg: H.264, yuv420p, no sound, fast start."""
+def encode(frames, size, fps, out, crf=CRF_STEPS[0], audio=None):
+    """Pipe rgb24 frames (bytes) to ffmpeg: H.264, yuv420p, fast start; AAC sound from
+    `audio` (a WAV of the same length) when given, else no sound."""
     ff = ffmpeg_path()
     if not ff:
         raise MotionError("ffmpeg is not installed. " + INSTALL_HINT)
     w, h = size
     cmd = [ff, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}",
-           "-r", str(fps), "-i", "-", "-an", "-c:v", "libx264", "-preset", "medium",
-           "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
+           "-r", str(fps), "-i", "-"]
+    cmd += ["-i", str(audio), "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "128k"] if audio else ["-an"]
+    cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-pix_fmt", "yuv420p",
+            "-movflags", "+faststart", str(out)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         for data in frames:
@@ -338,32 +348,198 @@ def slide_plan(n, pace="steady", seconds=None, lim=None):
             "seconds": round(each * n + END_HOLD, 3)}
 
 
+VOICE_LEAD = 0.35     # seconds on a settled page before its first line is read
+VOICE_GAP = 0.25      # seconds of quiet between lines
+VOICE_TAIL = 0.6      # seconds after a page's last line before the next swipe
+CAPTION_CHARS = 64    # longest caption chunk, in characters
+
+
+def group_lines(durations, n):
+    """Place spoken lines on n slides in reading order, in proportion to where each line
+    falls in the whole reading. Returns (groups, where): groups[k] lists the seconds of
+    the lines on slide k, where[j] is the slide of line j."""
+    total = float(sum(durations)) or 1.0
+    groups, where, before = [[] for _ in range(n)], [], 0.0
+    last = 0
+    for d in durations:
+        k = max(last, min(n - 1, int((before + d / 2) / total * n)))
+        groups[k].append(d)
+        where.append(k)
+        last, before = k, before + d
+    return groups, where
+
+
+def voiced_plan(groups, pace="steady", lim=None):
+    """How long each slide holds when its lines are read aloud, held to the voiced range.
+
+    groups[k]: the seconds of each line on slide k (the end slide is the last). Returns the
+    per-slide holds, each line's (slide, offset) and the total."""
+    if pace not in PACES:
+        raise MotionError(f"pace must be one of {', '.join(PACES)}")
+    n = len(groups)
+    if n < 2:
+        raise MotionError("a slide video needs at least two slides")
+    rng = (lim or limits())["voiced"]
+    lo, hi = rng["min_seconds"], rng["max_seconds"]
+    floor = PACES[pace]["enter"] + SWIPE + 1.2
+    holds, lines = [], []
+    for k, g in enumerate(groups):
+        lead = (SWIPE if k else 0.0) + VOICE_LEAD
+        if g:
+            at = lead
+            for d in g:
+                lines.append((k, round(at, 3)))
+                at += d + VOICE_GAP
+            holds.append(max(floor, lead + sum(g) + VOICE_GAP * (len(g) - 1) + VOICE_TAIL))
+        else:
+            holds.append(PACES[pace]["slide"])
+    total = sum(holds) + END_HOLD
+    if total > hi + 1e-6:
+        raise MotionError(f"the voiceover needs about {int(round(total))} seconds and a voiced slide video "
+                          f"runs at most {hi}; list fewer lines in the item's Voiceover section")
+    if total < lo:
+        holds[-1] += lo - total
+    return {"slides": n, "holds": [round(h, 3) for h in holds], "lines": lines, "swipe": SWIPE,
+            "end_hold": END_HOLD, "seconds": round(sum(holds) + END_HOLD, 3)}
+
+
+def caption_chunks(line, limit=CAPTION_CHARS):
+    """Split a spoken line into caption chunks of at most `limit` characters, at word breaks."""
+    if len(line) <= limit:
+        return [line]
+    parts = max(2, -(-len(line) // limit))
+    target = len(line) / parts
+    out, cur = [], []
+    for w in line.split():
+        if cur and (len(" ".join(cur + [w])) > limit or
+                    (len(" ".join(cur)) >= target and len(out) < parts - 1)):
+            out.append(" ".join(cur))
+            cur = []
+        cur.append(w)
+    if cur:
+        out.append(" ".join(cur))
+    return out
+
+
+def captions(timed):
+    """timed: [(start, seconds, line)]. Returns [(start, end, text)], each chunk's share of
+    the line's time in proportion to its length."""
+    out = []
+    for start, secs, line in timed:
+        parts = caption_chunks(line)
+        total = sum(len(p) for p in parts) or 1
+        t = start
+        for part in parts:
+            d = secs * len(part) / total
+            out.append((round(t, 3), round(t + d, 3), part))
+            t += d
+    return out
+
+
+def srt(caps):
+    """SubRip text for captions [(start, end, text)]."""
+    def ts(t):
+        ms = int(round(t * 1000))
+        h, ms = divmod(ms, 3600000)
+        m, ms = divmod(ms, 60000)
+        sec, ms = divmod(ms, 1000)
+        return f"{h:02d}:{m:02d}:{sec:02d},{ms:03d}"
+    return "\n".join(f"{i}\n{ts(a)} --> {ts(b)}\n{text}\n" for i, (a, b, text) in enumerate(caps, 1))
+
+
+def _read_wav(path):
+    """(rate, mono 16-bit PCM bytes)."""
+    with wave.open(str(path), "rb") as w:
+        rate, ch, width = w.getframerate(), w.getnchannels(), w.getsampwidth()
+        data = w.readframes(w.getnframes())
+    if width != 2 or ch not in (1, 2):
+        raise MotionError(f"{os.path.basename(str(path))}: expected 16-bit mono or stereo audio")
+    if ch == 2:
+        import array
+        a = array.array("h", data)
+        data = array.array("h", ((a[i] + a[i + 1]) // 2 for i in range(0, len(a) - 1, 2))).tobytes()
+    return rate, data
+
+
+def _resample(path, rate):
+    ff = ffmpeg_path()
+    if not ff:
+        raise MotionError("ffmpeg is not installed. " + INSTALL_HINT)
+    out = str(path) + f".{rate}.wav"
+    subprocess.run([ff, "-v", "error", "-y", "-i", str(path), "-ac", "1", "-ar", str(rate),
+                    "-sample_fmt", "s16", out], check=True, timeout=120)
+    return out
+
+
+def audio_track(clips, seconds, out):
+    """clips: [(start_seconds, wav_path)]. Writes one mono 16-bit WAV of exactly `seconds`."""
+    rate, pcm = None, []
+    for start, path in clips:
+        r, data = _read_wav(path)
+        if rate is None:
+            rate = r
+        elif r != rate:
+            r, data = _read_wav(_resample(path, rate))
+        pcm.append((start, data))
+    rate = rate or 24000
+    buf = bytearray(int(round(seconds * rate)) * 2)
+    for start, data in pcm:
+        at = int(round(start * rate)) * 2
+        end = min(len(buf), at + len(data))
+        if at < end:
+            buf[at:end] = data[:end - at]
+    with wave.open(str(out), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(buf))
+
+
+def _balanced(text, width, room):
+    """One line if it fits, else the two-line split with the most even widths that fits; None if
+    no split fits (the caller tries a smaller font)."""
+    if width(text) <= room:
+        return [text]
+    words = text.split()
+    best = None
+    for i in range(1, len(words)):
+        a, b = " ".join(words[:i]), " ".join(words[i:])
+        wa, wb = width(a), width(b)
+        if wa <= room and wb <= room and (best is None or max(wa, wb) < best[0]):
+            best = (max(wa, wb), [a, b])
+    return best[1] if best else None
+
+
 class SlideVideo:
     """Draws a slide video from each page's still and backdrop.
 
     pages: list of (still, backdrop, marker) where marker is {"fill": colour, "track": colour}
     for the progress marker on that page. The last page is the end slide."""
 
-    def __init__(self, pages, fps, pace="steady", seconds=None, margin=88, lim=None):
+    def __init__(self, pages, fps, pace="steady", seconds=None, margin=88, lim=None, plan=None,
+                 caps=None, caption_font=None):
         from PIL import Image  # noqa: F401  (fail early without Pillow)
         self.fps, self.pace, self.margin = fps, pace, margin
-        self.t = slide_plan(len(pages), pace, seconds, lim)
+        self.t = plan or slide_plan(len(pages), pace, seconds, lim)
+        self.caps, self.caption_font, self._cap_cache = caps or [], caption_font, {}
         self.scenes = [Scene(full, base, fps, pace) for full, base, _ in pages]
         self.markers = [m for _, _, m in pages]
         sizes = {sc.full.size for sc in self.scenes}
         if len(sizes) != 1:
             raise MotionError("every page of a slide video must be the same size")
         self.size = sizes.pop()
-        self.each = int(round(self.t["each"] * fps))
+        holds = self.t.get("holds") or [self.t["each"]] * len(pages)
+        self.base = [int(round(h * fps)) for h in holds]   # frames per slide, end hold aside
         self.swipe = max(2, int(round(self.t["swipe"] * fps)))
         self.lead = int(round(0.2 * fps))   # a beat on the empty page before its elements come in
-        for sc in self.scenes:
-            if self.swipe + self.lead + sc.settled > self.each - int(round(1.0 * fps)):
+        for sc, each in zip(self.scenes, self.base):
+            if self.swipe + self.lead + sc.settled > each - int(round(1.0 * fps)):
                 # squeeze the entrances so the finished page still holds for a second
-                room = max(2, self.each - self.swipe - self.lead - int(round(1.0 * fps)) - sc.enter)
+                room = max(2, each - self.swipe - self.lead - int(round(1.0 * fps)) - sc.enter)
                 k = max(1, len(sc.moving) - 1)
                 sc.place([min(i * room // k, room) for i in range(len(sc.moving))])
-        self.frames_total = self.each * len(pages) + int(round(self.t["end_hold"] * fps))
+        self.starts = [sum(self.base[:k]) for k in range(len(pages))]
+        self.frames_total = sum(self.base) + int(round(self.t["end_hold"] * fps))
         self.t["frames"] = self.frames_total
         self.t["seconds"] = round(self.frames_total / fps, 3)
 
@@ -375,8 +551,8 @@ class SlideVideo:
 
     def frame(self, n):
         from PIL import Image
-        k = min(len(self.scenes) - 1, n // self.each)
-        i = n - k * self.each
+        k = bisect.bisect_right(self.starts, n) - 1
+        i = n - self.starts[k]
         cur = self._page(k, i)
         if k > 0 and i < self.swipe:
             e = ease((i + 1) / self.swipe, "cubic")
@@ -389,7 +565,49 @@ class SlideVideo:
         else:
             cur = cur.copy()
         self._marker(cur, k, n)
+        if self.caps:
+            self._caption(cur, n / self.fps)
         return cur
+
+    def line_starts(self):
+        """Each spoken line's start in seconds, from the plan's (slide, offset) and the frame grid."""
+        return [self.starts[k] / self.fps + off for k, off in self.t.get("lines", [])]
+
+    def _caption(self, img, t):
+        """The caption showing at t: light text on a dark rounded panel above the marker."""
+        text = next((c for a, b, c in self.caps if a <= t < b), None)
+        if not text:
+            return
+        if text not in self._cap_cache:
+            self._cap_cache[text] = self._caption_panel(text)
+        panel = self._cap_cache[text]
+        w, h = self.size
+        y = h - 20 - MARKER_H - 18 - panel.size[1]
+        img.paste(panel, ((w - panel.size[0]) // 2, y), panel)
+
+    def _caption_panel(self, text):
+        from PIL import Image, ImageDraw, ImageFont
+        w, _ = self.size
+        room = w - 2 * self.margin - 56
+        for size in (34, 30, 27, 24):
+            try:
+                fnt = ImageFont.truetype(self.caption_font, size) if self.caption_font else ImageFont.load_default()
+            except OSError:
+                fnt = ImageFont.load_default()
+            probe_d = ImageDraw.Draw(Image.new("L", (1, 1)))
+            lines = _balanced(text, lambda t: probe_d.textlength(t, font=fnt), room)
+            if lines:
+                break
+        lines = lines or [text]
+        lh = int(size * 1.3)
+        tw = int(max(probe_d.textlength(ln, font=fnt) for ln in lines))
+        pw, ph = tw + 56, lh * len(lines) + 28
+        panel = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
+        d = ImageDraw.Draw(panel)
+        d.rounded_rectangle([0, 0, pw - 1, ph - 1], radius=14, fill=(14, 15, 17, 218))
+        for j, ln in enumerate(lines):
+            d.text((pw // 2, 14 + j * lh + lh // 2), ln, font=fnt, fill=(250, 250, 247, 255), anchor="mm")
+        return panel
 
     def _marker(self, img, k, n):
         """Segments along the bottom edge, one per slide, filling as the video plays."""
@@ -408,7 +626,7 @@ class SlideVideo:
             if s < k:
                 fill = 1.0
             elif s == k:
-                fill = min(1.0, (n - k * self.each + 1) / self.each) if s < segs - 1 else 1.0
+                fill = min(1.0, (n - self.starts[k] + 1) / self.base[k]) if s < segs - 1 else 1.0
             else:
                 fill = 0.0
             if fill > 0:
@@ -418,24 +636,56 @@ class SlideVideo:
         for n in range(self.frames_total):
             yield self.frame(n).tobytes()
 
-    def write(self, out, crf=CRF_STEPS[0]):
-        encode(self.frames(), self.size, self.fps, out, crf)
+    def write(self, out, crf=CRF_STEPS[0], audio=None):
+        encode(self.frames(), self.size, self.fps, out, crf, audio)
 
 
-def make_slides(pages, out, pace="steady", seconds=None, fps=None, margin=88, limits_data=None):
-    """Write a slide video to out (an .mp4 path) and return its check result."""
+def make_slides(pages, out, pace="steady", seconds=None, fps=None, margin=88, limits_data=None, voice=None):
+    """Write a slide video to out (an .mp4 path) and return its check result.
+
+    voice (optional): {"lines": [text], "clips": [(wav_path, seconds)], "captions": bool,
+    "font": caption font file, "srt": path for the SubRip file}. With it, every slide holds
+    until its lines are read, and the video gets the sound track and captions."""
     lim = limits_data or limits()
-    fps = fps or lim["slides"]["fps"]
+    kind = "voiced" if voice else "slides"
+    fps = fps or lim[kind]["fps"]
     lin = lim["linkedin"]
     if not (lin["min_fps"] <= fps <= lin["max_fps"]):
         raise MotionError(f"frame rate must be {lin['min_fps']} to {lin['max_fps']}")
-    video = SlideVideo(pages, fps, pace, seconds, margin, lim)
-    for crf in CRF_STEPS:
-        video.write(out, crf)
-        if os.path.getsize(out) >= lin["min_bytes"]:
-            break
-    result = check(probe(out), lim, kind="slides")
-    result.update({"pace": pace, "slides": len(pages), "each_seconds": video.t["each"], "crf": crf})
+    audio, caps, extra = None, [], {}
+    if voice:
+        if seconds is not None:
+            raise MotionError("a voiced slide video runs as long as its reading; leave out --seconds")
+        if len(voice["lines"]) != len(voice["clips"]) or not voice["lines"]:
+            raise MotionError("the voiceover needs one sound clip per line")
+        groups, _ = group_lines([d for _, d in voice["clips"]], len(pages))
+        video = SlideVideo(pages, fps, pace, None, margin, lim, plan=voiced_plan(groups, pace, lim))
+        starts = video.line_starts()
+        caps = captions([(t, d, line) for t, (_, d), line in zip(starts, voice["clips"], voice["lines"])])
+        if voice.get("captions", True):
+            video.caps, video.caption_font = caps, voice.get("font")
+        audio = str(out) + ".voice.wav"
+        audio_track([(t, path) for t, (path, _) in zip(starts, voice["clips"])],
+                    video.frames_total / fps, audio)
+        if voice.get("srt"):
+            with open(voice["srt"], "w", encoding="utf-8") as fh:
+                fh.write(srt(caps))
+        extra = {"voiceover": {"lines": len(voice["lines"]), "captions": bool(voice.get("captions", True)),
+                               "srt": os.path.basename(voice["srt"]) if voice.get("srt") else ""}}
+    else:
+        video = SlideVideo(pages, fps, pace, seconds, margin, lim)
+    try:
+        for crf in CRF_STEPS:
+            video.write(out, crf, audio)
+            if os.path.getsize(out) >= lin["min_bytes"]:
+                break
+    finally:
+        if audio and os.path.exists(audio):
+            os.remove(audio)
+    result = check(probe(out), lim, kind=kind)
+    holds = video.t.get("holds")
+    result.update({"pace": pace, "slides": len(pages), "crf": crf, **extra,
+                   "each_seconds": video.t["each"] if not holds else round(sum(holds) / len(holds), 3)})
     return result
 
 
@@ -497,13 +747,16 @@ def probe(path):
             "pix_fmt": v.get("pix_fmt", ""), "width": int(v.get("width") or 0), "height": int(v.get("height") or 0),
             "fps": round(fps, 3), "seconds": round(float(fmt.get("duration") or 0), 3),
             "bytes": int(fmt.get("size") or 0),
-            "audio": any(s.get("codec_type") == "audio" for s in data.get("streams", []))}
+            "audio": any(s.get("codec_type") == "audio" for s in data.get("streams", [])),
+            "audio_codec": next((s.get("codec_name", "") for s in data.get("streams", [])
+                                 if s.get("codec_type") == "audio"), "")}
 
 
 def check(facts, lim=None, loop=False, kind=None):
     """Compare probed facts with the limits. Returns {pass, issues, facts}.
 
-    kind "loop" or "slides" also holds the length to that range (loop=True means "loop")."""
+    kind "loop", "slides" or "voiced" also holds the length to that range (loop=True means
+    "loop"); "voiced" also needs a sound track."""
     lim = lim or limits()
     kind = kind or ("loop" if loop else None)
     lin = lim["linkedin"]
@@ -528,6 +781,8 @@ def check(facts, lim=None, loop=False, kind=None):
             issues.append("width and height must be even")
     else:
         issues.append("no video stream")
+    if kind == "voiced" and not facts.get("audio"):
+        issues.append("no sound track; a voiced video needs one")
     return {"pass": not issues, "issues": issues, "facts": facts}
 
 
@@ -538,9 +793,10 @@ def main(argv):
         print(json.dumps(limits(), indent=2))
         return 0
     if len(argv) < 2:
-        raise SystemExit("usage: motion.py check <file.mp4> [--loop | --slides]")
+        raise SystemExit("usage: motion.py check <file.mp4> [--loop | --slides | --voiced]")
     try:
-        kind = "loop" if "--loop" in argv else "slides" if "--slides" in argv else None
+        kind = ("loop" if "--loop" in argv else "slides" if "--slides" in argv
+                else "voiced" if "--voiced" in argv else None)
         result = check(probe(argv[1]), kind=kind)
     except MotionError as exc:
         print(f"Check stopped: {exc}", file=sys.stderr)

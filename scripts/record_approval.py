@@ -16,6 +16,9 @@ Recognised lines (anywhere in the prompt, one per line, case-insensitive):
     approve images <REQ-ID>    a picture request from images.py request: up to its count
                                of pictures may be made with the image tool picked at setup
     revoke images <REQ-ID>     withdraw it (pictures not yet made are no longer allowed)
+    approve voice <REQ-ID>     a voice request from voice.py request: one voiced video with
+                               the paid voice picked at setup, for exactly those lines
+    revoke voice <REQ-ID>      withdraw it before it is used
     approve design-skill <ID>  a design skill staged by design_import.py stage: the
                                visual designer reads it from then on
     revoke design-skill <ID>   take it out of use (kept in brand/versions/)
@@ -39,13 +42,14 @@ import brand_kit  # noqa: E402
 import design_import  # noqa: E402
 import images  # noqa: E402
 import lint_content  # noqa: E402
+import voice  # noqa: E402
 import wf_state  # noqa: E402
 
 RULE_LINE = re.compile(r"^\s*/?rule\s+(dates|quantities|banned_phrases|em_dash|replace_people)\s+(on|off)\s*\.?\s*$",
                        re.I | re.M)
 GATE_LINE = re.compile(r"^\s*/?gate\s+(plan|draft|learnings|text)\s+(on|off)\s*\.?\s*$", re.I | re.M)
 HASHTAG_LINE = re.compile(r"^\s*/?hashtags\s+(\d{1,2})\s+(\d{1,2})\s*\.?\s*$", re.I | re.M)
-LINE = re.compile(r"^\s*/?(approve|revoke)\s+(plan\s+|drafts\s+|brand\s+|images\s+|design-skill\s+)?([A-Za-z0-9._-]+)\s*\.?\s*$", re.I | re.M)
+LINE = re.compile(r"^\s*/?(approve|revoke)\s+(plan\s+|drafts\s+|brand\s+|images\s+|voice\s+|design-skill\s+)?([A-Za-z0-9._-]+)\s*\.?\s*$", re.I | re.M)
 
 
 def review_ok(root: pathlib.Path, path: pathlib.Path, item_id: str, full_sha: str) -> tuple[bool, str]:
@@ -83,6 +87,9 @@ def approve_item(root: pathlib.Path, item_id: str, session: str) -> str:
         if not vpath or not vpath.is_file():
             return (f"NOT recorded for {path.stem}: its video {meta['video']} is missing. Render it again "
                     "or clear it with state_cli.py set-video --clear.")
+        why = voice.video_lines_problem(root, meta, body)
+        if why:
+            return f"NOT recorded for {path.stem}: {why}."
         video = {"video": meta["video"], "video_sha": wf_state.file_sha(vpath)}
     wf_state.append_approval(root, {"action": "approve", "kind": "item", "id": path.stem,
                                     "type": meta.get("type", "post"), "session": session, **hashes, **video})
@@ -200,6 +207,8 @@ def main() -> int:
             notes.append(brand_kit.apply(root, target, session))
         elif scope == "images":
             notes.append(images.approve(root, target, session))
+        elif scope == "voice":
+            notes.append(voice.approve(root, target, session))
         elif scope == "drafts":
             notes.append(approve_drafts(root, target, session))
         elif scope == "plan":

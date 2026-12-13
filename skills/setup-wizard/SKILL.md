@@ -369,6 +369,28 @@ python3 -I "$W" motion --on       # back on
 
 The loop's feel follows the brand's motion pace (`brand --motion-pace`).
 
+#### Voiceover
+
+Slide videos can read the post aloud with captions. It is off by default; ask
+if they want it. The free voice runs on their own computer and needs a
+one-time download of about 350 MB into the state folder, which `--install`
+does. That is an install on their computer, so run it only on their yes.
+
+```bash
+python3 -I "$W" narration --check
+python3 -I "$W" narration --on                 # free voice (Kokoro), af_heart
+python3 -I "$W" narration --install            # one time, on their yes
+python3 -I "$W" narration --voice am_michael --speed 1.0 --captions on
+python3 -I "$W" narration --off
+```
+
+A paid voice (`--tool api --base-url https://... --model M --api-voice V
+--key-env NAME --cost-note "..."`) is an OpenAI-compatible speech endpoint
+with their own key in the environment variable they name; the key is never
+saved. Every voiced video with it needs `approve voice <REQ-ID>` from them,
+and scheduled runs never use it. The script is always the approved post's
+own words.
+
 ### 13. routines
 
 Optional scheduled runs, each with what it does. See `docs/ROUTINES.md` for
