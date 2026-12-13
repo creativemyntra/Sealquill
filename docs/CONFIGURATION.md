@@ -51,6 +51,9 @@ linkedin-state/
 | `analytics.source`, `analytics.chrome` | `/setup chrome` | Where the weekly review gets your numbers: `chrome`, `paste` or `scraper` |
 | `workflow.gates.learnings` | you type `gate learnings on\|off` | Your OK before learnings become rules |
 | `workflow.gates.text` | fixed | Always on |
+| `images.tool` | `/setup images` | Where pictures come from: `none` (code scenes, free), `canva`, `figma` or `api` |
+| `images.cost_note` | `/setup images` | What the tool charges, in your words; shown on every picture request |
+| `images.api.base_url`, `model`, `size`, `key_env` | `/setup images --tool api` | An OpenAI-compatible images endpoint (https), the model, the picture size and the NAME of the environment variable that holds the key. The key itself is never saved |
 | `routines` | `/setup routines` | Which scheduled runs you chose |
 | `rules.<group>` | you type `rule <group> on\|off` | `dates`, `quantities`, `banned_phrases`, `em_dash`, `replace_people` |
 | `rules.hashtags` | you type `hashtags <min> <max>` | Allowed hashtag range |
@@ -151,6 +154,32 @@ making again (the copy check failed, or the profile changed since).
 third-party references. Agents can't edit these folders; `revoke brand <ID>`
 records that you withdrew a guide.
 
+## images/
+
+Pictures from the image tool you picked. Any tool but `none` may cost money,
+so each batch of pictures is a request you approve:
+
+1. The visual designer runs `scripts/images.py request --item ID --subject TEXT`
+   (one `--subject` per picture). It builds each prompt from your brand's
+   colours and `image_style`, always asking for no words or logos, and writes
+   `images/requests/<REQ-ID>.json` with the tool, the count and your cost note.
+2. You type `approve images <REQ-ID>`. The approval hook records it with a hash
+   of the request; changing the request afterwards voids it. `revoke images
+   <REQ-ID>` withdraws it.
+3. With Canva or Figma, each call to the connector's generate tool is counted
+   against the request by `guard_images.py`; the result is kept with
+   `images.py add --request REQ --file PICTURE`. With an API key,
+   `images.py generate --request REQ` makes the picture. A call that fails
+   after it is sent still counts, because the provider may have charged it.
+
+Kept pictures go in `images/cache/` (as PNG, named by their hash) and each one
+gets a line in `images/provenance.jsonl`: file, SHA-256, tool, model, request,
+item and prompt. The same prompt with the same API settings is served from the
+cache without a new call. The renderer copies the provenance into the QA
+report. `images.py status` shows what is approved and left; `images.py list`
+shows what was kept. Agents can't edit the requests, usage or provenance files.
+Scheduled runs never ask for or make pictures.
+
 ## Content rules
 
 On for every owner: AI-signature phrasing (`banned_phrases`), the blocked
@@ -174,6 +203,7 @@ switches and `extra_banned_phrases` above.
 | --- | --- | --- |
 | Publora | Schedules approved posts with one image | The publisher hands you the final text and image |
 | Apify (LinkedIn profile posts) | Pulls your posts for the voice profile; reactions, comments and reposts for the results review if you choose it | Paste posts in yourself; the review reads Chrome or takes pasted numbers |
+| Canva or Figma | Makes pictures for visuals, if you pick it at `/setup images` (each request needs your approval) | Code scenes, or your own image API key |
 | Claude in Chrome | The results review reads your own post analytics, impressions included, in your signed-in browser | Paste your numbers in |
 
 Impressions come only from Chrome or from you; the scraper and Publora don't
@@ -186,5 +216,6 @@ have them.
 | `LINKEDIN_STATE_DIR` | Where the state folder is |
 | `LINKEDIN_BRAND_FILE` | A brand file to use instead of `<state>/brand.json` |
 | `LINKEDIN_BRAND_PRESET` | The preset to use when there is no brand file (default `clean`) |
+| `LINKEDIN_IMAGE_API_KEY` | Your image API key, if you picked `api` (or the variable named at `/setup images`). Never stored by the plugin |
 | `LINKEDIN_SKILLS_DIR` | Where the health check looks for `linkedin-skills`, if it isn't found on its own |
 | `CLAUDE_PLUGIN_ROOT` | Set by Claude Code for hooks and commands |

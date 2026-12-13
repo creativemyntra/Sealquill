@@ -105,6 +105,12 @@ PROFILE_DEFAULTS = {
     # Where the weekly review gets numbers: chrome (owner's signed-in browser),
     # paste (owner pastes them) or scraper (reactions and comments only).
     "analytics": {"source": "paste", "chrome": ""},
+    # Where pictures come from: none (code scenes), canva, figma or api. Any tool
+    # but none may cost money, so each picture request needs the owner's typed
+    # `approve images <REQ-ID>`. The API key itself is never stored, only the
+    # name of the environment variable that holds it.
+    "images": {"tool": "none", "cost_note": "",
+               "api": {"base_url": "", "model": "", "key_env": "LINKEDIN_IMAGE_API_KEY", "size": ""}},
     "routines": [],
     "setup": {},
     "rules": {

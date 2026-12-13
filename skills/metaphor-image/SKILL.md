@@ -31,6 +31,15 @@ One image, one idea, read in about two seconds. The picture does the explaining;
 
 If none fits, write the metaphor in one line and add a scene to the engine rather than falling back to text.
 
+## A generated picture under the scene
+
+If the owner picked an image tool at `/setup images`, a picture can sit under
+the scene (`"picture"` on the page, see the spec format). Ask for it with
+`scripts/images.py request`, wait for the owner's `approve images <REQ-ID>`,
+then generate or keep it as the visual-designer agent describes. With no image
+tool, or before the approval, the code scene alone carries the idea. Words
+always come from the spec, never from the picture.
+
 ## Steps
 
 1. Write two metaphor options in one line each and pick the one a stranger would get without the caption.

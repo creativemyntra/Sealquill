@@ -34,6 +34,10 @@ Every command writes only to the local state folder (LINKEDIN_STATE_DIR, else
                                                 write brand.json for every visual (colours, fonts, labels)
     setup_wizard.py brand --skip [--preset NAME]  no brand of your own: visuals use a neutral preset
     setup_wizard.py brand --check               does the brand load, and are its fonts there?
+    setup_wizard.py images --tool none|canva|figma|api [--cost-note TEXT]
+                           [--base-url URL --model NAME --key-env VAR --size WxH]
+                                                where pictures come from; any tool but none needs
+                                                the owner's `approve images <REQ-ID>` per request
     setup_wizard.py routines --enable NAME[,NAME] | --none
     setup_wizard.py mark SECTION                record a section as done
     setup_wizard.py doctor                      health check (exit 1 on any FAIL)
@@ -67,7 +71,7 @@ import refs as refs_mod  # noqa: E402
 import brand_kit  # noqa: E402
 
 SECTIONS = ["profile", "connectors", "voice", "story", "names", "pillars", "workflow", "choices", "chrome",
-            "refs", "brand", "routines", "health"]
+            "refs", "brand", "images", "routines", "health"]
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 ROUTINES = {
     "reach-review": "weekly: logs last week's results and proposes learnings",
@@ -142,6 +146,7 @@ def section_state(root: pathlib.Path) -> dict:
         "chrome": bool(done.get("chrome")),
         "refs": bool(done.get("refs")),
         "brand": bool(done.get("brand")),
+        "images": bool(done.get("images")),
         "routines": bool(done.get("routines")),
         "health": bool(done.get("health")),
     }
@@ -394,6 +399,69 @@ def cmd_chrome(root, args) -> int:
     print(notes[args.result])
     print(f"Weekly review numbers come from: {args.analytics}.")
     return 0
+
+
+IMAGE_NOTES = {
+    "none": "No image tool: pictures are the visual engine's code scenes. Nothing is paid for.",
+    "canva": "Canva's generate tool makes the pictures. Canva must be connected in this app.",
+    "figma": "Figma's generate tool makes the pictures. Figma must be connected in this app.",
+    "api": "Your image API makes the pictures, with the key from your environment variable.",
+}
+ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]{2,63}$")
+
+
+def cmd_images(root, args) -> int:
+    ensure_state(root)
+    api = dict(wf_state.PROFILE_DEFAULTS["images"]["api"])
+    if args.tool == "api":
+        if not (args.base_url and args.model):
+            print("The API tool needs --base-url and --model (an OpenAI-compatible images endpoint).",
+                  file=sys.stderr)
+            return 2
+        if not args.base_url.startswith("https://"):
+            print("The base URL must start with https:// so the key is never sent in the clear.", file=sys.stderr)
+            return 2
+        key_env = args.key_env or api["key_env"]
+        if not ENV_NAME.match(key_env):
+            print("--key-env takes the NAME of an environment variable (like LINKEDIN_IMAGE_API_KEY), "
+                  "never the key itself.", file=sys.stderr)
+            return 2
+        api.update({"base_url": args.base_url.rstrip("/"), "model": args.model, "key_env": key_env,
+                    "size": args.size or ""})
+    elif args.base_url or args.model or args.key_env or args.size:
+        print("--base-url, --model, --key-env and --size are only for --tool api.", file=sys.stderr)
+        return 2
+
+    def up(p):
+        p["images"] = {"tool": args.tool, "cost_note": (args.cost_note or "").strip()[:200], "api": api}
+        mark(p, "images")
+    save(root, up)
+    print(IMAGE_NOTES[args.tool])
+    if args.tool != "none":
+        print("Each picture request waits for you to type `approve images <REQ-ID>`; scheduled runs never "
+              "make pictures. Words on the visuals are always drawn by code.")
+        if not args.cost_note:
+            print("Add what this tool charges with --cost-note, so each request shows it.")
+    if args.tool == "api" and not os.environ.get(api["key_env"]):
+        print(f"Set the key in the {api['key_env']} environment variable before making pictures.")
+    return 0
+
+
+def images_rows(profile: dict) -> list:
+    """Doctor rows for the image tool (read only)."""
+    images = profile.get("images") or {}
+    tool = images.get("tool", "none")
+    if tool == "none":
+        return [(True, "image tool", "none: pictures are drawn in code", True)]
+    if tool in ("canva", "figma"):
+        return [(True, "image tool", f"{tool}: connect it in this app; each request needs your approval", True)]
+    api = images.get("api") or {}
+    rows = [(str(api.get("base_url", "")).startswith("https://") and bool(api.get("model")),
+             "image API settings", "base URL (https) and model are set" if api.get("model") else
+             "run /setup images --tool api with --base-url and --model")]
+    key_env = api.get("key_env") or "LINKEDIN_IMAGE_API_KEY"
+    rows.append((bool(os.environ.get(key_env)), "image API key present", f"set {key_env} in your environment", True))
+    return rows
 
 
 BRAND_COLORS = ("accent", "background", "text", "muted", "line", "surface")
@@ -713,6 +781,8 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
             add(*brand_guide_check(root), warn=True)
     except refs_mod.RefError as exc:
         add(False, "design references intact", str(exc))
+    for ok, check, detail, *warn in images_rows(profile):
+        add(ok, check, detail, warn=bool(warn and warn[0]))
     add(state["brand"], "brand step done",
         "" if state["brand"] else "visuals use the clean preset until you run /setup brand", warn=True)
 
@@ -836,6 +906,13 @@ def main(argv) -> int:
     rf.add_argument("--note")
     rf.add_argument("--id")
     rf.add_argument("--json", action="store_true")
+    im = sub.add_parser("images")
+    im.add_argument("--tool", choices=["none", "canva", "figma", "api"], required=True)
+    im.add_argument("--cost-note")
+    im.add_argument("--base-url")
+    im.add_argument("--model")
+    im.add_argument("--key-env")
+    im.add_argument("--size")
     r = sub.add_parser("routines")
     rg = r.add_mutually_exclusive_group(required=True)
     rg.add_argument("--enable")
@@ -849,7 +926,7 @@ def main(argv) -> int:
                 "voice": cmd_voice, "story": cmd_check_file("story-bank.md"),
                 "names": cmd_names, "pillars": cmd_pillars, "phrases": cmd_phrases,
                 "workflow": cmd_workflow, "choices": cmd_choices,
-                "chrome": cmd_chrome, "brand": cmd_brand, "refs": cmd_refs, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
+                "chrome": cmd_chrome, "brand": cmd_brand, "images": cmd_images, "refs": cmd_refs, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
     return handlers[args.cmd](root, args)
 
 

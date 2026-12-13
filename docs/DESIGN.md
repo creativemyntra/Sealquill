@@ -77,10 +77,11 @@ metaphor image, explainer, carousel, ebook designer) ship inside this plugin.
 
 | Event | Script | What it enforces |
 | --- | --- | --- |
-| UserPromptSubmit | `record_approval.py` | Records an approval only from the owner's own typed line (`approve <ID>`, `approve plan <monday>`, `revoke ...`), and settings changes only from typed `rule`, `gate` and `hashtags` lines. An item approval needs a passing review of the current text and a clean rule check; the text hash is stored. |
+| UserPromptSubmit | `record_approval.py` | Records an approval only from the owner's own typed line (`approve <ID>`, `approve plan <monday>`, `approve brand <ID>`, `approve images <REQ-ID>`, `revoke ...`), and settings changes only from typed `rule`, `gate` and `hashtags` lines. An item approval needs a passing review of the current text and a clean rule check; the text hash is stored. |
 | PreToolUse (Publora, LinkedIn tools, Bash) | `guard_publish.py` | Scheduling, publishing, comments and reshares pass only when the exact text and first comment match an active approval. Plain drafts pass if the rule check is clean. Every other write (reactions, deletes, company tools) is blocked. Shell posting scripts and direct API calls are blocked. Fails closed, including when the denylist is missing. |
 | PreToolUse (Write, Edit, Bash) | `guard_ledger.py` | Agents can't write the approval ledger, `profile.json`, the results review's state (`reach/`) or any file inside the installed plugin, and can only append names to the denylist. Running the plugin's own scripts is allowed. |
 | PreToolUse (Claude in Chrome) | `guard_chrome.py` | Only while a Chrome results review is open: pages opened must be the owner's own analytics, activity list or posts on linkedin.com, within the review's page-load cap; sign-in pages, typing, forms, scripts and uploads are blocked. Outside a review it does nothing. |
+| PreToolUse (image generate tools, Bash) | `guard_images.py` | A connector's generate-image tool runs only if it is the image tool picked at setup and an owner-approved picture request (`approve images <REQ-ID>`) has a picture left; each call is counted, then goes to the normal permission prompt. Never in scheduled runs. Direct calls to image endpoints from the shell are blocked; the plugin's `images.py` checks the approval itself. Fails closed. |
 | PostToolUse (Write, Edit) | `lint_hook.py` | Every item an agent writes is rule-checked; errors go back to the agent. Drafting before Gate A is flagged. Editing an approved item voids the approval and resets it to `drafted`. |
 | SessionStart | `state_cli.py summary`, `memory_cli.py inject` | Shows what waits at each gate and loads the workflow memory digest. |
 | Stop | `memory_cli.py build` | Rebuilds the memory index and digest from the state folder. |
@@ -170,7 +171,11 @@ The visual engine ships in `skills/visual-engine/`. Colours, fonts, header,
 footer and stamp come from `<state>/brand.json`, written by `/setup brand`;
 without it the engine uses a neutral preset (`clean`, `calm`, `bold`, `agent`). Pages are
 layered: a code backdrop, an optional picture (logged with its SHA-256 and source), code
-graphics, and code text on top, so no AI-drawn lettering reaches a visual. Fonts
+graphics, and code text on top, so no AI-drawn lettering reaches a visual.
+Pictures come from the image tool picked at `/setup images` (Canva or Figma
+when connected, an image API key, or none for code scenes) through
+`scripts/images.py`: brand-styled prompts, a request the owner approves with
+`approve images <REQ-ID>`, a cache, and a provenance line per picture. Fonts
 are found in the brand's `fonts_dir`, the owner's `brand/fonts/` or the bundled `assets/fonts/`; a missing
 font stops the render and names the file. The visual QA calls
 `lint_content.lint_text`, so visuals follow the same rule switches and blocked

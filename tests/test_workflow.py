@@ -1601,6 +1601,205 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("deny", led.stdout)
         self.assertTrue(item)
 
+    # ---------------------------------------------------------- design PR 5: pictures
+    def images(self, *args, env=None):
+        return run("images.py", *args, env=env or self.env)
+
+    def wizard(self, *args, env=None):
+        return run("setup_wizard.py", *args, env=env or self.env)
+
+    def image_guard(self, tool, tool_input=None, env=None):
+        out = run("guard_images.py", stdin={"tool_name": tool, "tool_input": tool_input or {},
+                                            "cwd": self.tmp.name}, env=env or self.env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        if not out.stdout.strip():
+            return "pass", ""
+        data = json.loads(out.stdout)["hookSpecificOutput"]
+        return data["permissionDecision"], data["permissionDecisionReason"]
+
+    def png(self, name="pic.png", color=(30, 90, 160)):
+        from PIL import Image
+        path = pathlib.Path(self.tmp.name) / name
+        Image.new("RGB", (64, 80), color).save(path)
+        return path
+
+    def request_id(self, out):
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return re.search(r"approve images (img-[0-9a-f]{10})", out.stdout).group(1)
+
+    def test_d7_image_tool_choice_is_saved_and_none_costs_nothing(self):
+        self.assertEqual(self.wizard("images", "--tool", "none").returncode, 0)
+        prof = json.loads((self.root / "profile.json").read_text(encoding="utf-8"))
+        self.assertEqual(prof["images"]["tool"], "none")
+        self.assertTrue(prof["setup"]["images"])
+        out = self.images("request", "--item", "W1", "--subject", "a gate")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("code scenes", out.stderr)
+        self.assertEqual(self.image_guard("mcp__Canva__generate-image")[0], "deny")
+        # The API tool needs https, a model, and only the NAME of the key variable.
+        self.assertEqual(self.wizard("images", "--tool", "api", "--model", "m").returncode, 2)
+        self.assertEqual(self.wizard("images", "--tool", "api", "--base-url", "http://x.example/v1",
+                                     "--model", "m").returncode, 2)
+        self.assertEqual(self.wizard("images", "--tool", "api", "--base-url", "https://x.example/v1",
+                                     "--model", "m", "--key-env", "sk-live-abc123").returncode, 2)
+        ok = self.wizard("images", "--tool", "api", "--base-url", "https://x.example/v1", "--model", "m",
+                         "--cost-note", "charged per picture")
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        prof = json.loads((self.root / "profile.json").read_text(encoding="utf-8"))
+        self.assertEqual(prof["images"]["api"]["key_env"], "LINKEDIN_IMAGE_API_KEY")
+        self.assertEqual(prof["images"]["cost_note"], "charged per picture")
+        doctor = self.wizard("doctor").stdout
+        self.assertIn("image API key present", doctor)
+        # The request shows the cost note and the line the owner types.
+        req = self.images("request", "--item", "W1", "--subject", "an agent loop", "--subject", "a gate")
+        self.assertIn("charged per picture", req.stdout)
+        self.assertIn("2 picture(s)", req.stdout)
+        prompt = json.loads((self.root / "images" / "requests" / f"{self.request_id(req)}.json")
+                            .read_text(encoding="utf-8"))["prompts"][0]
+        self.assertIn("no words, letters, numbers", prompt)
+
+    def test_d7_connector_pictures_need_a_typed_approval_and_are_counted(self):
+        self.assertEqual(self.wizard("images", "--tool", "canva", "--cost-note", "uses credits").returncode, 0)
+        gen = "mcp__Canva__generate-image"
+        req = self.request_id(self.images("request", "--item", "W1", "--subject", "a", "--subject", "b"))
+        decision, why = self.image_guard(gen)
+        self.assertEqual(decision, "deny")
+        self.assertIn(f"approve images {req}", why)
+        self.assertIn("Recorded", self.prompt(f"approve images {req}"))
+        # Counted, then left to the normal permission prompt (never auto-allowed).
+        self.assertEqual(self.image_guard(gen), ("pass", ""))
+        self.assertEqual(self.image_guard(gen), ("pass", ""))
+        self.assertEqual(self.image_guard(gen)[0], "deny")
+        # Only the tool picked at setup.
+        self.assertEqual(self.image_guard("mcp__Figma__generate_image")[0], "deny")
+        self.assertEqual(self.image_guard("mcp__vidIQ__vidiq_image_generate")[0], "deny")
+        # Keeping a picture: checked, cached and logged, at most one per counted call.
+        bad = pathlib.Path(self.tmp.name) / "fake.png"
+        bad.write_text("not a picture", encoding="utf-8")
+        self.assertIn("isn't a PNG", self.images("add", "--request", req, "--file", str(bad)).stderr)
+        for _ in range(2):
+            out = self.images("add", "--request", req, "--file", str(self.png()))
+            self.assertEqual(out.returncode, 0, out.stderr)
+        kept = json.loads(out.stdout)
+        self.assertTrue(pathlib.Path(kept["file"]).is_file())
+        self.assertEqual(kept["provenance"]["request"], req)
+        self.assertEqual(kept["provenance"]["source"], "canva connector")
+        self.assertNotEqual(self.images("add", "--request", req, "--file", str(self.png())).returncode, 0)
+        listed = json.loads(self.images("list", "--json").stdout)
+        self.assertEqual(len(listed), 2)
+        # A kept picture renders with its provenance in the QA report.
+        self.need_image_libs()
+        spec = {"slug": "t", "pages": [{"layout": "metaphor", "kicker": "Agents",
+                                        "headline": "A person *checks* it",
+                                        "picture": {"file": kept["file"], "provenance": kept["provenance"]},
+                                        "takeaway": "Review before it ships."}]}
+        r, out_dir = self.render(spec)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        used = json.loads((out_dir / "t-qa.json").read_text(encoding="utf-8"))[0]["pictures_used"]
+        self.assertEqual(used[0]["provenance"]["request"], req)
+        # Revoked requests allow nothing more.
+        req2 = self.request_id(self.images("request", "--item", "W2", "--subject", "c"))
+        self.assertIn("Recorded", self.prompt(f"approve images {req2}"))
+        self.assertIn("withdrawal", self.prompt(f"revoke images {req2}"))
+        self.assertEqual(self.image_guard(gen)[0], "deny")
+        # A request changed after approval is void.
+        req3 = self.request_id(self.images("request", "--item", "W3", "--subject", "d"))
+        self.prompt(f"approve images {req3}")
+        path = self.root / "images" / "requests" / f"{req3}.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["count"] = 5
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(self.image_guard(gen)[0], "deny")
+        # Agents can't edit the request, usage or provenance files.
+        for name in ("images/usage.jsonl", "images/provenance.jsonl", f"images/requests/{req3}.json"):
+            led = run("guard_ledger.py", stdin={"tool_name": "Write", "tool_input": {
+                "file_path": str(self.root / name), "content": "{}"}}, env=self.env)
+            self.assertIn("deny", led.stdout, name)
+
+    def test_d15_scheduled_runs_make_no_pictures(self):
+        self.assertEqual(self.wizard("images", "--tool", "canva").returncode, 0)
+        req = self.request_id(self.images("request", "--item", "W1", "--subject", "a"))
+        self.assertIn("Recorded", self.prompt(f"approve images {req}"))
+        sched = {**self.env, "LINKEDIN_RUN_MODE": "scheduled"}
+        self.assertEqual(self.image_guard("mcp__Canva__generate-image", env=sched)[0], "deny")
+        out = self.images("request", "--item", "W1", "--subject", "b", env=sched)
+        self.assertIn("Scheduled runs", out.stderr)
+        self.assertNotEqual(self.images("add", "--request", req, "--file", str(self.png()), env=sched).returncode, 0)
+
+    def test_d7_direct_image_api_calls_in_bash_are_blocked(self):
+        cases = {
+            "curl -s https://api.example.com/v1/images/generations -d '{}'": "deny",
+            "curl https://api.stability.ai/v2beta/stable-image/generate/core": "deny",
+            f"python3 -I {SCRIPTS}/images.py generate --request img-0123456789": "pass",
+            "curl -s https://example.com/page": "pass",
+            "ls images/": "pass",
+        }
+        for cmd, want in cases.items():
+            self.assertEqual(self.image_guard("Bash", {"command": cmd})[0], want, cmd)
+
+    def test_d7_api_pictures_need_approval_are_cached_and_never_store_the_key(self):
+        import base64
+        import http.server
+        import threading
+        calls = []
+        png_bytes = self.png().read_bytes()
+        state = {"body": {"data": [{"b64_json": base64.b64encode(png_bytes).decode()}]}}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):  # noqa: N802
+                length = int(self.headers.get("Content-Length", 0))
+                calls.append((self.path, self.headers.get("Authorization"), json.loads(self.rfile.read(length))))
+                body = json.dumps(state["body"]).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        # The wizard insists on https; a local test server is set straight in the profile.
+        prof = json.loads((self.root / "profile.json").read_text(encoding="utf-8"))
+        prof["images"] = {"tool": "api", "cost_note": "", "api": {
+            "base_url": f"http://127.0.0.1:{server.server_port}/v1", "model": "test-model",
+            "key_env": "TEST_IMAGE_KEY", "size": "1024x1280"}}
+        (self.root / "profile.json").write_text(json.dumps(prof), encoding="utf-8")
+        env = {**self.env, "TEST_IMAGE_KEY": "secret-test-key"}
+        req = self.request_id(self.images("request", "--item", "W1", "--subject", "a gate", env=env))
+        out = self.images("generate", "--request", req, env=env)
+        self.assertIn("Not approved", out.stderr)
+        self.assertEqual(calls, [])
+        self.assertIn("Recorded", self.prompt(f"approve images {req}"))
+        no_key = self.images("generate", "--request", req)
+        self.assertIn("TEST_IMAGE_KEY", no_key.stderr)
+        out = self.images("generate", "--request", req, env=env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        made = json.loads(out.stdout)
+        self.assertEqual(calls[0][0], "/v1/images/generations")
+        self.assertEqual(calls[0][1], "Bearer secret-test-key")
+        self.assertEqual(calls[0][2]["model"], "test-model")
+        self.assertEqual(made["provenance"]["model"], "test-model")
+        # Same prompt again: served from the cache, no second call, nothing counted.
+        again = json.loads(self.images("generate", "--request", req, env=env).stdout)
+        self.assertTrue(again["provenance"]["cached"])
+        self.assertEqual(len(calls), 1)
+        # The key is never written to the state folder.
+        for path in self.root.rglob("*"):
+            if path.is_file() and path.suffix in (".json", ".jsonl"):
+                self.assertNotIn("secret-test-key", path.read_text(encoding="utf-8"), path)
+        # The count is spent; an answer that isn't a picture is refused.
+        req2 = self.request_id(self.images("request", "--item", "W2", "--subject", "a loop", env=env))
+        self.prompt(f"approve images {req2}")
+        state["body"] = {"data": [{"b64_json": base64.b64encode(b"<html>nope</html>").decode()}]}
+        bad = self.images("generate", "--request", req2, env=env)
+        self.assertIn("isn't a PNG", bad.stderr)
+        self.assertIn("All approved pictures", self.images("generate", "--request", req2, env=env).stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

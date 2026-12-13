@@ -48,7 +48,7 @@ Fonts are found in `fonts_dir`, then in `<state>/brand/fonts/` (own font files a
 Every page is built in four layers, bottom to top:
 
 1. Backdrop: the brand's `style.background` (a wash of soft colour, a grid, a dot field or a glow), drawn in code.
-2. Picture: an optional picture file (`"picture"` on a page), cropped to its box and logged in the QA report with its file name, SHA-256 and where it came from. Pictures never carry words; the image adapters in a later release fill this layer from the owner's chosen tool.
+2. Picture: an optional picture file (`"picture"` on a page), cropped to its box and logged in the QA report with its file name, SHA-256 and where it came from. Pictures never carry words. `scripts/images.py` (in the plugin's scripts folder) fills this layer from the image tool picked at `/setup images`, after the owner approves the request; its printed `file` and `provenance` go straight into the page's `picture`.
 3. Graphics: scenes, icons and cards (`style.panels`), drawn in code.
 4. Text: every word, drawn in code with the brand fonts, so nothing in the final image is AI-drawn lettering.
 
@@ -110,7 +110,7 @@ Exit codes: 0 when every check passes, 1 when a QA check fails, 2 when the rende
 
 ## Optional routes
 
-- Canva or Figma image generation can make one hero picture when the house scenes can't. Both may use paid credits, so use them only after the owner says yes for that piece. Any generated picture still has to pass the quality bar.
+- Canva, Figma or an image API can make a picture when the house scenes can't, only if the owner picked that tool at `/setup images` and approved the request (`approve images <REQ-ID>`); `guard_images.py` blocks anything else. Any generated picture still has to pass the quality bar.
 
 ## Limits
 

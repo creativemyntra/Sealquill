@@ -299,7 +299,39 @@ exactly what it says and ask again; nothing is saved until it passes.
 Offer to render one sample (`skills/visual-engine/scripts/render.py` with an
 example spec and `--state`) so they see the brand before the first post.
 
-### 12. routines
+### 12. images
+
+Where the pictures behind the visuals come from. Words, icons, charts and
+layout are always drawn by code; the image tool only makes the picture under
+them. Offer the choices in this order, and say what each costs:
+
+1. `canva` or `figma`, if that connector is connected in this app (check your
+   tools for its generate tool). It may use the owner's credits on that plan.
+2. `api`, if they have an image API key: an OpenAI-compatible
+   `/images/generations` endpoint. Ask for the base URL (https), the model and
+   the NAME of the environment variable that holds the key (default
+   `LINKEDIN_IMAGE_API_KEY`). Never ask for the key itself, never type it into
+   a command and never save it; the owner sets the variable themselves.
+3. `none`: the visual engine's code scenes are the pictures. Free.
+
+Ask what the tool charges, in their words, for `--cost-note`; every picture
+request shows it.
+
+```bash
+python3 -I "$W" images --tool canva --cost-note "uses Canva credits"
+python3 -I "$W" images --tool api --base-url https://api.example.com/v1 --model MODEL \
+        --key-env LINKEDIN_IMAGE_API_KEY --cost-note "charged per picture"
+python3 -I "$W" images --tool none
+```
+
+Tell the owner how pictures are made from then on: the visual designer asks
+for them with `images.py request`, which prints the prompts, the count and the
+cost note, and nothing is made until they type `approve images <REQ-ID>`.
+Scheduled runs never make pictures. Providers change models and prices, so the
+tool and model live in these settings, never in the plugin's code; run this
+step again to change them.
+
+### 13. routines
 
 Optional scheduled runs, each with what it does. See `docs/ROUTINES.md` for
 the prompts.
@@ -319,7 +351,7 @@ python3 -I "$W" routines --enable reach-review,weekly-plan   # or: routines --no
 This only records the choice. Creating the routine itself is a separate step
 the owner confirms in their Claude app.
 
-### 13. health
+### 14. health
 
 ```bash
 python3 -I "$W" doctor
