@@ -14,6 +14,10 @@ Blocked targets:
   brand/style-profile.json            the measured style profile; only
                                       design_profile.py writes it, so every
                                       entry keeps the references it came from
+  brand/guide/, brand/versions/       the brand guide waiting for approval and
+                                      earlier brand files; only brand_kit.py writes them
+  design-skill/                       the owner's own design skill; written only
+                                      when they type 'approve brand <ID>'
   any file inside the installed plugin (rules.json, hooks.json, scripts)
   denylist.txt (removing names)       an agent may add names, never edit or
                                       overwrite the file
@@ -27,7 +31,7 @@ import pathlib
 import re
 import sys
 
-PROTECTED = re.compile(r"approvals\.jsonl|(?:^|/)profile\.json$|reach/current\.json$|reach/reviews\.jsonl$|(?:^|/)brand/refs\.json$|(?:^|/)brand/style-profile\.json$|linkedin-content-workflow/config/rules\.json|"
+PROTECTED = re.compile(r"approvals\.jsonl|(?:^|/)profile\.json$|reach/current\.json$|reach/reviews\.jsonl$|(?:^|/)brand/refs\.json$|(?:^|/)brand/style-profile\.json$|(?:^|/)brand/(?:guide|versions)/|(?:^|/)design-skill/|linkedin-content-workflow/config/rules\.json|"
                        r"linkedin-content-workflow/hooks/hooks\.json|(?:^|/)hooks\.json$")
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUN_SCRIPT = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + re.escape(str(PLUGIN_ROOT)) +
@@ -64,7 +68,7 @@ def main() -> int:
         cmd = data.get("command", "")
         # Running the plugin's own scripts is fine; writing into the plugin is not.
         rest = RUN_SCRIPT.sub(" ", cmd)
-        if (re.search(r"approvals\.jsonl|profile\.json|reach/current\.json|reach/reviews\.jsonl|brand/refs\.json|brand/style-profile\.json|"
+        if (re.search(r"approvals\.jsonl|profile\.json|reach/current\.json|reach/reviews\.jsonl|brand/refs\.json|brand/style-profile\.json|brand/guide/|brand/versions/|design-skill/|"
                        r"config/rules\.json|hooks/hooks\.json", rest)
                 or str(PLUGIN_ROOT) in rest) and BASH_WRITE.search(rest):
             deny("This command could change the approval ledger or the rule files. "

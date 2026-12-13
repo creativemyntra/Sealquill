@@ -128,6 +128,25 @@ changes `brand.json`.
 Analysing again keeps the notes and type, and drops any entry whose
 references are all gone.
 
+## brand/guide/ and design-skill/
+
+`scripts/brand_kit.py propose` writes the proposal to `brand/guide/`:
+`brand.json` (the proposed kit), `templates.json` (layout templates),
+`sample.png`, `brand-guide.png`, `brand-guide.pdf` and `guide.json` (the ID,
+a hash of the kit and templates, notes and the copy check). Nothing changes
+your visuals until you type `approve brand <ID>`. Then:
+
+- the kit becomes `brand.json`; the previous one is kept in `brand/versions/`;
+- `design-skill/` gets your design skill (`SKILL.md`), the kit, the
+  templates, the guide and your logo;
+- the style profile's status becomes `approved`.
+
+`brand_kit.py status` says whether a guide is waiting, in use, or needs
+making again (the copy check failed, or the profile changed since).
+`brand_kit.py similar --image FILE` checks any picture against your
+third-party references. Agents can't edit these folders; `revoke brand <ID>`
+records that you withdrew a guide.
+
 ## Content rules
 
 On for every owner: AI-signature phrasing (`banned_phrases`), the blocked

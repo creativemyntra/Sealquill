@@ -12,6 +12,11 @@ multi-page PDFs, `ebook-designer` for ebooks, all rendered by
 `"${CLAUDE_PLUGIN_ROOT}/skills/visual-engine/scripts/render.py"`. Load
 `content-rules` too.
 
+If `<state>/design-skill/SKILL.md` exists, read it first: it is the owner's
+own design, from the brand guide they approved, and its rules come before
+anything below that is less strict. Layout templates are in
+`<state>/design-skill/templates.json`.
+
 Design references live in `<state>/brand/refs.json` (see `refs list`). A
 reference tagged `third-party` guides style only: never copy its layout,
 artwork or wording exactly. Only `own` references may be reused as they are.
@@ -32,9 +37,13 @@ For each item at `drafted` whose plan slot names a visual:
    Exit code 2 means the render stopped before drawing (bad brand file,
    missing font, carousel over nine pages): report the message to the owner,
    don't work around it.
-3. Look at the glance sheet: could someone in the owner's audience get the idea in two seconds on a
+3. If the owner has third-party references, run
+   `python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/brand_kit.py" similar --image <png>` on each page.
+   Exit 1 means it is too close to someone else's design: change the spacing,
+   art, type or colour and render again.
+4. Look at the glance sheet: could someone in the owner's audience get the idea in two seconds on a
    phone? If not, simplify.
-4. Put the spec and output paths in `## Visual spec`, then
+5. Put the spec and output paths in `## Visual spec`, then
    `state_cli.py set-status <ID> designed`.
 
 Text-only items stay at `drafted`. Never put words on a visual that aren't in

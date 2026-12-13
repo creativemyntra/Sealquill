@@ -185,7 +185,28 @@ profile (`<state>/brand/style-profile.json`) with `scripts/design_profile.py`.
 Code measures colours, contrast and layout; the agent adds what only an eye
 sees and the type category. Each entry names its references, third-party
 layouts are marked `adapt`, and the profile changes nothing in `brand.json`
-until the owner approves a brand guide (a later step).
+until the owner approves a brand guide.
+
+`scripts/brand_kit.py propose` turns the profile into a proposed kit and a
+one-page brand guide (PNG and PDF) in `<state>/brand/guide/`. Text that fails
+the 4.5:1 reading minimum is made darker (or lighter on a dark page) and the
+guide says so. Layout templates keep the owner's own layouts exactly; a
+layout from someone else's reference keeps its columns and alignment but gets
+new margins, and the owner's type, colour and art. Each adapted template, and
+the sample visual, is compared with its third-party source by
+`skills/visual-engine/scripts/similarity.py` (where the content sits, and the
+colour mix); a score of 0.85 or more blocks the guide.
+
+The owner approves by typing `approve brand <ID>`. The approval hook checks
+that the guide matches the files it was made from and that the style profile
+hasn't changed since, records the approval in the ledger with a hash of the
+kit, then applies it: the old `brand.json` goes to `brand/versions/`, the kit
+becomes `brand.json`, and the owner's own design skill is written to
+`<state>/design-skill/` (never into the plugin). The visual designer reads
+that skill on every run and checks finished visuals with
+`brand_kit.py similar`. The guard keeps agents out of the guide, the old
+versions and the design skill. The guide's motion panel shows the order
+elements enter as still frames; animated loops come in a later release.
 
 ## Limits and what isn't verified
 

@@ -64,6 +64,7 @@ VISUAL_ENGINE = wf_state.plugin_root() / "skills" / "visual-engine"
 sys.path.insert(0, str(VISUAL_ENGINE / "scripts"))
 import brand as brand_mod  # noqa: E402
 import refs as refs_mod  # noqa: E402
+import brand_kit  # noqa: E402
 
 SECTIONS = ["profile", "connectors", "voice", "story", "names", "pillars", "workflow", "choices", "chrome",
             "refs", "brand", "routines", "health"]
@@ -709,6 +710,7 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
             add(False, "reference screenshot", line, warn=True)
         if kept:
             add(*style_profile_check(root, kept), warn=True)
+            add(*brand_guide_check(root), warn=True)
     except refs_mod.RefError as exc:
         add(False, "design references intact", str(exc))
     add(state["brand"], "brand step done",
@@ -743,6 +745,19 @@ def style_profile_check(root: pathlib.Path, kept: list) -> tuple:
     if new:
         return False, "style profile", f"references added since the last analysis: {', '.join(new)}"
     return True, "style profile", ""
+
+
+def brand_guide_check(root: pathlib.Path) -> tuple:
+    """Has the owner approved a brand guide built from their references?"""
+    if not (refs_mod.paths(root)["base"] / "style-profile.json").is_file():
+        return True, "brand guide", "comes after the style profile"
+    s = brand_kit.status(root)
+    detail = {"none": "make it with brand_kit.py propose and show it to the owner",
+              "waiting": f"waiting for the owner to type: approve brand {s.get('id')}",
+              "blocked": "the last guide failed the copy check; propose again",
+              "changed": "the proposal changed after the guide was made; propose again",
+              "stale": "the style profile changed after the guide was made; propose again"}.get(s["state"], "")
+    return s["state"] == "in-use", "brand guide", detail
 
 
 def cmd_doctor(root, _args) -> int:

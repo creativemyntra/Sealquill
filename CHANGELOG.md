@@ -8,6 +8,23 @@ All notable changes to this plugin. The format follows
 
 ### Added
 
+- Brand guide and your own design skill: `scripts/brand_kit.py propose`
+  turns the style profile into a proposed kit and a one-page brand guide (PNG
+  and PDF) showing colours with their contrast, type, the logo on light and
+  dark pages, picture and layout notes, layout templates, a sample visual and
+  the order elements enter in motion. Faint text colours are made readable and
+  the guide says so. Type `approve brand <ID>` to use it: the kit becomes
+  `brand.json` (the old one is kept in `brand/versions/`) and your design
+  skill is written to `<state>/design-skill/`, which the visual designer reads
+  on every run. The guide is refused if it changed after it was made or if the
+  style profile changed since.
+- Copy check: layouts from someone else's reference keep their columns and
+  alignment but get new spacing and your type, colour and art; each adapted
+  template and the sample visual are compared with the source, and a score of
+  0.85 or more blocks the guide. `brand_kit.py similar --image FILE` checks
+  any finished visual. Your own layouts may be reused exactly. The health
+  check warns while a guide waits for approval, and the ledger guard keeps
+  agents out of the guide, old brand files and the design skill.
 - Design analyst: a new `design-analyst` agent and `scripts/design_profile.py`
   turn your references into a proposed style profile
   (`<state>/brand/style-profile.json`). Code measures the background, text and

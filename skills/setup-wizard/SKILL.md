@@ -238,6 +238,28 @@ references each part came from. Nothing changes in their visuals yet; the
 answers it finds can fill in the brand questions below (accent, fonts, the
 look), so ask the owner to confirm them there.
 
+Then make the brand guide from the profile and show it to the owner:
+
+```bash
+python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/brand_kit.py" propose
+```
+
+It writes a one-page guide (`<state>/brand/guide/brand-guide.png` and `.pdf`):
+colours with their contrast, type, the logo on light and dark pages, picture
+and layout notes, layout templates, a sample visual and the motion order. It
+also checks every template adapted from someone else's reference, and the
+sample visual, against those references; one that is too close blocks the
+guide. Show the PNG to the owner and say what the notes say (for example a
+text colour made darker so it can be read).
+
+The guide goes into use only when the owner types `approve brand <ID>` (the
+ID is printed under the guide). That replaces their brand.json (the old one
+is kept in `<state>/brand/versions/`) and writes their own design skill to
+`<state>/design-skill/`. If they want changes, change the notes or type with
+the design analyst and propose again. When they approve the guide, the brand
+step below is done; skip it, or use it only for labels (`--author`, header,
+stamp) after asking them.
+
 ### 11. brand
 
 Every visual uses the owner's own colours and fonts. Ask, one at a time:

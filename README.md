@@ -21,7 +21,7 @@ audience, approval stops, publishing mode and look in `/setup`.
 | Scan | `trend-scout` | Picks the week's anchor topic from primary sources |
 | Plan | `content-strategist` | Builds the week's slots and stops for `approve plan <monday>` |
 | Write | `post-writer`, `longform-writer` | Drafts posts, polls, articles and ebook chapters in your voice |
-| Learn style | `design-analyst` | Turns your design references into a proposed style profile, citing each source |
+| Learn style | `design-analyst` | Turns your design references into a proposed style profile, citing each source, then a brand guide you approve with `approve brand <ID>` |
 | Design | `visual-designer` | Renders a picture-led visual for each item |
 | Review | `compliance-reviewer` | Checks rules and facts, builds the review pack, stops for `approve <ITEM-ID>` |
 | Publish | `publisher` | Schedules approved posts in Publora, or hands them to you to post by hand |
@@ -80,6 +80,7 @@ health check. Full steps, including local installs: [docs/INSTALL.md](docs/INSTA
 | `/setup [section]` | Re-runs setup, or one section of it |
 | `approve plan <monday>` | Approves the week's plan |
 | `approve <ITEM-ID>` | Approves one item's exact final text |
+| `approve brand <ID>` | Puts the brand guide into use and writes your design skill |
 | `revoke <ITEM-ID>` | Withdraws an approval |
 | `rule <name> on\|off`, `gate plan\|learnings on\|off`, `hashtags <min> <max>` | Changes your settings |
 

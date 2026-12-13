@@ -1143,6 +1143,154 @@ class WorkflowTest(unittest.TestCase):
             "command": f"python3 -I {SCRIPTS / 'design_profile.py'} analyze"}}, env=self.env)
         self.assertNotIn("deny", ok.stdout)
 
+    # ---- D3 to D5: brand guide, copy check and the owner's design skill ----
+
+    def kit(self, *args):
+        return run("brand_kit.py", *args, env=self.env)
+
+    def theirs(self):
+        return self.picture("theirs.png", (1080, 1350), "#101418",
+                            [((80, 150, 480, 1200), "#EAEAEA"), ((600, 150, 1000, 1200), "#EAEAEA")],
+                            [((700, 600, 900, 800), "#22C55E")])
+
+    def guide_ready(self, third_party=True):
+        """Own post, own logo and (optionally) a third-party layout, analysed and proposed."""
+        self.need_pil()
+        ids = {"post": self.add_ref(self.own_post(), "theme", "own"),
+               "logo": self.add_ref(self.picture("logo.png", (400, 400), "#FFFFFF",
+                                                 ellipses=[((50, 50, 350, 350), "#7C3AED")]), "logo", "own")}
+        if third_party:
+            ids["theirs"] = self.add_ref(self.theirs(), "layout", "third-party")
+        self.assertEqual(self.profile("analyze").returncode, 0)
+        out = self.kit("propose")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        guide = json.loads((self.root / "brand" / "guide" / "guide.json").read_text(encoding="utf-8"))
+        return ids, guide, out
+
+    def test_d5_guide_is_proposed_as_png_and_pdf_without_touching_the_brand(self):
+        self.wizard("brand", "--preset", "bold")
+        before = (self.root / "brand.json").read_text(encoding="utf-8")
+        ids, guide, out = self.guide_ready()
+        folder = self.root / "brand" / "guide"
+        from PIL import Image
+        with Image.open(folder / "brand-guide.png") as img:
+            self.assertEqual(img.size, (1240, 1754))
+        self.assertTrue((folder / "brand-guide.pdf").read_bytes().startswith(b"%PDF"))
+        self.assertIn(f"approve brand {guide['id']}", out.stdout)
+        self.assertEqual((self.root / "brand.json").read_text(encoding="utf-8"), before)
+        kit = json.loads((folder / "brand.json").read_text(encoding="utf-8"))
+        self.assertEqual(kit["colors"]["accent"], "#7C3AED")      # the owner's logo colour
+        self.assertEqual(kit["colors"]["background"], "#F5F1E8")  # the owner's own post
+        self.assertEqual(kit["logo"], ids["logo"])
+        self.assertEqual(kit["preset"], "bold")                   # labels and preset kept
+        self.assertEqual(guide["blocked"], [])
+        self.assertEqual({c["ref"] for c in guide["copy_check"]}, {ids["theirs"]})
+        self.assertRegex(self.wizard("doctor").stdout, r"WARN\s+brand guide.*approve brand " + guide["id"])
+        self.assertIn("waiting", self.kit("status").stdout)
+
+    def test_d5_faint_text_is_made_readable_and_the_guide_says_so(self):
+        self.need_pil()
+        self.add_ref(self.picture("faint.png", (1080, 1350), "#FFFFFF",
+                                  [((96, 200 + i * 160, 700, 260 + i * 160), "#C4C4C4") for i in range(6)]),
+                     "theme", "own")
+        self.assertEqual(self.profile("analyze").returncode, 0)
+        out = self.kit("propose")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        kit = json.loads((self.root / "brand" / "guide" / "brand.json").read_text(encoding="utf-8"))
+        self.assertEqual(kit["colors"]["text"], "#111111")
+        self.assertIn("too faint", out.stdout)
+
+    def test_d4_approve_brand_applies_the_kit_and_writes_the_design_skill(self):
+        self.wizard("brand", "--preset", "bold")
+        ids, guide, _ = self.guide_ready()
+        note = self.prompt(f"approve brand {guide['id']}")
+        self.assertIn("Recorded", note)
+        live = json.loads((self.root / "brand.json").read_text(encoding="utf-8"))
+        self.assertEqual(live["colors"]["accent"], "#7C3AED")
+        self.assertEqual(len(list((self.root / "brand" / "versions").glob("brand-*.json"))), 1)
+        skill = self.root / "design-skill"
+        text = (skill / "SKILL.md").read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("---\nname: my-design\n"))
+        self.assertIn(ids["theirs"], text)
+        self.assertIn("adapted (someone else's)", text)
+        self.assertIn("exact (own)", text)
+        for name in ("brand.json", "templates.json", "brand-guide.png", "brand-guide.pdf", "assets/logo.png"):
+            self.assertTrue((skill / name).is_file(), name)
+        self.assertFalse((PLUGIN / "skills" / "my-design").exists())  # never inside the plugin
+        self.assertEqual(self.style_profile()["status"], "approved")
+        rec = [json.loads(line) for line in (self.root / "approvals.jsonl").read_text(encoding="utf-8").splitlines()
+               if '"kind": "brand"' in line or '"kind":"brand"' in line]
+        self.assertEqual(rec[-1]["id"], f"brand-{guide['id']}")
+        self.assertRegex(self.wizard("doctor").stdout, r"PASS\s+brand guide")
+        self.assertEqual(self.wizard("brand", "--check").returncode, 0)
+        self.assertIn("withdrawal", self.prompt(f"revoke brand {guide['id']}"))
+
+    def test_d5_a_guide_that_changed_or_names_another_id_is_refused(self):
+        ids, guide, _ = self.guide_ready(third_party=False)
+        self.assertIn("NOT recorded", self.prompt("approve brand 0000000000"))
+        kit_file = self.root / "brand" / "guide" / "brand.json"
+        original = kit_file.read_text(encoding="utf-8")
+        kit_file.write_text(original.replace("#7C3AED", "#FF0000"), encoding="utf-8")
+        self.assertIn("changed after", self.prompt(f"approve brand {guide['id']}"))
+        kit_file.write_text(original, encoding="utf-8")
+        self.profile("note", "--field", "image_style", "--text", "Flat shapes.", "--refs", ids["post"])
+        self.assertIn("style profile changed", self.prompt(f"approve brand {guide['id']}"))
+        self.assertFalse((self.root / "brand.json").is_file())
+        self.assertFalse((self.root / "design-skill").exists())
+        self.assertIn("Propose again", self.kit("status").stdout)
+        gfile = self.root / "brand" / "guide" / "guide.json"
+        self.assertEqual(self.kit("propose").returncode, 0)
+        g = json.loads(gfile.read_text(encoding="utf-8"))
+        g["blocked"] = ["the sample visual is too close to ref-0000000000"]
+        gfile.write_text(json.dumps(g), encoding="utf-8")
+        self.assertIn("copy check", self.prompt(f"approve brand {g['id']}"))
+
+    def test_d3_copy_check_flags_a_copy_of_someone_elses_layout_only(self):
+        self.need_pil()
+        theirs = self.theirs()
+        self.add_ref(theirs, "layout", "third-party")
+        close = self.kit("similar", "--image", theirs)
+        self.assertEqual(close.returncode, 1, close.stdout + close.stderr)
+        self.assertIn("TOO CLOSE", close.stdout)
+        other = self.own_post()
+        self.assertEqual(self.kit("similar", "--image", other).returncode, 0)
+        # the owner's own layouts may be reused exactly: they are never compared
+        own_only = pathlib.Path(self.tmp.name) / "own-only"
+        env = {**self.env, "LINKEDIN_STATE_DIR": str(own_only)}
+        run("state_cli.py", "init", env=env)
+        run("setup_wizard.py", "refs", "add", "--file", other, "--kind", "layout", "--owner", "own", env=env)
+        same = run("brand_kit.py", "similar", "--image", other, env=env)
+        self.assertEqual(same.returncode, 0)
+        self.assertIn("No third-party", same.stdout)
+
+    def test_d3_adapted_templates_change_spacing_and_own_templates_stay_exact(self):
+        ids, guide, _ = self.guide_ready()
+        prof = {lay["ref"]: lay for lay in self.style_profile()["layouts"]}
+        tpl = {t["ref"]: t for t in json.loads((self.root / "brand" / "guide" / "templates.json").read_text(
+            encoding="utf-8"))}
+        self.assertEqual(tpl[ids["post"]]["margins"], prof[ids["post"]]["margins"])
+        adapted = tpl[ids["theirs"]]
+        self.assertEqual(adapted["use"], "adapt")
+        self.assertEqual(adapted["columns"], prof[ids["theirs"]]["columns"])
+        for side, value in prof[ids["theirs"]]["margins"].items():
+            self.assertGreaterEqual(abs(adapted["margins"][side] - value), 0.03, side)
+        self.assertEqual(set(adapted["changed"]), {"spacing", "type", "colour", "art"})
+
+    def test_d4_guide_needs_a_profile_and_agents_cant_write_the_skill(self):
+        self.need_pil()
+        out = self.kit("propose")
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("design analyst", out.stderr)
+        for target in (self.root / "design-skill" / "SKILL.md", self.root / "brand" / "guide" / "guide.json",
+                       self.root / "brand" / "versions" / "brand-x.json"):
+            for tool, tool_input in (("Write", {"file_path": str(target), "content": "x"}),
+                                     ("Bash", {"command": f"echo x > {target}"})):
+                res = run("guard_ledger.py", stdin={"tool_name": tool, "tool_input": tool_input}, env=self.env)
+                self.assertIn("deny", res.stdout, (tool, target))
+        ok = run("guard_ledger.py", stdin={"tool_name": "Bash", "tool_input": {
+            "command": f"python3 -I {SCRIPTS / 'brand_kit.py'} propose"}}, env=self.env)
+        self.assertNotIn("deny", ok.stdout)
+
     def test_r9_carousel_over_the_page_limit_stops_with_the_reason(self):
         self.need_image_libs()
         pages = [{"layout": "point", "tag": "Point", "icon": "source", "title": "A *point*", "body": "One line."}] * 10

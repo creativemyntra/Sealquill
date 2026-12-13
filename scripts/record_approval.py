@@ -10,6 +10,9 @@ Recognised lines (anywhere in the prompt, one per line, case-insensitive):
     approve plan <YYYY-MM-DD>  Gate A: the week plan for that Monday
     revoke <ITEM-ID>           withdraw an item approval
     revoke plan <YYYY-MM-DD>
+    approve brand <GUIDE-ID>   the brand guide from brand_kit.py propose: the kit
+                               becomes brand.json and the owner's design skill is written
+    revoke brand <GUIDE-ID>    withdraw it (the files stay until a new guide is approved)
 
 An item approval is recorded only when the item exists, its compliance review
 passed on the current text, and the rule check passes now. The hash of the
@@ -26,6 +29,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import brand_kit  # noqa: E402
 import lint_content  # noqa: E402
 import wf_state  # noqa: E402
 
@@ -33,7 +37,7 @@ RULE_LINE = re.compile(r"^\s*/?rule\s+(dates|quantities|banned_phrases|em_dash|r
                        re.I | re.M)
 GATE_LINE = re.compile(r"^\s*/?gate\s+(plan|draft|learnings|text)\s+(on|off)\s*\.?\s*$", re.I | re.M)
 HASHTAG_LINE = re.compile(r"^\s*/?hashtags\s+(\d{1,2})\s+(\d{1,2})\s*\.?\s*$", re.I | re.M)
-LINE = re.compile(r"^\s*/?(approve|revoke)\s+(plan\s+|drafts\s+)?([A-Za-z0-9._-]+)\s*\.?\s*$", re.I | re.M)
+LINE = re.compile(r"^\s*/?(approve|revoke)\s+(plan\s+|drafts\s+|brand\s+)?([A-Za-z0-9._-]+)\s*\.?\s*$", re.I | re.M)
 
 
 def review_ok(root: pathlib.Path, path: pathlib.Path, item_id: str, full_sha: str) -> tuple[bool, str]:
@@ -170,6 +174,8 @@ def main() -> int:
         scope = scope.strip().lower()
         if verb.lower() == "revoke":
             notes.append(revoke(root, target, scope == "plan", session, prefix=scope))
+        elif scope == "brand":
+            notes.append(brand_kit.apply(root, target, session))
         elif scope == "drafts":
             notes.append(approve_drafts(root, target, session))
         elif scope == "plan":

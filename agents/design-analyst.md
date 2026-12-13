@@ -39,6 +39,9 @@ the ledger guard blocks direct edits so every entry keeps its sources.
    if text fails the reading minimum and suggest the darker ink), the type, the
    notes, and anything skipped. Ask them to confirm or correct. Nothing changes in
    their visuals until they approve the brand guide.
+6. Once they confirm, make the guide: `python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/brand_kit.py" propose`.
+   Show them the guide PNG, its notes and the copy check, and tell them the
+   line to type to use it (`approve brand <ID>`). You can't approve it for them.
 
 Rules:
 - Third-party references guide style only. Their layouts are marked `adapt`:

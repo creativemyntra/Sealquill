@@ -52,6 +52,21 @@ Third-party layouts in it are marked `adapt`: keep the structure, change the
 spacing, art and type. Only the owner's own layouts (`exact`) may be reused
 as they are. See `docs/CONFIGURATION.md` for the keys.
 
+## Brand guide and design skill
+
+`scripts/brand_kit.py propose` (in the plugin's `scripts/`) turns the profile
+into a proposed kit and a one-page brand guide in `<state>/brand/guide/`. Its
+helpers live here: `kit.py` builds the kit, the layout templates and the
+guide page; `similarity.py` is the copy check. Two pictures score from 0 to 1
+on where their content sits and on their colours; at 0.85 or above a visual
+is too close to a third-party reference. Check any finished visual with
+`brand_kit.py similar --image FILE` (exit 1 when too close). The owner's own
+references are never checked.
+
+When the owner types `approve brand <ID>`, the kit becomes `<state>/brand.json`
+and their design skill is written to `<state>/design-skill/SKILL.md` with the
+kit, the templates, the guide and the logo beside it.
+
 ## Render
 
 ```bash
