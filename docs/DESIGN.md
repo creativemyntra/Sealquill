@@ -180,6 +180,13 @@ style references only, so their layouts are adapted and they can never be a
 logo, font file or placed asset. The ledger guard keeps agents from editing
 the list, so a tag changes only through the wizard.
 
+The `design-analyst` agent turns those references into a proposed style
+profile (`<state>/brand/style-profile.json`) with `scripts/design_profile.py`.
+Code measures colours, contrast and layout; the agent adds what only an eye
+sees and the type category. Each entry names its references, third-party
+layouts are marked `adapt`, and the profile changes nothing in `brand.json`
+until the owner approves a brand guide (a later step).
+
 ## Limits and what isn't verified
 
 - Hooks run only where the plugin is installed in Claude Code. Routines and

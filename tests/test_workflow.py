@@ -995,6 +995,154 @@ class WorkflowTest(unittest.TestCase):
             "command": f"python3 -I {wizard} refs list"}}, env=self.env)
         self.assertNotIn("deny", ok.stdout)
 
+    # ---- D2: the design analyst measures references into a proposed style profile ----
+
+    def need_pil(self):
+        import importlib.util
+        if importlib.util.find_spec("PIL") is None:
+            self.skipTest("pillow is not installed")
+
+    def picture(self, name, size, background, blocks=(), ellipses=()):
+        from PIL import Image, ImageDraw
+        img = Image.new("RGB", size, background)
+        draw = ImageDraw.Draw(img)
+        for box, colour in blocks:
+            draw.rectangle(box, fill=colour)
+        for box, colour in ellipses:
+            draw.ellipse(box, fill=colour)
+        path = pathlib.Path(self.tmp.name) / name
+        img.save(path)
+        return str(path)
+
+    def add_ref(self, path_or_url, kind, owner):
+        flag = "--url" if path_or_url.startswith("http") else "--file"
+        out = self.wizard("refs", "add", flag, path_or_url, "--kind", kind, "--owner", owner)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return re.search(r"ref-[0-9a-f]{10}", out.stdout).group(0)
+
+    def own_post(self):
+        return self.picture("own-post.png", (1080, 1350), "#F5F1E8",
+                            [((96, 200 + i * 160, 600 + (i % 3) * 120, 260 + i * 160), "#14213D") for i in range(6)]
+                            + [((96, 1150, 400, 1220), "#E4572E")])
+
+    def profile(self, *args):
+        return run("design_profile.py", *args, env=self.env)
+
+    def style_profile(self):
+        return json.loads((self.root / "brand" / "style-profile.json").read_text(encoding="utf-8"))
+
+    def test_d2_palette_roles_contrast_and_layout_come_from_the_pictures(self):
+        self.need_pil()
+        post = self.add_ref(self.own_post(), "theme", "own")
+        dark = self.add_ref(self.picture("theirs.png", (1080, 1350), "#101418",
+                                         [((80, 150, 480, 1200), "#EAEAEA"), ((600, 150, 1000, 1200), "#EAEAEA")],
+                                         [((700, 600, 900, 800), "#22C55E")]), "layout", "third-party")
+        out = self.profile("analyze")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        prof = self.style_profile()
+        self.assertEqual(prof["status"], "proposed")
+        self.assertEqual(prof["palette"]["background"]["hex"], "#F5F1E8")  # the owner's own post outweighs
+        self.assertEqual(prof["palette"]["ink"]["hex"], "#14213D")
+        self.assertIn(post, prof["palette"]["ink"]["refs"])
+        self.assertTrue(prof["contrast"]["passes_aa"])
+        self.assertEqual(prof["theme"], "light")
+        by_ref = {m["ref"]: m for m in prof["measured"]}
+        self.assertEqual(by_ref[dark]["theme"], "dark")
+        layouts = {lay["ref"]: lay for lay in prof["layouts"]}
+        self.assertEqual(layouts[post]["use"], "exact")
+        self.assertEqual(layouts[post]["alignment"], "left")
+        self.assertEqual(layouts[post]["columns"], 1)
+        self.assertEqual(layouts[dark]["use"], "adapt")  # someone else's layout is adapted, never copied
+        self.assertEqual(layouts[dark]["columns"], 2)
+        self.assertIn("passes", self.profile("show").stdout)
+        # nothing in the brand kit changes: the profile is only a proposal
+        self.assertFalse((self.root / "brand.json").exists())
+
+    def test_d2_logo_colour_wins_the_accent_and_skipped_references_are_listed(self):
+        self.need_pil()
+        self.add_ref(self.own_post(), "theme", "own")
+        logo = self.add_ref(self.picture("logo.png", (400, 400), "#FFFFFF", ellipses=[((50, 50, 350, 350), "#2E6BE4")]),
+                            "logo", "own")
+        link = self.add_ref("https://www.linkedin.com/posts/someone_a-post", "look", "third-party")
+        svg = pathlib.Path(self.tmp.name) / "icon.svg"
+        svg.write_text('<svg xmlns="http://www.w3.org/2000/svg"></svg>', encoding="utf-8")
+        icon = self.add_ref(str(svg), "asset", "own")
+        out = self.profile("analyze")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        prof = self.style_profile()
+        self.assertEqual(prof["palette"]["accent"]["hex"], "#2E6BE4")
+        self.assertEqual(prof["palette"]["accent"]["from"], "logo")
+        self.assertEqual(prof["palette"]["accent"]["refs"], [logo])
+        skipped = {s["ref"]: s["reason"] for s in prof["skipped"]}
+        self.assertIn("screenshot", skipped[link])
+        self.assertIn(icon, skipped)
+        self.assertIn("from your logo", out.stdout)
+
+    def test_d2_notes_and_type_cite_references_and_survive_a_new_analysis(self):
+        self.need_pil()
+        post = self.add_ref(self.own_post(), "theme", "own")
+        self.assertEqual(self.profile("note", "--field", "image_style", "--text", "x", "--refs", post).returncode, 2)
+        self.assertEqual(self.profile("analyze").returncode, 0)
+        ok = self.profile("note", "--field", "image_style", "--text", "Flat shapes, no photos.", "--refs", post)
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        for bad in (("note", "--field", "mood", "--text", "x", "--refs", post),
+                    ("note", "--field", "icon_style", "--text", "x", "--refs", "ref-0000000000"),
+                    ("note", "--field", "icon_style", "--text", "x", "--refs", ""),
+                    ("note", "--field", "icon_style", "--text", "x" * 301, "--refs", post),
+                    ("font", "--role", "display", "--category", "script", "--refs", post),
+                    ("font", "--role", "caption", "--category", "serif", "--refs", post),
+                    ("font", "--role", "body", "--category", "sans", "--refs", post, "--own", post)):
+            self.assertEqual(self.profile(*bad).returncode, 2, bad)
+        serif = self.profile("font", "--role", "display", "--category", "serif", "--weight", "semibold", "--refs", post)
+        self.assertEqual(serif.returncode, 0, serif.stderr)
+        font_file = PLUGIN / "skills" / "visual-engine" / "assets" / "fonts" / "Inter-Regular.otf"
+        own_font = self.add_ref(str(font_file), "font", "own")
+        mine = self.profile("font", "--role", "body", "--category", "sans", "--refs", post, "--own", own_font)
+        self.assertEqual(mine.returncode, 0, mine.stderr)
+        self.assertEqual(self.profile("analyze").returncode, 0)  # re-measure keeps what the analyst saw
+        prof = self.style_profile()
+        self.assertEqual(prof["notes"]["image_style"], {"text": "Flat shapes, no photos.", "refs": [post]})
+        self.assertFalse(prof["type"]["display"]["own"])
+        self.assertTrue(prof["type"]["display"]["file"].startswith("SourceSerif4"))
+        self.assertTrue(prof["type"]["body"]["own"])
+        # removing a reference drops what came only from it
+        self.assertEqual(self.wizard("refs", "remove", "--id", own_font).returncode, 0)
+        self.assertEqual(self.profile("analyze").returncode, 0)
+        self.assertNotIn("body", self.style_profile().get("type", {}))
+
+    def test_d2_broken_or_missing_references_stop_the_analysis(self):
+        self.need_pil()
+        out = self.profile("analyze")
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("refs add", out.stderr)
+        post = self.add_ref(self.own_post(), "theme", "own")
+        stored = next((self.root / "brand" / "refs").glob(post + ".*"))
+        stored.unlink()
+        out = self.profile("analyze")
+        self.assertEqual(out.returncode, 2)
+        self.assertIn(post, out.stderr)
+        self.assertFalse((self.root / "brand" / "style-profile.json").exists())
+
+    def test_d2_doctor_warns_until_every_reference_is_analysed_and_guard_keeps_sources(self):
+        self.need_pil()
+        self.add_ref(self.own_post(), "theme", "own")
+        doctor = self.wizard("doctor").stdout
+        self.assertRegex(doctor, r"WARN\s+style profile")
+        self.assertEqual(self.profile("analyze").returncode, 0)
+        self.assertRegex(self.wizard("doctor").stdout, r"PASS\s+style profile")
+        late = self.add_ref(self.picture("late.png", (600, 600), "#FFFFFF", [((50, 50, 300, 300), "#000000")]),
+                            "look", "third-party")
+        self.assertIn(late, self.wizard("doctor").stdout)
+        target = str(self.root / "brand" / "style-profile.json")
+        for tool, tool_input in (("Write", {"file_path": target, "content": "{}"}),
+                                 ("Edit", {"file_path": target, "old_string": "adapt", "new_string": "exact"}),
+                                 ("Bash", {"command": f"sed -i s/adapt/exact/ {target}"})):
+            out = run("guard_ledger.py", stdin={"tool_name": tool, "tool_input": tool_input}, env=self.env)
+            self.assertIn("deny", out.stdout, tool)
+        ok = run("guard_ledger.py", stdin={"tool_name": "Bash", "tool_input": {
+            "command": f"python3 -I {SCRIPTS / 'design_profile.py'} analyze"}}, env=self.env)
+        self.assertNotIn("deny", ok.stdout)
+
     def test_r9_carousel_over_the_page_limit_stops_with_the_reason(self):
         self.need_image_libs()
         pages = [{"layout": "point", "tag": "Point", "icon": "source", "title": "A *point*", "body": "One line."}] * 10

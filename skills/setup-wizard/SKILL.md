@@ -232,6 +232,12 @@ copy or edit `brand/refs.json` yourself.
 A font file they add is saved under `<state>/brand/fonts/` and can be named
 in the brand step without `--fonts-dir`.
 
+Once references are in, run the `design-analyst` agent. It measures them,
+adds what it sees, and shows the owner a proposed style profile with the
+references each part came from. Nothing changes in their visuals yet; the
+answers it finds can fill in the brand questions below (accent, fonts, the
+look), so ask the owner to confirm them there.
+
 ### 11. brand
 
 Every visual uses the owner's own colours and fonts. Ask, one at a time:

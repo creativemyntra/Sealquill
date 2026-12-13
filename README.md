@@ -21,6 +21,7 @@ audience, approval stops, publishing mode and look in `/setup`.
 | Scan | `trend-scout` | Picks the week's anchor topic from primary sources |
 | Plan | `content-strategist` | Builds the week's slots and stops for `approve plan <monday>` |
 | Write | `post-writer`, `longform-writer` | Drafts posts, polls, articles and ebook chapters in your voice |
+| Learn style | `design-analyst` | Turns your design references into a proposed style profile, citing each source |
 | Design | `visual-designer` | Renders a picture-led visual for each item |
 | Review | `compliance-reviewer` | Checks rules and facts, builds the review pack, stops for `approve <ITEM-ID>` |
 | Publish | `publisher` | Schedules approved posts in Publora, or hands them to you to post by hand |

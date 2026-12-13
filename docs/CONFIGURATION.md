@@ -17,6 +17,7 @@ linkedin-state/
   brand.json          colours, fonts and labels for every visual (from /setup brand)
   brand/refs.json     your design references and their owner tags (from /setup refs)
   brand/refs/         the stored reference files
+  brand/style-profile.json  the design analyst's proposed style (from design_profile.py)
   brand/fonts/        your own font files, found by the renderer without fonts_dir
   approvals.jsonl     approval ledger (written only by the approval hook)
   post-log.md         one row per published item
@@ -106,6 +107,26 @@ missing. LinkedIn links need a screenshot (`refs attach`), since LinkedIn
 pages can't be read by a fetch. Agents can't edit this file directly.
 The visual checks use the same rule switches and blocked names as posts.
 See `skills/visual-engine/SKILL.md` for every key.
+
+## brand/style-profile.json
+
+Written only by `scripts/design_profile.py`, which the `design-analyst` agent
+runs after `/setup refs`. It is a proposal (`"status": "proposed"`) and never
+changes `brand.json`.
+
+| Key | Meaning |
+| --- | --- |
+| `palette` | `background`, `ink`, `accent` and up to three `support` colours, each with the references it came from; `accent.from` is `logo` when your own logo set it |
+| `contrast` | text-on-background ratio, whether it passes the 4.5:1 reading minimum, and the accent's ratio |
+| `theme` | `light` or `dark` |
+| `grid` | side margin (share of the width), alignment and columns, voted across the pictures |
+| `layouts` | one row per layout picture; `use` is `exact` for your own, `adapt` for someone else's |
+| `type` | `display`, `body`, `mono`: category, weight, the bundled or own font file, alternatives to try |
+| `notes` | `image_style`, `icon_style`, `motion_style`, `logo_rules`, `layout_notes`, each with its references |
+| `measured`, `skipped` | what was measured, and what wasn't and why (a link with no screenshot, a font, a vector file) |
+
+Analysing again keeps the notes and type, and drops any entry whose
+references are all gone.
 
 ## Content rules
 

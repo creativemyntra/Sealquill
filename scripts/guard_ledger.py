@@ -11,6 +11,9 @@ Blocked targets:
   brand/refs.json                     the design references and their owner tags
                                       (own or third-party); only the setup
                                       wizard's refs command writes it
+  brand/style-profile.json            the measured style profile; only
+                                      design_profile.py writes it, so every
+                                      entry keeps the references it came from
   any file inside the installed plugin (rules.json, hooks.json, scripts)
   denylist.txt (removing names)       an agent may add names, never edit or
                                       overwrite the file
@@ -24,7 +27,7 @@ import pathlib
 import re
 import sys
 
-PROTECTED = re.compile(r"approvals\.jsonl|(?:^|/)profile\.json$|reach/current\.json$|reach/reviews\.jsonl$|(?:^|/)brand/refs\.json$|linkedin-content-workflow/config/rules\.json|"
+PROTECTED = re.compile(r"approvals\.jsonl|(?:^|/)profile\.json$|reach/current\.json$|reach/reviews\.jsonl$|(?:^|/)brand/refs\.json$|(?:^|/)brand/style-profile\.json$|linkedin-content-workflow/config/rules\.json|"
                        r"linkedin-content-workflow/hooks/hooks\.json|(?:^|/)hooks\.json$")
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUN_SCRIPT = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + re.escape(str(PLUGIN_ROOT)) +
@@ -61,7 +64,7 @@ def main() -> int:
         cmd = data.get("command", "")
         # Running the plugin's own scripts is fine; writing into the plugin is not.
         rest = RUN_SCRIPT.sub(" ", cmd)
-        if (re.search(r"approvals\.jsonl|profile\.json|reach/current\.json|reach/reviews\.jsonl|brand/refs\.json|"
+        if (re.search(r"approvals\.jsonl|profile\.json|reach/current\.json|reach/reviews\.jsonl|brand/refs\.json|brand/style-profile\.json|"
                        r"config/rules\.json|hooks/hooks\.json", rest)
                 or str(PLUGIN_ROOT) in rest) and BASH_WRITE.search(rest):
             deny("This command could change the approval ledger or the rule files. "

@@ -8,6 +8,18 @@ All notable changes to this plugin. The format follows
 
 ### Added
 
+- Design analyst: a new `design-analyst` agent and `scripts/design_profile.py`
+  turn your references into a proposed style profile
+  (`<state>/brand/style-profile.json`). Code measures the background, text and
+  accent colours (your own logo's colour wins the accent), text contrast
+  against the 4.5:1 reading minimum, side margins, columns and alignment. The
+  agent adds what only an eye can see (image style, icon style, motion, logo
+  rules, layout notes) and the type category, matched to a bundled
+  open-licence font or your own font file. Every entry names the references
+  it came from; your own layouts are marked `exact`, someone else's `adapt`.
+  The profile is a proposal and changes nothing in `brand.json`. The health
+  check warns until every reference has been analysed, and the ledger guard
+  keeps agents from editing the profile directly.
 - Design references: `/setup refs` keeps the pictures, links, logo and font
   files you want your visuals to follow, each tagged `own` (reuse allowed) or
   `third-party` (style only, layouts adapted, never copied). Someone else's

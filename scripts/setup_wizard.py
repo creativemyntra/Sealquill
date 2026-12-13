@@ -707,6 +707,8 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
             "" if kept else "add pictures or links of the look you want with /setup refs", warn=True)
         for line in todo:
             add(False, "reference screenshot", line, warn=True)
+        if kept:
+            add(*style_profile_check(root, kept), warn=True)
     except refs_mod.RefError as exc:
         add(False, "design references intact", str(exc))
     add(state["brand"], "brand step done",
@@ -725,6 +727,22 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
     except (OSError, subprocess.SubprocessError):
         add(True, "git not available; skipped the gitignore check", warn=True)
     return rows
+
+
+def style_profile_check(root: pathlib.Path, kept: list) -> tuple:
+    """Has the design analyst measured every reference? (Read only; the analyst writes it.)"""
+    path = refs_mod.paths(root)["base"] / "style-profile.json"
+    if not path.is_file():
+        return False, "style profile", "run the design analyst so your references shape your visuals"
+    try:
+        prof = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return False, "style profile", f"{path} isn't valid JSON; run the design analyst again"
+    seen = {m.get("ref") for m in prof.get("measured", []) + prof.get("skipped", [])}
+    new = [r["id"] for r in kept if r["id"] not in seen]
+    if new:
+        return False, "style profile", f"references added since the last analysis: {', '.join(new)}"
+    return True, "style profile", ""
 
 
 def cmd_doctor(root, _args) -> int:

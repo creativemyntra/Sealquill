@@ -43,6 +43,15 @@ Keys: `colors` (`background`, `text`, `muted`, `line`, `accent`, `surface`, all 
 
 Fonts are found in `fonts_dir`, then in `<state>/brand/fonts/` (own font files added with `/setup refs`), then in `assets/fonts/`. A missing font stops the render and names the file; there is no silent fallback and no download. The bundled fonts are open-licence: Source Serif 4 (Semibold, Semibold Italic), IBM Plex Mono Medium, Inter (Regular, Medium, SemiBold), with their licence texts beside them.
 
+## Style profile
+
+The `design-analyst` agent writes `<state>/brand/style-profile.json` with
+`scripts/design_profile.py` (`analyze`, `note`, `font`, `show`). It is a
+proposal measured from the owner's references and never changes `brand.json`.
+Third-party layouts in it are marked `adapt`: keep the structure, change the
+spacing, art and type. Only the owner's own layouts (`exact`) may be reused
+as they are. See `docs/CONFIGURATION.md` for the keys.
+
 ## Render
 
 ```bash
