@@ -27,6 +27,12 @@ All notable changes to this plugin. The format follows
   visuals and the review pack.
 - Manual publishing makes no scheduler call; scheduled runs
   (`LINKEDIN_RUN_MODE=scheduled`) never schedule, hand over or publish.
+- Every claim needs a source: items list their claims in `## Claims` with a
+  link from `## Sources` (or `own:` for the owner's own experience). The rule
+  check fails a sentence with a digit or a claim phrase that has no sourced
+  line, `state_cli.py cut-unsourced` cuts it and keeps a list under
+  `## Cut claims`, and the review pack shows every claim, its source and
+  what was cut. No switch turns this off.
 
 ### Changed
 

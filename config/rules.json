@@ -158,5 +158,16 @@
     "double-checked",
     "double-checking",
     "half-baked"
-  ]
+  ],
+  "claim_markers": [
+    "according to",
+    "(?:studies|research|data|surveys?|reports?|analysts?|experts) (?:show|shows|showed|shown|find|finds|found|suggests?|suggested|says?|said|predicts?)",
+    "(?:a|one|the|new|recent) (?:study|survey|report|poll|paper|benchmark) (?:by|from|of|found|finds|shows|says)",
+    "(?:per ?cent|percentage points?)",
+    "(?:announced|launched|unveiled|acquired|raised|shipped by)",
+    "(?:is|are) now (?:available|generally available|in preview|in beta|free)",
+    "(?:times|x) (?:faster|slower|more|less|cheaper|better)",
+    "(?:doubled|tripled|halved|quadrupled)"
+  ],
+  "_claim_markers_comment": "Phrases that mark a factual claim. A sentence with one of these, or with a digit, needs a sourced line in the item's ## Claims or it is cut. Owners can't switch this check off."
 }

@@ -52,7 +52,9 @@ allow:                    optional; words passed past the date/quantity check
 ## Article         public (articles)
 ## Visual text     public words on the graphic
 ## Visual spec     internal: spec path and concept
+## Claims          internal: `- <words in the text> | <link>` or `| own: <what you saw>`
 ## Sources         internal: links that back each claim
+## Cut claims      internal: what cut-unsourced removed; shown in the review pack
 ## Notes           internal
 ```
 

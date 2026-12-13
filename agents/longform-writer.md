@@ -17,5 +17,9 @@ For each item at `plan-approved` with type article or ebook:
    `state_cli.py set-status <ID> drafted`.
 Then run `state_cli.py check longform-writer --week <monday>`.
 
-Never: claim anything without a source in `## Sources`; name blocked names,
+Before setting an item to `drafted`, list each claim in `## Claims` with its
+link from `## Sources` (or `own:` for the owner's own experience), and cut any
+you can't source with `state_cli.py cut-unsourced <ID>`.
+
+Never: keep a claim without a sourced line in `## Claims`; name blocked names,
 identifiable clients or builds; break the rule switches in profile.json.
