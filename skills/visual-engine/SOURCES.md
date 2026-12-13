@@ -15,6 +15,6 @@ Where the licence was not stated or not confirmed, only the general idea was use
 ## Fonts
 
 Bundled in `visual-engine/assets/fonts/` under the SIL Open Font Licence 1.1, with the licence files beside them:
-- Instrument Serif (Regular, Italic)
+- Source Serif 4 (Semibold, Semibold Italic), by Adobe
 - IBM Plex Mono (Medium)
 - Inter (Regular, Medium, SemiBold)

@@ -29,7 +29,7 @@ The engine reads one brand, in this order:
 2. `brand.json` in the state folder (`--state`, `LINKEDIN_STATE_DIR`, or `./linkedin-state`). `/setup brand` writes it.
 3. A preset: `LINKEDIN_BRAND_PRESET`, or `clean` when nothing is set.
 
-Presets live in `presets/`: `clean` (white, blue accent, Inter), `calm` (soft grey-green, teal accent, a serif headline) and `bold` (white, violet accent, heavy sans). A brand file can name a preset and override only what differs:
+Presets live in `presets/`: `clean` (white, blue accent, Inter), `calm` (soft grey-green, teal accent, a Source Serif headline) and `bold` (white, violet accent, heavy sans). A brand file can name a preset and override only what differs:
 
 ```json
 {"preset": "clean",
@@ -41,7 +41,7 @@ Presets live in `presets/`: `clean` (white, blue accent, Inter), `calm` (soft gr
 
 Keys: `colors` (`background`, `text`, `muted`, `line`, `accent`, `surface`, all hex), `tints` (five soft fills behind pictures), `fonts` (`display`, `display_italic`, `mono`, `sans`, `sans_medium`, `sans_semibold`, as file names), `fonts_dir`, `author` (footer), `header` (running header), `stamp` (one or two short lines), `look` (a note on the look the owner likes, for the designer agent).
 
-Fonts are found in `fonts_dir` and then in `assets/fonts/`. A missing font stops the render and names the file; there is no silent fallback and no download. The bundled fonts are open-licence: Instrument Serif (Regular, Italic), IBM Plex Mono Medium, Inter (Regular, Medium, SemiBold), with their licence texts beside them.
+Fonts are found in `fonts_dir` and then in `assets/fonts/`. A missing font stops the render and names the file; there is no silent fallback and no download. The bundled fonts are open-licence: Source Serif 4 (Semibold, Semibold Italic), IBM Plex Mono Medium, Inter (Regular, Medium, SemiBold), with their licence texts beside them.
 
 ## Render
 

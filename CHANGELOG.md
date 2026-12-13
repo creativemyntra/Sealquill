@@ -10,7 +10,8 @@ All notable changes to this plugin. The format follows
 
 - Your brand on every visual: `/setup brand` saves `brand.json` (colours,
   fonts, footer, header, stamp, a note on the look you like). Without it,
-  visuals use a neutral preset: `clean`, `calm` or `bold`.
+  visuals use a neutral preset: `clean`, `calm` or `bold`. The `calm`
+  preset's headline font is Source Serif 4 (bundled, open licence).
 - The visual skills now ship inside the plugin (`visual-engine`,
   `metaphor-image`, `explainer-visual`, `carousel-builder`,
   `ebook-designer`), with neutral examples. The renderer reads the brand, never
