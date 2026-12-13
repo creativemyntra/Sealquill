@@ -38,4 +38,6 @@ and share. It is never where a new, untested idea starts.
 
 ## Sources
 
-Every claim in long form needs a source in `## Sources`, or it is cut.
+Every claim in long form needs a line in `## Claims` with a link from
+`## Sources` (or `own:` for the owner's own experience), or it is cut with
+`state_cli.py cut-unsourced <ID>`.

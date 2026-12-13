@@ -87,7 +87,8 @@ See `skills/visual-engine/SKILL.md` for every key.
 ## Content rules
 
 On for every owner: AI-signature phrasing (`banned_phrases`), the blocked
-names in `denylist.txt`, a source for every claim, and your typed approval of
+names in `denylist.txt`, a source for every claim (claims with none are cut
+and listed in the review pack), and your typed approval of
 the finished text before anything is scheduled or handed over. The approval
 can't be turned off.
 

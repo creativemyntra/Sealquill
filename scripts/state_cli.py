@@ -8,6 +8,7 @@
     state_cli.py check STAGE [--week MONDAY]     handoff check for a stage
     state_cli.py review-pack --week MONDAY      Gate B pack the owner reads
     state_cli.py write-review ITEM-ID --verdict pass|fail [--note "..."]
+    state_cli.py cut-unsourced ITEM-ID [--sentence "..."]   cut claims with no source
     state_cli.py summary                        what waits at each gate
 
 Agents never set "approved": only the owner's typed "approve <ITEM-ID>" does,
@@ -19,6 +20,7 @@ import argparse
 import datetime as dt
 import json
 import pathlib
+import re
 import shutil
 import sys
 
@@ -27,12 +29,12 @@ import lint_content  # noqa: E402
 import wf_state  # noqa: E402
 
 ITEM_TEMPLATE = {
-    "post": ["Post", "First comment", "Visual text", "Visual spec", "Sources", "Notes"],
-    "poll": ["Post", "Poll question", "Poll options", "Sources", "Notes"],
-    "article": ["Post", "Article", "Sources", "Notes"],
-    "carousel": ["Post", "Visual text", "Visual spec", "Sources", "Notes"],
-    "ebook": ["Post", "Ebook", "Visual spec", "Sources", "Notes"],
-    "comment": ["Comment", "Target", "Notes"],
+    "post": ["Post", "First comment", "Visual text", "Visual spec", "Claims", "Sources", "Notes"],
+    "poll": ["Post", "Poll question", "Poll options", "Claims", "Sources", "Notes"],
+    "article": ["Post", "Article", "Claims", "Sources", "Notes"],
+    "carousel": ["Post", "Visual text", "Visual spec", "Claims", "Sources", "Notes"],
+    "ebook": ["Post", "Ebook", "Visual spec", "Claims", "Sources", "Notes"],
+    "comment": ["Comment", "Target", "Claims", "Sources", "Notes"],
 }
 
 # What each stage must leave behind before the next one starts.
@@ -313,6 +315,68 @@ def cmd_write_review(root, args) -> int:
     return 0
 
 
+CUT_FROM = {"plan-approved", "drafted", "designed"}
+
+
+def cmd_cut_unsourced(root, args) -> int:
+    """Cut every claim the source rule names (and any --sentence) from the
+    public text, and list what was cut under `## Cut claims`."""
+    path = wf_state.find_item(root, args.item)
+    if not path:
+        print(f"no item {args.item}", file=sys.stderr)
+        return 2
+    meta, body = wf_state.read_item(path)
+    if meta.get("status") not in CUT_FROM:
+        print(f"{path.stem} is '{meta.get('status')}'. Claims are cut while drafting or reviewing, before approval; "
+              "set it back to 'drafted' first.", file=sys.stderr)
+        return 3
+    report = lint_content.lint_item(path, root)
+    targets = [f["match"] for f in report["findings"] if f["rule"] == "unsourced-claim"]
+    no_source = [f["words"] for f in report["findings"] if f["rule"] == "claim-no-source"]
+    targets += no_source + list(args.sentence or [])
+    if not targets:
+        print(f"{path.stem}: every claim has a source; nothing to cut.")
+        return 0
+    cut = []
+    out_lines, current = [], None
+    for line in body.splitlines():
+        if line.startswith("## "):
+            current = line[3:].strip().lower()
+            out_lines.append(line)
+            continue
+        if current in lint_content.CLAIM_SECTIONS:
+            kept = []
+            for sentence in lint_content.split_sentences(line):
+                bare = lint_content._bare(sentence)
+                if bare and any(lint_content._covers(t, bare) for t in targets):
+                    cut.append((current, sentence.strip()))
+                else:
+                    kept.append(sentence)
+            if not kept and line.strip():
+                continue  # the whole line was the claim
+            if len(kept) != len(lint_content.split_sentences(line)):
+                prefix = re.match(r"\s*(?:[-*\u2022>]\s*)?", line).group(0)
+                line = " ".join(kept)
+                if prefix.strip() and not line.startswith(prefix):
+                    line = prefix + line.lstrip()
+        elif current == "claims" and line.strip():
+            words = lint_content.parse_claims("## Claims\n" + line)
+            if words and words[0]["words"] in no_source:
+                continue
+        out_lines.append(line)
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(out_lines) + "\n")
+    listing = "\n".join(f"- [{sec}] {sentence}" for sec, sentence in cut) or "- (no sentence matched in the text)"
+    if "\n## Cut claims" in "\n" + text:
+        text = text.replace("## Cut claims\n", "## Cut claims\n\n" + listing + "\n", 1)
+    else:
+        text = text.rstrip("\n") + "\n\n## Cut claims\n\n" + listing + "\n"
+    wf_state.write_item(path, meta, text)
+    print(f"{path.stem}: cut {len(cut)} sentence(s) with no source")
+    for sec, sentence in cut:
+        print(f"  [{sec}] {sentence}")
+    return 0
+
+
 def cmd_review_pack(root, args) -> int:
     week = args.week or wf_state.monday_of()
     out = [f"# Review pack, week of {week}", "",
@@ -330,6 +394,15 @@ def cmd_review_pack(root, args) -> int:
                 out += [f"### {name.capitalize()}", "", sec[name], ""]
         if sec.get("visual spec"):
             out += ["### Visual", "", sec["visual spec"], ""]
+        claims = rep.get("claims") or []
+        if claims:
+            out += ["### Claims and sources", ""]
+            out += [f"- {c['words']} | {c['source'] or 'no source'}" for c in claims] + [""]
+        own = [c["words"] for c in claims if c["kind"] == "own"]
+        if own:
+            out += ["Claims resting on your own experience (confirm they are true): " + "; ".join(own), ""]
+        if sec.get("cut claims"):
+            out += ["### Cut for having no source", "", sec["cut claims"], ""]
         if rep["allowed"]:
             out += [f"Words allowed past the date and quantity check: {', '.join(rep['allowed'])}", ""]
         warns = [f for f in rep["findings"] if f["severity"] == "warn"]
@@ -404,12 +477,15 @@ def main(argv) -> int:
     w.add_argument("item")
     w.add_argument("--verdict", choices=["pass", "fail"], required=True)
     w.add_argument("--note")
+    cu = sub.add_parser("cut-unsourced")
+    cu.add_argument("item")
+    cu.add_argument("--sentence", action="append", help="also cut this sentence (a claim the check missed)")
     sub.add_parser("summary")
     args = p.parse_args(argv)
     root = wf_state.state_dir()
     return {"init": cmd_init, "new-item": cmd_new_item, "set-status": cmd_set_status, "list": cmd_list,
             "check": cmd_check, "review-pack": cmd_review_pack, "write-review": cmd_write_review,
-            "summary": cmd_summary}[args.cmd](root, args)
+            "cut-unsourced": cmd_cut_unsourced, "summary": cmd_summary}[args.cmd](root, args)
 
 
 if __name__ == "__main__":

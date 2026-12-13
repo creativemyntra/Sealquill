@@ -97,6 +97,14 @@ line; the denylist and the em dash can't be allowed, and the review pack shows
 the owner every allowed word. Rule groups can be switched off by the owner
 typing `rule <name> on|off`; the denylist is always on.
 
+The source rule is checked on the item file, also with no switch: each
+public sentence with a digit or a phrase from `claim_markers` must be covered
+by a `## Claims` line whose link is listed in `## Sources` (or marked `own:`).
+`state_cli.py cut-unsourced` cuts what fails and keeps a list under
+`## Cut claims` for the review pack. The words of a claim, not the link,
+are what the check matches; whether the page really says it is the
+reviewer's job, and the owner sees every claim and link before approving.
+
 ## State and approvals
 
 One folder, `LINKEDIN_STATE_DIR` or `./linkedin-state` (gitignored):

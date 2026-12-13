@@ -15,6 +15,20 @@ Rules (word lists in config/rules.json; switches in <state>/profile.json):
   error  over the LinkedIn length limits
   warn   hashtags outside the profile's range, denylist file missing
 
+Source rule (item files only, on for every owner, no switch):
+  error  unsourced-claim: a public sentence that reads as a factual claim (a
+         digit, or a phrase in config/rules.json claim_markers) with no
+         sourced line in the item's `## Claims`
+  error  claim-no-source: a `## Claims` line whose source is missing, is not
+         a link listed in `## Sources`, and is not marked `own:`
+  warn   claim-not-found: a sourced claim whose words are not in the text
+`state_cli.py cut-unsourced ITEM` cuts what these errors name and lists it
+under `## Cut claims`, which the review pack shows to the owner.
+
+A `## Claims` line is `- <words as they appear in the text> | <link>`, or
+`- <words> | own: <what the owner saw>` for the owner's own experience; the
+review pack lists every `own:` claim so the owner confirms it.
+
 An item may list `allow:` words in its frontmatter (semicolon separated) to
 pass a specific date or quantity finding, for example a product version. The
 allow list never covers denylist names or the em dash, and the reviewer and
@@ -151,6 +165,105 @@ def lint_text(text: str, section: str, rules: dict, denylist: list[str],
     return out
 
 
+# ---------------------------------------------------------- sources
+
+URL = re.compile(r"https?://[^\s)>\]]+")
+HASHTAG = re.compile(r"(?<!\w)#\w+")
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+CLAIM_SECTIONS = ("post", "comment", "first comment", "article", "poll question", "visual text", "ebook")
+
+
+def _norm(text: str) -> str:
+    text = text.replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
+    text = re.sub(r"\s+", " ", text).strip().lower()
+    return text.strip(" .,;:!?\"'()[]-\u2022*>")
+
+
+def parse_claims(body: str) -> list[dict]:
+    """Lines of `## Claims`: words, the source as written, its kind and link."""
+    out = []
+    for line in wf_state.sections(body).get("claims", "").splitlines():
+        line = line.strip()
+        if not line or line[0] not in "-*\u2022":
+            continue
+        line = line.lstrip("-*\u2022 ").strip()
+        words, sep, source = line.rpartition("|")
+        if not sep:
+            words, source = line, ""
+        words, source = words.strip().strip('"\u201c\u201d'), source.strip()
+        if not words:
+            continue
+        link = URL.search(source)
+        if source.lower().startswith("own:") and source[4:].strip():
+            kind = "own"
+        elif link:
+            kind = "link"
+        else:
+            kind = "none"
+        out.append({"words": words, "source": source, "kind": kind, "link": link.group(0).rstrip(".,;") if link else ""})
+    return out
+
+
+def source_links(body: str) -> set:
+    return {u.rstrip(".,;") for u in URL.findall(wf_state.sections(body).get("sources", ""))}
+
+
+def split_sentences(line: str) -> list[str]:
+    return [s for s in SENTENCE_END.split(line) if s.strip()]
+
+
+def _bare(line: str) -> str:
+    """A line without bullets, links and hashtags: what the claim check reads."""
+    line = URL.sub(" ", line)
+    line = HASHTAG.sub(" ", line)
+    return line.lstrip("-*\u2022> ").strip()
+
+
+def looks_like_claim(sentence: str, rules: dict, allow: list[str]) -> bool:
+    allow_l = {a.lower() for a in allow}
+    for token in re.findall(r"\S*\d\S*", sentence):
+        if token.strip(".,;:!?()\"'").lower() not in allow_l:
+            return True
+    return any(re.search(r"(?<![\w-])" + m + r"(?![\w-])", sentence, re.I) for m in rules.get("claim_markers", []))
+
+
+def _covers(claim: str, sentence: str) -> bool:
+    c, s = _norm(claim), _norm(sentence)
+    return bool(c) and bool(s) and (c in s or s in c)
+
+
+def check_sources(body: str, public: dict, rules: dict, allow: list[str]) -> tuple[list[dict], list[dict]]:
+    """Findings for the source rule, and the parsed claims (for the review pack)."""
+    claims = parse_claims(body)
+    listed = source_links(body)
+    findings = []
+    sourced = []
+    for c in claims:
+        if c["kind"] == "own" or (c["kind"] == "link" and c["link"] in listed):
+            sourced.append(c)
+            continue
+        why = ("no source" if c["kind"] == "none" else
+               f"link {c['link']} is not in ## Sources")
+        findings.append({"severity": "error", "rule": "claim-no-source", "match": f"{c['words']} ({why})",
+                         "section": "claims", "line": 0, "words": c["words"]})
+    for section in CLAIM_SECTIONS:
+        text = public.get(section, "")
+        for n, line in enumerate(text.splitlines(), 1):
+            for sentence in split_sentences(_bare(line)):
+                if not looks_like_claim(sentence, rules, allow):
+                    continue
+                if any(_covers(c["words"], sentence) for c in sourced):
+                    continue
+                findings.append({"severity": "error", "rule": "unsourced-claim", "match": sentence.strip(),
+                                 "section": section, "line": n})
+    joined = _norm(" ".join(public.get(s, "") for s in CLAIM_SECTIONS))
+    for c in sourced:
+        if _norm(c["words"]) not in joined:
+            findings.append({"severity": "warn", "rule": "claim-not-found", "match": c["words"],
+                             "section": "claims", "line": 0})
+    return findings, claims
+
+
 def lint_item(path: pathlib.Path, root: pathlib.Path | None = None) -> dict:
     meta, body = wf_state.read_item(path)
     root = root or path.resolve().parents[3]
@@ -167,9 +280,11 @@ def lint_item(path: pathlib.Path, root: pathlib.Path | None = None) -> dict:
                          "match": "no Post / Poll / Article section", "section": "-", "line": 0})
     for section, text in public.items():
         findings += lint_text(text, section, rules, denylist, allow)
+    source_findings, claims = check_sources(body, public, rules, allow)
+    findings += source_findings
     errors = [f for f in findings if f["severity"] == "error"]
     return {"item": meta.get("id", path.stem), "ok": not errors, "allowed": allow,
-            "denylist_found": found, "findings": findings}
+            "denylist_found": found, "findings": findings, "claims": claims}
 
 
 def format_report(report: dict) -> str:

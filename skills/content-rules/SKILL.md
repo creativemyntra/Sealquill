@@ -31,9 +31,19 @@ readers the owner named in setup, from the seat the owner described.
 
 Post, first comment, poll, article and visual text:
 
-- Sources: every factual claim has a source in the item's `## Sources` that
-  the reader can open. A claim with no source is cut, and the review pack
-  lists what was cut.
+- Sources: every factual claim has a source the reader can open. The writer
+  lists each claim in the item's `## Claims` as
+  `- <words as they appear in the text> | <link>`, and the link also goes in
+  `## Sources`. The owner's own experience is written
+  `- <words> | own: <what they saw>`, and the review pack asks the owner to
+  confirm each one. A sentence with a digit or a claim phrase (according to,
+  a survey found, announced, per cent, doubled and the rest in
+  `config/rules.json` `claim_markers`) fails the check until it has a sourced
+  line. A claim with no source is cut with `state_cli.py cut-unsourced <ID>`,
+  never kept with a note; the cut sentences move to `## Cut claims` and the
+  review pack lists them. The check can't spot every claim, so the writer and
+  reviewer still read for claims without those markers and list or cut them
+  (`cut-unsourced <ID> --sentence "<the sentence>"`).
 - `banned_phrases`: AI-signature phrasing such as leverage, landscape,
   journey, deep dive, unlock, streamline, game changer, "it's not just X,
   it's Y", "That's the shift", "Agree?", "Thoughts?", "follow for more",

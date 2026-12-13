@@ -219,6 +219,115 @@ class WorkflowTest(unittest.TestCase):
         self.assertNotIn("no-digits", rules)
         self.assertIn("denylist-name", rules)
 
+    # ---------------------------------------------------------- R10 sources
+    def add_sections(self, path, **sections):
+        text = path.read_text(encoding="utf-8")
+        for name, value in sections.items():
+            head = "## " + name.replace("_", " ").capitalize() + "\n"
+            self.assertIn(head, text)
+            text = text.replace(head, head + "\n" + value + "\n", 1)
+        path.write_text(text, encoding="utf-8")
+
+    def lint_rules(self, path, severity="error"):
+        report = json.loads(run("lint_content.py", str(path), "--json", env=self.env).stdout)
+        return [(f["rule"], f["match"]) for f in report["findings"] if f["severity"] == severity]
+
+    def test_r10_unsourced_claim_is_cut_and_listed_in_the_review_pack(self):
+        item = self.new_item()
+        self.write_plan()
+        self.assertIn("Recorded", self.prompt(f"approve plan {WEEK}"))
+        post = CLEAN_POST.replace(
+            "They have a playbook problem.",
+            "They have a playbook problem.\n\nA recent survey found that 62% of teams skip review.\n\n"
+            "Vendor X announced approval steps for agents.")
+        path = self.fill(item, post=post)
+        self.add_sections(path, claims="- Vendor X announced approval steps for agents | https://example.com/a",
+                          sources="- https://example.com/a")
+        errors = self.lint_rules(path)
+        self.assertEqual(errors, [("unsourced-claim", "A recent survey found that 62% of teams skip review.")])
+        out = self.cli("cut-unsourced", item)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("cut 1 sentence", out.stdout)
+        self.assertEqual(self.cli("cut-unsourced", item).stdout.strip(),
+                         f"{item}: every claim has a source; nothing to cut.")
+        self.assertEqual(self.lint_rules(path), [])
+        text = path.read_text(encoding="utf-8")
+        post_now = text.split("## Post", 1)[1].split("## First comment", 1)[0]
+        self.assertNotIn("62%", post_now)
+        self.assertIn("Vendor X announced", post_now)
+        self.assertIn("## Cut claims\n\n- [post] A recent survey found that 62% of teams skip review.", text)
+        self.assertEqual(self.cli("set-status", item, "drafted").returncode, 0)
+        self.assertEqual(self.cli("write-review", item, "--verdict", "pass").returncode, 0)
+        self.assertEqual(self.cli("set-status", item, "reviewed").returncode, 0)
+        pack = self.cli("review-pack", "--week", WEEK).stdout
+        self.assertIn("### Claims and sources", pack)
+        self.assertIn("Vendor X announced approval steps for agents | https://example.com/a", pack)
+        self.assertIn("### Cut for having no source", pack)
+        self.assertIn("62% of teams skip review", pack)
+        # once reviewed, nothing more is cut without going back to drafting
+        self.assertEqual(self.cli("cut-unsourced", item).returncode, 3)
+
+    def test_r10_a_claim_needs_a_listed_link_or_the_owners_own_word(self):
+        item = self.new_item()
+        post = CLEAN_POST.replace("They have a playbook problem.",
+                                  "They have a playbook problem.\n\nAccording to the vendor, skills load on demand.\n\n"
+                                  "I have reviewed 40 weekly reports this way.")
+        path = self.fill(item, post=post)
+        self.add_sections(path, claims="- According to the vendor, skills load on demand | https://example.com/b\n"
+                                       "- I have reviewed 40 weekly reports this way | own: from the story bank")
+        errors = self.lint_rules(path)
+        self.assertIn("claim-no-source", {r for r, _ in errors})  # its link is not in ## Sources
+        self.assertIn(("unsourced-claim", "According to the vendor, skills load on demand."), errors)
+        self.add_sections(path, sources="- https://example.com/b")
+        self.assertEqual(self.lint_rules(path), [])
+        # a stale claim line is a warning, not a pass-blocker
+        self.add_sections(path, notes="")
+        text = path.read_text(encoding="utf-8").replace(
+            "| own: from the story bank", "| own: from the story bank\n- Words that left the post | https://example.com/b")
+        path.write_text(text, encoding="utf-8")
+        self.assertIn(("claim-not-found", "Words that left the post"), self.lint_rules(path, "warn"))
+
+    def test_r10_cut_a_claim_the_check_missed_by_sentence(self):
+        item = self.new_item()
+        self.write_plan()
+        self.assertIn("Recorded", self.prompt(f"approve plan {WEEK}"))
+        post = CLEAN_POST.replace("They have a playbook problem.",
+                                  "They have a playbook problem. Every big platform builds approval points in now.")
+        path = self.fill(item, post=post)
+        self.assertEqual(self.lint_rules(path), [])  # no digit or claim phrase, so the check can't see it
+        out = self.cli("cut-unsourced", item, "--sentence", "Every big platform builds approval points in now.")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("They have a playbook problem.\n", text)
+        self.assertNotIn("big platform builds approval points in now.\n\n", text.split("## Cut claims")[0])
+        self.assertIn("- [post] Every big platform builds approval points in now.", text)
+
+    def test_r10_default_review_checks_and_the_dates_switch(self):
+        item = self.new_item()
+        self.write_plan()
+        self.assertIn("Recorded", self.prompt(f"approve plan {WEEK}"))
+        # dates and quantities are off: a sourced figure and "next month" pass
+        post = CLEAN_POST.replace("They have a playbook problem.",
+                                  "They have a playbook problem.\n\nA report found that 40% of teams skip review.\n\n"
+                                  "We start next month.")
+        path = self.fill(item, post=post)
+        self.add_sections(path, claims="- A report found that 40% of teams skip review | https://example.com/c",
+                          sources="- https://example.com/c")
+        self.assertEqual(self.lint_rules(path), [])
+        # the dates switch on: "next month" is flagged
+        self.assertIn("dates", self.prompt("rule dates on"))
+        self.assertIn(("no-relative-dates", "next month"), self.lint_rules(path))
+        self.assertIn("dates", self.prompt("rule dates off"))
+        # an AI phrase is flagged and a blocked name fails the review
+        text = path.read_text(encoding="utf-8").replace("We start next month.", "We leverage it at ExampleCorp.")
+        path.write_text(text, encoding="utf-8")
+        rules = {r for r, _ in self.lint_rules(path)}
+        self.assertTrue({"banned-phrase", "denylist-name"} <= rules)
+        self.assertEqual(self.cli("set-status", item, "drafted").returncode, 0)
+        out = self.cli("write-review", item, "--verdict", "pass")
+        self.assertEqual(out.returncode, 3)
+        self.assertIn("denylist-name", out.stderr)
+
     # ---------------------------------------------------------- gate A
     def test_drafting_before_plan_approval_is_blocked(self):
         item = self.new_item()

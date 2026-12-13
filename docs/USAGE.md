@@ -85,6 +85,14 @@ review and before publishing. Default rule groups:
 Always on, whatever you switch off: your blocked names in `denylist.txt`
 and the LinkedIn length limits. Hashtags outside your range get a warning.
 
+Also always on: every claim needs a source. The writer lists each claim in
+the item's `## Claims` with the link that backs it, or marks it `own:` when
+it comes from your own experience. A sentence with a digit or a phrase such
+as "according to", "a survey found" or "announced" fails the check until it
+has a sourced line. A claim with no source is cut, not flagged: the review
+pack shows each claim with its source, asks you to confirm the `own:` ones,
+and lists everything that was cut.
+
 If a word is flagged but isn't really a date or quantity (a product
 version, for example), the writer can list it on the item's `allow:` line.
 The review pack shows you every allowed word. Blocked names and em dashes
