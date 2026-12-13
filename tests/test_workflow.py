@@ -1707,9 +1707,18 @@ class WorkflowTest(unittest.TestCase):
         return data["permissionDecision"], data["permissionDecisionReason"]
 
     def png(self, name="pic.png", color=(30, 90, 160)):
-        from PIL import Image
+        """A small valid PNG made with the standard library, so it works without Pillow."""
+        import struct
+        import zlib
+
+        def chunk(kind, data):
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        w, h = 64, 80
+        rows = b"".join(b"\x00" + bytes(color) * w for _ in range(h))
+        raw = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+               + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
         path = pathlib.Path(self.tmp.name) / name
-        Image.new("RGB", (64, 80), color).save(path)
+        path.write_bytes(raw)
         return path
 
     def request_id(self, out):
@@ -1748,6 +1757,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("no words, letters, numbers", prompt)
 
     def test_d7_connector_pictures_need_a_typed_approval_and_are_counted(self):
+        self.need_pil()
         self.assertEqual(self.wizard("images", "--tool", "canva", "--cost-note", "uses credits").returncode, 0)
         gen = "mcp__Canva__generate-image"
         req = self.request_id(self.images("request", "--item", "W1", "--subject", "a", "--subject", "b"))
@@ -1827,6 +1837,7 @@ class WorkflowTest(unittest.TestCase):
             self.assertEqual(self.image_guard("Bash", {"command": cmd})[0], want, cmd)
 
     def test_d7_api_pictures_need_approval_are_cached_and_never_store_the_key(self):
+        self.need_pil()
         import base64
         import http.server
         import threading

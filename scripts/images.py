@@ -266,6 +266,14 @@ def cmd_request(root, args) -> int:
     return 0
 
 
+def need_pillow() -> None:
+    """Pictures are checked and converted with Pillow; stop before anything is counted or made."""
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        raise SystemExit("Pillow is needed to check pictures: run python3 -m pip install pillow, then try again.")
+
+
 def is_image(raw: bytes) -> bool:
     if not raw.startswith(MAGIC) or (raw.startswith(b"RIFF") and raw[8:12] != b"WEBP"):
         return False
@@ -340,6 +348,7 @@ def cache_key(api: dict, prompt: str) -> str:
 
 def cmd_generate(root, args) -> int:
     refuse_scheduled()
+    need_pillow()
     req = load_request(root, args.request)
     if not req:
         raise SystemExit(f"No picture request {args.request}.")
@@ -383,6 +392,7 @@ def cmd_generate(root, args) -> int:
 
 def cmd_add(root, args) -> int:
     refuse_scheduled()
+    need_pillow()
     req = load_request(root, args.request)
     if not req:
         raise SystemExit(f"No picture request {args.request}.")

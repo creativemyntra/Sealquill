@@ -110,7 +110,7 @@ def stage(root: pathlib.Path, source: str) -> dict:
             raise SystemExit(f"The skill is too big to bring in (at most {MAX_FILES} files and 8 MB).")
         total += size
         files.append((f, rel, ext))
-    stamp = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    stamp = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="microseconds")
     imp_id = "ds-" + hashlib.sha256(f"{src}|{stamp}|{len(files)}".encode("utf-8")).hexdigest()[:10]
     dest = base(root) / imp_id
     dest.mkdir(parents=True)
