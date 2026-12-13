@@ -74,7 +74,9 @@ can't be allowed.
 
 - Posts with one image go to Publora when it's connected, at the slot's time.
 - Polls, articles, carousels and ebooks are handed to you with the final text
-  and files to post by hand, because Publora doesn't take them.
+  and files to post by hand, because Publora doesn't take them. A carousel is
+  always handed over, even with auto publishing: the publish hook refuses a
+  scheduler call for a carousel or any PDF.
 - Without Publora, everything is handed to you.
 
 ## Memory

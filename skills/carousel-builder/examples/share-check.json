@@ -1,0 +1,120 @@
+{
+ "slug": "share-check-carousel",
+ "format": "carousel",
+ "series": {
+  "header_right": "SHARE CHECK"
+ },
+ "pages": [
+  {
+   "layout": "cover",
+   "kicker": "A habit for any team",
+   "headline": "Before you share that *report*",
+   "strip": [
+    [
+     "report",
+     "DRAFT"
+    ],
+    [
+     "checklist",
+     "CHECKS"
+    ],
+    [
+     "person",
+     "READER"
+    ]
+   ],
+   "sub": "What to look at before your work reaches the people who act on it."
+  },
+  {
+   "layout": "scene",
+   "tag": "The real risk",
+   "title": "It reads well. One line is *wrong.*",
+   "scene": {
+    "type": "inspect",
+    "flaw_label": "The detail nobody checked"
+   },
+   "body": "The confident report is the one that gets passed on without a close read."
+  },
+  {
+   "layout": "point",
+   "tag": "Check · Sources",
+   "progress": [
+    0,
+    4
+   ],
+   "icon": "source",
+   "tint": 0,
+   "title": "What is it *based on?*",
+   "body": "Every fact points to a source someone else can open."
+  },
+  {
+   "layout": "point",
+   "tag": "Check · Gaps",
+   "progress": [
+    1,
+    4
+   ],
+   "icon": "missing",
+   "tint": 1,
+   "title": "What is *missing?*",
+   "body": "Look for the question a reader will ask first."
+  },
+  {
+   "layout": "point",
+   "tag": "Check · Privacy",
+   "progress": [
+    2,
+    4
+   ],
+   "icon": "lock",
+   "tint": 2,
+   "title": "What is *sensitive?*",
+   "body": "Private details stay out unless the reader needs them."
+  },
+  {
+   "layout": "point",
+   "tag": "Check · Approval",
+   "progress": [
+    3,
+    4
+   ],
+   "icon": "signoff",
+   "tint": 3,
+   "accent": true,
+   "title": "Who *says yes?*",
+   "body": "A named person approves it before it goes out."
+  },
+  {
+   "layout": "summary",
+   "title": "The whole check on *one page*",
+   "items": [
+    [
+     "source",
+     "Trace the sources"
+    ],
+    [
+     "missing",
+     "Find the gaps"
+    ],
+    [
+     "lock",
+     "Keep private details out"
+    ],
+    [
+     "signoff",
+     "A named approver"
+    ]
+   ],
+   "tip": "Start with the report you send most often. Add a source check there first."
+  },
+  {
+   "layout": "close",
+   "question": "Which report do you send with the *least checking?*",
+   "prompt": "Tell me in the comments.",
+   "stamp": [
+    "YOUR",
+    "TURN"
+   ]
+  }
+ ]
+}

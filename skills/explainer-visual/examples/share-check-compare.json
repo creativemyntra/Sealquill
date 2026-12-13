@@ -1,0 +1,46 @@
+{
+ "slug": "share-check-compare",
+ "series": {
+  "header_right": "SHARE CHECK"
+ },
+ "pages": [
+  {
+   "layout": "flow",
+   "kicker": "Same draft, different routes",
+   "headline": "Sent as is, or *checked first*",
+   "scene": {
+    "type": "compare",
+    "left_title": "SENT AS IS",
+    "right_title": "CHECKED FIRST",
+    "left": [
+     [
+      "report",
+      "Draft written"
+     ],
+     [
+      "chat",
+      "Sent on trust"
+     ],
+     [
+      "person",
+      "Reader finds the gap"
+     ]
+    ],
+    "right": [
+     [
+      "report",
+      "Draft written"
+     ],
+     [
+      "magnifier",
+      "Sources and gaps checked"
+     ],
+     [
+      "signoff",
+      "A named approver"
+     ]
+    ]
+   }
+  }
+ ]
+}

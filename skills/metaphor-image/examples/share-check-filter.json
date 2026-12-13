@@ -1,0 +1,19 @@
+{
+ "slug": "share-check-filter",
+ "series": {
+  "header_right": "SHARE CHECK"
+ },
+ "pages": [
+  {
+   "layout": "metaphor",
+   "kicker": "Where review time goes",
+   "headline": "Not every draft needs a *gate*",
+   "scene": {
+    "type": "filter",
+    "top_label": "Everything you draft",
+    "bottom_label": "What others act on"
+   },
+   "takeaway": "Put the check where the work leaves your hands."
+  }
+ ]
+}

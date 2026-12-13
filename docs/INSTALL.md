@@ -4,7 +4,11 @@
 
 - Claude Code with plugin support. The plugin is validated on 2.1.346; the
   one-step install line needs 2.1.275 or later.
-- Python 3.9 or later, available as `python3`. No packages to install.
+- Python 3.9 or later, available as `python3`. The workflow itself needs no
+  packages. Rendered visuals need two: `python3 -m pip install cairosvg pillow`
+  (CairoSVG also needs the system Cairo library; on a Mac, `brew install cairo`).
+- The `linkedin-skills` plugin from the same marketplace:
+  `/plugin install linkedin-skills@creativemyntra-linkedin`.
 - A working folder for your LinkedIn work. The plugin keeps your data in
   `./linkedin-state` inside it (or wherever `LINKEDIN_STATE_DIR` points).
 

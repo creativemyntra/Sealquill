@@ -41,12 +41,14 @@ What the hooks guarantee:
 ## Requirements
 
 - Claude Code with plugin support (validated on 2.1.346).
-- Python 3.9 or later on your PATH as `python3` (standard library only).
+- Python 3.9 or later on your PATH as `python3`. The workflow uses the standard
+  library only; rendered visuals also need `python3 -m pip install cairosvg pillow`.
 - Optional connectors: Publora (scheduling) and Apify (pulling your posts and
   engagement). Everything else works without them; see
   [docs/CONFIGURATION.md](docs/CONFIGURATION.md#connectors).
-- Optional plugins: `linkedin-skills` (interviewer, post writer, humanizer)
-  from the same marketplace, and the graphics skills for rendered visuals.
+- The `linkedin-skills` plugin (interviewer, post writer, humanizer) from the
+  same marketplace. `/setup health` says if it's missing. The visual skills ship
+  inside this plugin and use your brand from `/setup brand`.
 
 ## Quick start
 

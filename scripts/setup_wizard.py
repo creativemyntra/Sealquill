@@ -22,6 +22,12 @@ Every command writes only to the local state folder (LINKEDIN_STATE_DIR, else
                             --start on-demand|scheduled
     setup_wizard.py chrome --result ready|no-extension|no-chrome-tools|skipped
                            --analytics chrome|paste|scraper
+    setup_wizard.py brand --preset clean|calm|bold [--accent HEX] [--background HEX] [--text HEX]
+                          [--muted HEX] [--line HEX] [--surface HEX] [--display FILE] [--sans FILE]
+                          [--fonts-dir DIR] [--author TEXT] [--header TEXT] [--stamp TEXT] [--look TEXT]
+                                                write brand.json for every visual (colours, fonts, labels)
+    setup_wizard.py brand --skip [--preset NAME]  no brand of your own: visuals use a neutral preset
+    setup_wizard.py brand --check               does the brand load, and are its fonts there?
     setup_wizard.py routines --enable NAME[,NAME] | --none
     setup_wizard.py mark SECTION                record a section as done
     setup_wizard.py doctor                      health check (exit 1 on any FAIL)
@@ -35,7 +41,9 @@ typing `rule <name> on|off`, `gate plan|learnings on|off` or
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -46,8 +54,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import lint_content  # noqa: E402
 import wf_state  # noqa: E402
 
+VISUAL_ENGINE = wf_state.plugin_root() / "skills" / "visual-engine"
+sys.path.insert(0, str(VISUAL_ENGINE / "scripts"))
+import brand as brand_mod  # noqa: E402
+
 SECTIONS = ["profile", "connectors", "voice", "story", "names", "pillars", "workflow", "choices", "chrome",
-            "routines", "health"]
+            "brand", "routines", "health"]
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 ROUTINES = {
     "reach-review": "weekly: logs last week's results and proposes learnings",
@@ -120,6 +132,7 @@ def section_state(root: pathlib.Path) -> dict:
         "workflow": bool(profile["workflow"].get("days") and profile["workflow"].get("publish_channel")),
         "choices": bool(done.get("choices")),
         "chrome": bool(done.get("chrome")),
+        "brand": bool(done.get("brand")),
         "routines": bool(done.get("routines")),
         "health": bool(done.get("health")),
     }
@@ -374,6 +387,95 @@ def cmd_chrome(root, args) -> int:
     return 0
 
 
+BRAND_COLORS = ("accent", "background", "text", "muted", "line", "surface")
+
+
+def brand_file(root: pathlib.Path) -> pathlib.Path:
+    return root / "brand.json"
+
+
+def cmd_brand(root, args) -> int:
+    ensure_state(root)
+    path = brand_file(root)
+    if args.check:
+        try:
+            brand = brand_mod.load(path if path.is_file() else None)
+        except brand_mod.BrandError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        missing = brand_mod.missing_fonts(brand)
+        if missing:
+            print("Font files not found: " + ", ".join(missing) + ". Looked in: " +
+                  ", ".join(str(d) for d in brand_mod.font_dirs(brand)) + ".", file=sys.stderr)
+            return 1
+        print(f"Brand ready: {brand['source']} (accent {brand['colors']['accent']}).")
+        return 0
+    data = {"preset": args.preset}
+    if not args.skip:
+        colors = {k: getattr(args, k) for k in BRAND_COLORS if getattr(args, k)}
+        fonts = {}
+        if args.display:
+            fonts["display"] = args.display
+            fonts.setdefault("display_italic", args.display_italic or args.display)
+        if args.display_italic:
+            fonts["display_italic"] = args.display_italic
+        if args.sans:
+            fonts.update(sans=args.sans, sans_medium=args.sans_medium or args.sans,
+                         sans_semibold=args.sans_semibold or args.sans)
+        if args.mono:
+            fonts["mono"] = args.mono
+        if colors:
+            data["colors"] = colors
+        if fonts:
+            data["fonts"] = fonts
+        for key in ("fonts_dir", "author", "header", "look"):
+            if getattr(args, key):
+                data[key] = getattr(args, key)
+        if args.stamp:
+            data["stamp"] = [s.strip() for s in args.stamp.split("/") if s.strip()][:2]
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    try:
+        brand = brand_mod.load(tmp)
+    except brand_mod.BrandError as exc:
+        tmp.unlink()
+        print("These brand answers can't be used: " + str(exc).split("can't be used: ", 1)[-1], file=sys.stderr)
+        return 2
+    missing = brand_mod.missing_fonts(brand)
+    if missing:
+        tmp.unlink()
+        print("Font files not found: " + ", ".join(missing) + ". Looked in: " +
+              ", ".join(str(d) for d in brand_mod.font_dirs(brand)) +
+              ". Add them there or give --fonts-dir.", file=sys.stderr)
+        return 2
+    tmp.replace(path)
+    save(root, lambda p: mark(p, "brand"))
+    if args.skip:
+        print(f"No brand of your own: visuals use the {args.preset} preset. Run /setup brand again any time.")
+    else:
+        print(f"Brand saved to {path} (preset {args.preset}, accent {brand['colors']['accent']}).")
+    return 0
+
+
+def find_linkedin_skills() -> str:
+    """Where the linkedin-skills bundle is, or '' when it can't be found."""
+    candidates = []
+    env = os.environ.get("LINKEDIN_SKILLS_DIR")
+    if env:
+        candidates.append(pathlib.Path(env).expanduser())
+    else:
+        plugin = wf_state.plugin_root()
+        candidates += [plugin.parent / "skills", pathlib.Path.cwd() / ".claude" / "skills",
+                       pathlib.Path.home() / ".claude" / "skills"]
+        plugins_dir = pathlib.Path.home() / ".claude" / "plugins"
+        if plugins_dir.is_dir():
+            candidates += sorted(d.parent for d in plugins_dir.glob("**/skills/linkedin-post-writer"))[:5]
+    for d in candidates:
+        if (d / "linkedin-post-writer" / "SKILL.md").is_file() and (d / "linkedin-humanizer" / "SKILL.md").is_file():
+            return str(d)
+    return ""
+
+
 def cmd_routines(root, args) -> int:
     ensure_state(root)
     chosen = [] if args.none else [r.strip() for r in (args.enable or "").split(",") if r.strip()]
@@ -481,6 +583,28 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
             "connect Claude in Chrome or switch the review to paste", warn=True)
     add(state["chrome"], "Chrome check done", "fallback: paste your numbers in", warn=True)
 
+    found = find_linkedin_skills()
+    add(bool(found), "linkedin-skills installed (post writer, humanizer)",
+        found or "missing: run /plugin install linkedin-skills@creativemyntra-linkedin")
+    renderer = VISUAL_ENGINE / "scripts" / "render.py"
+    add(renderer.is_file(), "visual renderer present", str(renderer))
+    libs = [name for name in ("cairosvg", "PIL") if importlib.util.find_spec(name) is None]
+    add(not libs, "image libraries for visuals",
+        ("missing " + ", ".join("pillow" if n == "PIL" else n for n in libs) +
+         ": python3 -m pip install cairosvg pillow") if libs else "", warn=True)
+    bpath = brand_file(root)
+    try:
+        brand = brand_mod.load(bpath if bpath.is_file() else None)
+        add(True, "brand loads", brand["source"])
+        missing = brand_mod.missing_fonts(brand)
+        add(not missing, "brand fonts found",
+            ("missing " + ", ".join(missing) + " in " + ", ".join(str(d) for d in brand_mod.font_dirs(brand)))
+            if missing else "")
+    except brand_mod.BrandError as exc:
+        add(False, "brand loads", str(exc))
+    add(state["brand"], "brand step done",
+        "" if state["brand"] else "visuals use the clean preset until you run /setup brand", warn=True)
+
     try:
         inside = subprocess.run(["git", "-C", str(root.parent), "rev-parse", "--is-inside-work-tree"],
                                 capture_output=True, text=True, encoding="utf-8", timeout=10)
@@ -551,6 +675,16 @@ def main(argv) -> int:
     cr = sub.add_parser("chrome")
     cr.add_argument("--result", choices=["ready", "no-extension", "no-chrome-tools", "skipped"], required=True)
     cr.add_argument("--analytics", choices=["chrome", "paste", "scraper"], default="paste")
+    b = sub.add_parser("brand")
+    bg = b.add_mutually_exclusive_group()
+    bg.add_argument("--check", action="store_true")
+    bg.add_argument("--skip", action="store_true")
+    b.add_argument("--preset", choices=brand_mod.presets(), default=brand_mod.DEFAULT_PRESET)
+    for key in BRAND_COLORS:
+        b.add_argument(f"--{key}")
+    for key in ("display", "display-italic", "sans", "sans-medium", "sans-semibold", "mono",
+                "fonts-dir", "author", "header", "stamp", "look"):
+        b.add_argument(f"--{key}")
     r = sub.add_parser("routines")
     rg = r.add_mutually_exclusive_group(required=True)
     rg.add_argument("--enable")
@@ -564,7 +698,7 @@ def main(argv) -> int:
                 "voice": cmd_voice, "story": cmd_check_file("story-bank.md"),
                 "names": cmd_names, "pillars": cmd_pillars, "phrases": cmd_phrases,
                 "workflow": cmd_workflow, "choices": cmd_choices,
-                "chrome": cmd_chrome, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
+                "chrome": cmd_chrome, "brand": cmd_brand, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
     return handlers[args.cmd](root, args)
 
 

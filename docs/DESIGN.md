@@ -21,8 +21,8 @@ and the approval step mechanically.
 | Post writing | linkedin-skills post writer, voice profile | Upstream defaults favour numbers and dated hooks that break the owner's rules | `content-rules` skill overrides; lint hook on every draft |
 | Polls | None | No format; Publora can't post polls | `poll-builder` skill, manual channel |
 | Articles | None | No workflow | `longform-outline` skill, `longform-writer` agent |
-| Ebooks | Ebook designer in the graphics PR (not merged) | No writing step feeding it | `longform-writer` writes chapters and the designer spec |
-| Visuals | Graphics PR skills plus an earlier design skill, copies out of sync | No place in a pipeline | `visual-designer` agent uses the graphics PR renderer, nothing duplicated |
+| Ebooks | Ebook designer kept apart from the workflow | No writing step feeding it | `longform-writer` writes chapters and the designer spec |
+| Visuals | Graphics PR skills plus an earlier design skill, copies out of sync | No place in a pipeline | `visual-designer` agent uses the visual engine that ships in this plugin, in the owner's brand |
 | Rules (sources, blocked names, AI phrasing; optional stricter switches) | Prose in the voice profile; visual QA only | Nothing checked post text | `lint_content.py` with `config/rules.json` and the owner's switches, run by hooks and agents |
 | Approval before anything goes live | Chat convention | Nothing blocked a schedule call | Approval hook plus publish guard, hash-matched to the exact text |
 | Scheduled posts | Publora connector (LinkedIn not yet connected) | No link between approval and the schedule call | `publisher` agent, guarded tools only |
@@ -70,8 +70,8 @@ done; a failed check stops the hand-off.
 | `reach-review` | reach-analyst | data sources, post-log, learnings rule |
 
 Reused, not copied: `linkedin-skills` post writer, humanizer, hook extractor,
-content planner, engager analytics; the graphics PR's `creative-skills/`
-(visual engine, metaphor image, explainer, carousel, ebook designer).
+content planner, engager analytics. The visual skills (visual engine,
+metaphor image, explainer, carousel, ebook designer) ship inside this plugin.
 
 ## Hooks
 
@@ -155,12 +155,15 @@ plan.md` and so on), and they never publish. Routine prompts are in [ROUTINES.md
 A Claude Code session with this plugin and the state folder does any
 approval and publishing, where the hooks apply.
 
-## Coordination with the graphics PR
+## Visuals and brand
 
-The graphics PR adds `creative-skills/` (renderer, icon set, QA that already
-fails visuals with digits, dates and quantity words). This plugin doesn't copy
-any of it: `visual-designer` calls that renderer by path and stops if the
-folder isn't there. Merge the graphics PR first or together.
+The visual engine ships in `skills/visual-engine/`. Colours, fonts, header,
+footer and stamp come from `<state>/brand.json`, written by `/setup brand`;
+without it the engine uses a neutral preset (`clean`, `calm`, `bold`). Fonts
+are found in the brand's `fonts_dir` or the bundled `assets/fonts/`; a missing
+font stops the render and names the file. The visual QA calls
+`lint_content.lint_text`, so visuals follow the same rule switches and blocked
+names as posts. Carousels (PDF) always go to manual hand-over.
 
 ## Limits and what isn't verified
 

@@ -1,0 +1,61 @@
+{
+ "slug": "share-check-guide",
+ "pages": [
+  {
+   "layout": "ebook_cover",
+   "series": "A FIELD GUIDE",
+   "edition": "SHARE CHECK",
+   "title": "Check your *report* before it goes out",
+   "subtitle": "A short review routine for anyone whose work is read and acted on by others.",
+   "illustration": [
+    "report",
+    "magnifier",
+    "signoff"
+   ],
+   "tag": "REVIEW HABIT"
+  },
+  {
+   "layout": "ebook_toc",
+   "title": "Inside this *guide*",
+   "entries": [
+    [
+     "source",
+     "Trace the sources",
+     "Make every fact something a reader can open."
+    ],
+    [
+     "missing",
+     "Find the gaps",
+     "The question a reader will ask first."
+    ],
+    [
+     "lock",
+     "Keep private details out",
+     "Share only what the reader needs."
+    ],
+    [
+     "signoff",
+     "A named approver",
+     "Why one recorded yes beats a group nod."
+    ]
+   ]
+  },
+  {
+   "layout": "ebook_chapter",
+   "part": "Part one",
+   "running": "Trace the sources",
+   "icon": "source",
+   "title": "What is it *based on?*",
+   "paragraphs": [
+    "A report rarely looks unsure. A sentence with no source reads exactly like one that quotes a real document, so the reader can't tell them apart by tone.",
+    "The fix is a habit, not a tool: before a report leaves your hands, every fact should point to a source that someone else can open and read for themselves."
+   ],
+   "callout": {
+    "icon": "checklist",
+    "label": "TRY THIS",
+    "text": "Open a few references at random. If any of them can't be found, check the whole report again."
+   },
+   "pull_quote": "Polished is not the same as correct."
+  }
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "slug": "share-check-road",
+ "series": {
+  "header_right": "SHARE CHECK"
+ },
+ "pages": [
+  {
+   "layout": "metaphor",
+   "kicker": "Before it reaches a reader",
+   "headline": "Every report takes this *road* first",
+   "scene": {
+    "type": "road",
+    "steps": [
+     [
+      "source",
+      "Trace the sources"
+     ],
+     [
+      "missing",
+      "Find the gaps"
+     ],
+     [
+      "lock",
+      "Keep private details out"
+     ],
+     [
+      "signoff",
+      "A named approver"
+     ]
+    ]
+   },
+   "takeaway": "Start with the report you send most often."
+  }
+ ]
+}

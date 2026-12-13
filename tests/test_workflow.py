@@ -163,9 +163,10 @@ class WorkflowTest(unittest.TestCase):
         self.assertTrue(profile["rules"]["banned_phrases"])
 
     def test_shipped_plugin_has_no_personal_or_pm_defaults(self):
-        # R1: nothing owner-specific ships in the plugin (author credit aside)
-        banned = re.compile(r"project manager|\bPMs?\b|ai-for-pm|pm-automation|delivery leader|signed off design"
-                            r"|vermilion|instrument serif|\bkeel\b|reelforge|percy reads", re.I)
+        # R1: nothing owner-specific ships in the plugin (author credit aside). The bundled open-licence
+        # fonts are neutral presets' fonts, so their names are allowed; the owner's own identity is not.
+        banned = re.compile(r"project manager|\bPMs?\b|ai-for-pm|pm-automation|delivery leader|signed off"
+                            r"|vermilion|amar nath|\bkeel\b|reelforge|percy reads", re.I)
         hits = []
         for path in PLUGIN.rglob("*"):
             if (not path.is_file() or "tests" in path.parts or path.name == "CHANGELOG.md"
@@ -680,6 +681,150 @@ class WorkflowTest(unittest.TestCase):
         path.write_text(path.read_text(encoding="utf-8").replace("every time", "in May"), encoding="utf-8")
         # text changed after review: refused
         self.assertIn("NOT recorded", self.prompt(f"approve {item}"))
+
+    # ---------------------------------------------------------- R9, R11, R16: brand, visuals, health
+    def render(self, spec, *extra, env=None):
+        engine = PLUGIN / "skills" / "visual-engine" / "scripts" / "render.py"
+        spec_path = pathlib.Path(self.tmp.name) / "spec.json"
+        spec_path.write_text(json.dumps(spec), encoding="utf-8")
+        out_dir = pathlib.Path(self.tmp.name) / "out"
+        return subprocess.run([sys.executable, "-I", str(engine), str(spec_path), str(out_dir),
+                               "--state", str(self.root), *extra],
+                              capture_output=True, text=True, env=env or self.env, timeout=300,
+                              encoding="utf-8"), out_dir
+
+    def need_image_libs(self):
+        import importlib.util
+        if any(importlib.util.find_spec(n) is None for n in ("cairosvg", "PIL")):
+            self.skipTest("cairosvg and pillow are not installed")
+
+    @staticmethod
+    def one_image(words="Check the *sources* first"):
+        return {"slug": "t", "pages": [{"layout": "metaphor", "kicker": "Review", "headline": words,
+                                        "scene": {"type": "inspect", "flaw_label": "The unchecked line"},
+                                        "takeaway": "Read it before you send it."}]}
+
+    def test_r11_brand_colours_and_labels_are_used_in_the_render(self):
+        self.need_image_libs()
+        done = self.wizard("brand", "--preset", "calm", "--accent", "#B45309", "--author", "TEST OWNER")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(json.loads((self.root / "profile.json").read_text(encoding="utf-8"))["setup"]["brand"])
+        out, out_dir = self.render(self.one_image())
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("brand.json", out.stdout)
+        from PIL import Image
+        img = Image.open(out_dir / "t.png").convert("RGB")
+        colours = {c for _, c in img.getcolors(1 << 24)}
+        self.assertIn((0xB4, 0x53, 0x09), colours)  # the owner's accent
+        self.assertEqual(img.getpixel((4, 4)), (0xF4, 0xF7, 0xF6))  # the calm preset's page colour
+
+    def test_r11_missing_font_names_the_file_and_never_falls_back(self):
+        self.need_image_libs()
+        (self.root / "brand.json").write_text(json.dumps({"preset": "clean", "fonts": {"display": "NoSuchFont.ttf"}}),
+                                              encoding="utf-8")
+        out, out_dir = self.render(self.one_image())
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("NoSuchFont.ttf", out.stdout + out.stderr)
+        self.assertFalse((out_dir / "t.png").exists())
+        # the wizard refuses the same answer and keeps nothing
+        (self.root / "brand.json").unlink()
+        bad = self.wizard("brand", "--display", "NoSuchFont.ttf")
+        self.assertEqual(bad.returncode, 2)
+        self.assertIn("NoSuchFont.ttf", bad.stderr)
+        self.assertFalse((self.root / "brand.json").exists())
+        self.assertEqual(self.wizard("brand", "--accent", "orange").returncode, 2)
+
+    def test_r11_no_brand_file_uses_a_preset_and_checks_follow_the_switches(self):
+        self.need_image_libs()
+        spec = self.one_image("Check *it* in 5 minutes")
+        out, _ = self.render(spec)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Brand: preset clean", out.stdout)
+        self.assertIn("'quantities' is now on", self.prompt("rule quantities on"))
+        out, _ = self.render(spec)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("content rule", out.stdout)
+        # blocked names are always checked, whatever the switches say
+        self.prompt("rule quantities off")
+        out, _ = self.render(self.one_image("Check the *ExampleCorp* report"))
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertEqual(self.wizard("brand", "--skip", "--preset", "bold").returncode, 0)
+        out, _ = self.render(self.one_image())
+        self.assertIn("preset bold", out.stdout)
+
+    def test_r9_carousel_over_the_page_limit_stops_with_the_reason(self):
+        self.need_image_libs()
+        pages = [{"layout": "point", "tag": "Point", "icon": "source", "title": "A *point*", "body": "One line."}] * 10
+        out, out_dir = self.render({"slug": "c", "format": "carousel", "pages": pages})
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("limit is 9", out.stdout + out.stderr)
+        self.assertFalse((out_dir / "c.pdf").exists())
+
+    def test_r9_carousel_goes_to_manual_hand_over_and_text_with_image_can_be_scheduled(self):
+        self.wizard("connectors", "--scheduler", "publora", "--scraper", "none")
+        self.assertEqual(self.wizard("choices", "--stops", "plan,final", "--publish", "auto").returncode, 0)
+        item = self.new_item(type_="carousel", slot="anchor")
+        self.write_plan()
+        self.prompt(f"approve plan {WEEK}")
+        carousel_text = CLEAN_POST.replace("drift", "wander")
+        self.fill(item, post=carousel_text)
+        for step in (("set-status", item, "drafted"),
+                     ("write-review", item, "--verdict", "pass", "--note", "ok"),
+                     ("set-status", item, "reviewed")):
+            out = self.cli(*step)
+            self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("Recorded", self.prompt(f"approve {item}"))
+        schedule = {"content": carousel_text, "platforms": ["x"], "scheduledTime": "2030-01-08T03:00:00Z"}
+        decision, reason = self.guard("mcp__Publora__create_post", schedule)
+        self.assertEqual(decision, "deny")
+        self.assertIn("manual hand-over", reason)
+        self.assertEqual(self.cli("set-status", item, "manual").returncode, 0)
+        # any PDF going live through the scheduler is refused, before the approval check
+        pdf = {**schedule, "mediaUrls": ["https://example.com/deck.pdf"]}
+        self.assertIn("manual hand-over", self.guard("mcp__Publora__create_post", pdf)[1])
+        # a text post with an image still goes through on its approval
+        post = self.to_reviewed()
+        self.prompt(f"approve {post}")
+        with_image = {"content": CLEAN_POST, "platforms": ["x"], "scheduledTime": "2030-01-08T03:00:00Z",
+                      "firstComment": {"text": CLEAN_COMMENT}, "mediaUrls": ["https://example.com/card.png"]}
+        self.assertEqual(self.guard("mcp__Publora__create_post", with_image)[0], "allow")
+
+    def test_r16_health_check_finds_renderer_fonts_and_linkedin_skills(self):
+        rows = self.wizard("doctor").stdout
+        for check in ("PASS  visual renderer present", "PASS  brand loads", "PASS  brand fonts found",
+                      "PASS  linkedin-skills installed"):
+            self.assertIn(check, rows)
+
+    def test_r16_health_check_names_what_is_missing(self):
+        empty = pathlib.Path(self.tmp.name) / "no-skills"
+        empty.mkdir()
+        env = {**self.env, "LINKEDIN_SKILLS_DIR": str(empty)}
+        rows = run("setup_wizard.py", "doctor", env=env).stdout
+        self.assertIn("FAIL  linkedin-skills installed", rows)
+        self.assertIn("/plugin install linkedin-skills@creativemyntra-linkedin", rows)
+        (self.root / "brand.json").write_text(json.dumps({"fonts": {"mono": "Gone.ttf"}}), encoding="utf-8")
+        rows = self.wizard("doctor").stdout
+        self.assertIn("FAIL  brand fonts found", rows)
+        self.assertIn("Gone.ttf", rows)
+
+    def test_r16_missing_image_libraries_get_the_install_line(self):
+        import importlib.util
+        sys.path.insert(0, str(SCRIPTS))
+        os.environ["LINKEDIN_STATE_DIR"] = str(self.root)
+        try:
+            import setup_wizard
+            real = importlib.util.find_spec
+            setup_wizard.importlib.util.find_spec = lambda name, *a: None if name in ("cairosvg", "PIL") else real(name, *a)
+            try:
+                rows = setup_wizard.doctor(self.root)
+            finally:
+                setup_wizard.importlib.util.find_spec = real
+        finally:
+            os.environ.pop("LINKEDIN_STATE_DIR", None)
+        row = next(r for r in rows if r[1] == "image libraries for visuals")
+        self.assertEqual(row[0], "WARN")
+        self.assertIn("python3 -m pip install cairosvg pillow", row[2])
+
 
 if __name__ == "__main__":
     unittest.main()

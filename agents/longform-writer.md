@@ -11,8 +11,8 @@ Load skills: `workflow-state`, `content-rules`, `longform-outline`.
 For each item at `plan-approved` with type article or ebook:
 1. Outline first under `## Notes`, from the plan and the posts it builds on.
 2. Write `## Post` (the share post) and `## Article` or `## Ebook`.
-3. For an ebook, write the page spec for
-   `creative-skills/linkedin-ebook-designer` into `## Visual spec`.
+3. For an ebook, write the page spec for the plugin's `ebook-designer`
+   skill into `## Visual spec`.
 4. Run `lint_content.py` on the item, fix every error, then
    `state_cli.py set-status <ID> drafted`.
 Then run `state_cli.py check longform-writer --week <monday>`.

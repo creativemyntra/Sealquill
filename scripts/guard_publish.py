@@ -15,6 +15,9 @@ and Bash (to stop the bundle's posting scripts and raw API calls).
                                                        in Publora himself
   Bash running schedule_post.py, post_comment.py, or calling the Publora or
   LinkedIn API directly                                denied
+  a scheduler call that would put a carousel (or any PDF) live
+                                                       denied: carousels go
+                                                       to manual hand-over
 
 The hook fails closed: if it can't read the state or the denylist, it denies.
 """
@@ -79,6 +82,26 @@ def item_by_post_id(root: pathlib.Path, post_id: str):
     return None
 
 
+CAROUSEL_REASON = ("Carousels are PDFs and the scheduler doesn't take PDFs, so an approved carousel "
+                   "goes to manual hand-over: the publisher gives the owner the PDF and the post text "
+                   "to post by hand. Text with an image can still be scheduled.")
+
+
+def has_pdf(data: dict) -> bool:
+    media = data.get("mediaUrls") or data.get("media") or []
+    if isinstance(media, str):
+        media = [media]
+    return any(isinstance(m, str) and m.lower().split("?")[0].endswith(".pdf") for m in media)
+
+
+def is_carousel(root: pathlib.Path, item_id: str) -> bool:
+    path = wf_state.find_item(root, item_id) if item_id else None
+    if not path:
+        return False
+    meta, _ = wf_state.read_item(path)
+    return str(meta.get("type", "")).strip().lower() == "carousel"
+
+
 def publishing_blocked(root: pathlib.Path) -> str:
     """Why nothing may go live from this session, or '' when the normal checks apply."""
     if wf_state.scheduled_run():
@@ -118,13 +141,20 @@ def guard(event: dict) -> tuple[str, str]:
         goes_live = bool(data.get("scheduledTime")) or bool(data.get("publishNow"))
         if goes_live and live_block:
             return "deny", live_block
+        if goes_live and has_pdf(data):
+            return "deny", CAROUSEL_REASON
         errors, _ = lint_errors(text, root)
         if errors:
             return "deny", "Rule check fails: " + "; ".join(f"{e['rule']} '{e['match']}'" for e in errors[:6])
         if not goes_live:
             return "allow", ""
         why = check_approved_text(root, text, comment_text(data))
-        return ("deny", why) if why else ("allow", "")
+        if why:
+            return "deny", why
+        rec = wf_state.approved_by_hash(root, wf_state.sha(text))
+        if rec and is_carousel(root, rec.get("id", "")):
+            return "deny", CAROUSEL_REASON
+        return "allow", ""
 
     if short == "update_post":
         goes_live = (data.get("status") == "scheduled" or bool(data.get("scheduledTime"))
@@ -132,6 +162,8 @@ def guard(event: dict) -> tuple[str, str]:
         changes_text = "content" in data or "firstComment" in data or "firstComments" in data
         if goes_live and live_block:
             return "deny", live_block
+        if goes_live and has_pdf(data):
+            return "deny", CAROUSEL_REASON
         found_item = item_by_post_id(root, str(data.get("postGroupId", "")))
         if not found_item:
             if goes_live or changes_text:
@@ -139,6 +171,8 @@ def guard(event: dict) -> tuple[str, str]:
                                 "(publora_post_group_id), so its approval can't be checked.")
             return "allow", ""
         path, meta, body = found_item
+        if goes_live and str(meta.get("type", "")).strip().lower() == "carousel":
+            return "deny", CAROUSEL_REASON
         rec = wf_state.active_approval(root, path.stem)
         if not rec:
             return "deny", f"{path.stem} has no active approval."

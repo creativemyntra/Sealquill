@@ -192,7 +192,38 @@ python3 -I "$W" chrome --result ready --analytics chrome
 Chrome only ever reads the owner's own analytics, started by the owner, at a
 low volume. Chrome must be open when the weekly review runs.
 
-### 10. routines
+### 10. brand
+
+Every visual uses the owner's own colours and fonts. Ask, one at a time:
+
+1. Do they have brand colours? Get the accent colour (the one colour that
+   marks the key element) and, if they have them, the page and text colours,
+   as hex values. If they give a colour by name, suggest a hex value and
+   check it with them.
+2. Do they have brand fonts? Font files must be on this machine: get the
+   folder (`--fonts-dir`) and the file names. Without their own fonts, the
+   bundled open-licence fonts are used.
+3. A look they like, in a sentence (for example "calm and editorial", or a
+   page or post they admire). Saved as `look` for the visual designer.
+4. Optional labels: the footer name (`--author`), a running header, and the
+   stamp text (one or two short lines, split with `/`).
+
+Start from the preset closest to what they described: `clean` (white,
+blue accent, Inter), `calm` (soft grey-green, teal accent, serif headline) or
+`bold` (white, violet accent, heavy sans), and pass only what differs.
+
+```bash
+python3 -I "$W" brand --preset clean --accent "#0F766E" --author "THEIR NAME" --look "calm, editorial"
+python3 -I "$W" brand --skip --preset calm      # no brand of their own: a neutral preset
+python3 -I "$W" brand --check
+```
+
+If the command reports a bad colour or a missing font file, tell the owner
+exactly what it says and ask again; nothing is saved until it passes.
+Offer to render one sample (`skills/visual-engine/scripts/render.py` with an
+example spec and `--state`) so they see the brand before the first post.
+
+### 11. routines
 
 Optional scheduled runs, each with what it does. See `docs/ROUTINES.md` for
 the prompts.
@@ -211,7 +242,7 @@ python3 -I "$W" routines --enable reach-review,weekly-plan   # or: routines --no
 This only records the choice. Creating the routine itself is a separate step
 the owner confirms in their Claude app.
 
-### 11. health
+### 12. health
 
 ```bash
 python3 -I "$W" doctor

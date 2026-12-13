@@ -14,6 +14,7 @@ linkedin-state/
   voice-profile.md    how you write
   story-bank.md       material your posts draw on
   denylist.txt        names that must never appear
+  brand.json          colours, fonts and labels for every visual (from /setup brand)
   approvals.jsonl     approval ledger (written only by the approval hook)
   post-log.md         one row per published item
   learnings.md        Keep, Stop, Test
@@ -66,6 +67,23 @@ this file is missing, so even "none" needs `/setup names --none`.
 
 Agents may append a name; they can't remove one or rewrite the file.
 
+## brand.json
+
+Written by `/setup brand`. Every visual reads it; without it, visuals use the
+`clean` preset. It names a preset (`clean`, `calm` or `bold`) and overrides
+only what differs:
+
+```json
+{"preset": "clean", "colors": {"accent": "#0F766E"},
+ "fonts": {"display": "MyBrand-Bold.ttf"}, "fonts_dir": "~/brand/fonts",
+ "author": "YOUR NAME", "header": "FIELD NOTES", "stamp": ["CHECKED"], "look": "calm, editorial"}
+```
+
+Colours are hex. Fonts are file names, found in `fonts_dir` and then in the
+plugin's bundled fonts; a missing font stops the render and names the file.
+The visual checks use the same rule switches and blocked names as posts.
+See `skills/visual-engine/SKILL.md` for every key.
+
 ## Content rules
 
 On for every owner: AI-signature phrasing (`banned_phrases`), the blocked
@@ -97,4 +115,7 @@ review if you want them logged.
 | Variable | Use |
 | --- | --- |
 | `LINKEDIN_STATE_DIR` | Where the state folder is |
+| `LINKEDIN_BRAND_FILE` | A brand file to use instead of `<state>/brand.json` |
+| `LINKEDIN_BRAND_PRESET` | The preset to use when there is no brand file (default `clean`) |
+| `LINKEDIN_SKILLS_DIR` | Where the health check looks for `linkedin-skills`, if it isn't found on its own |
 | `CLAUDE_PLUGIN_ROOT` | Set by Claude Code for hooks and commands |

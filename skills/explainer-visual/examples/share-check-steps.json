@@ -1,0 +1,36 @@
+{
+ "slug": "share-check-steps",
+ "series": {
+  "header_right": "SHARE CHECK"
+ },
+ "pages": [
+  {
+   "layout": "steps",
+   "kicker": "Before you share it",
+   "headline": "Read your report like a *reviewer*",
+   "steps": [
+    [
+     "source",
+     "Trace the sources",
+     "Every fact links to something you can open."
+    ],
+    [
+     "missing",
+     "Find the gaps",
+     "The question a reader asks first."
+    ],
+    [
+     "lock",
+     "Keep private details out",
+     "Only what the reader needs."
+    ],
+    [
+     "signoff",
+     "A named approver",
+     "The approval is recorded."
+    ]
+   ],
+   "closing": "Review still decides trust."
+  }
+ ]
+}

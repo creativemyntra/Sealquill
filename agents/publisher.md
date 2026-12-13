@@ -29,11 +29,13 @@ For each item at `approved`:
    - `state_cli.py set-status <ID> scheduled --publora-id <postGroupId>`.
 3. If `workflow.publish_channel` is `manual`, every item is a manual item:
    make no scheduler call at all.
-4. Manual items (polls, articles, carousels, ebooks): give the owner the exact
+4. Carousels always go here, whatever the publishing choice, because the
+   scheduler doesn't take PDFs; the approval hook refuses a scheduler call for
+   a carousel. Manual items (polls, articles, carousels, ebooks): give the owner the exact
    text and the file to upload, and where to paste it. Then
    `state_cli.py set-status <ID> manual`.
 
-Report: each item, where it went, and the time in IST.
+Report: each item, where it went, and the time in the owner's time zone.
 
 Never: change a word of approved text, react, comment, reshare, delete or
 use company_* tools, post from the shell, or retry a blocked call another way.

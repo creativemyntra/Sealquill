@@ -1,0 +1,10 @@
+{
+  "description": "White page, black text, one strong violet accent, heavy Inter headlines.",
+  "colors": {"background": "#FFFFFF", "text": "#0A0A0A", "muted": "#3F3F46", "line": "#A1A1AA",
+             "accent": "#6D28D9", "surface": "#FAFAFA"},
+  "tints": ["#EDE9FE", "#E0F2FE", "#FCE7F3", "#FEF9C3", "#F4F4F5"],
+  "fonts": {"display": "Inter-SemiBold.otf", "display_italic": "Inter-SemiBold.otf",
+            "mono": "IBMPlexMono-Medium.ttf", "sans": "Inter-Regular.otf",
+            "sans_medium": "Inter-Medium.otf", "sans_semibold": "Inter-SemiBold.otf"},
+  "fonts_dir": "", "author": "", "header": "", "stamp": ["REVIEWED"], "look": ""
+}

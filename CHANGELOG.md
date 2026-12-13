@@ -8,6 +8,21 @@ All notable changes to this plugin. The format follows
 
 ### Added
 
+- Your brand on every visual: `/setup brand` saves `brand.json` (colours,
+  fonts, footer, header, stamp, a note on the look you like). Without it,
+  visuals use a neutral preset: `clean`, `calm` or `bold`.
+- The visual skills now ship inside the plugin (`visual-engine`,
+  `metaphor-image`, `explainer-visual`, `carousel-builder`,
+  `ebook-designer`), with neutral examples. The renderer reads the brand, never
+  downloads fonts, and stops naming the file when a font is missing.
+- Visual checks run the same content lint as posts, so they follow your rule
+  switches and blocked names.
+- Carousels always go to manual hand-over; the publish hook refuses a
+  scheduler call for a carousel or a PDF. Text with an image can still be
+  scheduled. The renderer stops a carousel over nine pages and says why.
+- `/setup health` checks for `linkedin-skills`, the renderer, the image
+  libraries (with the install line), the brand file and its fonts.
+
 - `/setup choices`: pick the optional stops (plan, draft), auto or manual
   publishing, free or deep research, the weekly main trending post, the
   upcoming watch, and on-demand or scheduled start. The wizard saves the
@@ -30,6 +45,11 @@ All notable changes to this plugin. The format follows
 
 ### Changed
 
+- The repository's top-level `creative-skills/` folder is gone: its skills
+  moved into this plugin under `skills/`, and the old personal design concept
+  skill and sample renders were removed. The renderer is now at
+  `skills/visual-engine/scripts/render.py`.
+- Each visual skill drops the `linkedin-` prefix from its name.
 
 - Renamed from `linkedin-pm-workflow` to `linkedin-content-workflow`, and the
   `pm-content-rules` skill to `content-rules`. Reinstall with
