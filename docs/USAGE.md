@@ -8,7 +8,7 @@ things stand at any time.
 
 | Stage | Agent | What it needs | What it leaves | Then |
 | --- | --- | --- | --- | --- |
-| Look back | `reach-analyst` | Published items; results from Apify or pasted by you | `post-log.md`, proposed `learnings.md` lines | Learnings gate |
+| Look back | `reach-analyst` | Posts out since the last review; your own analytics read in Chrome, or numbers you paste, or scraper counts | `post-log.md`, proposed `learnings.md` lines | Learnings gate |
 | Watch | `release-watcher` | Official roadmaps, changelogs, event pages | `watch/upcoming.md` | |
 | Scan | `trend-scout` | Primary sources, the memory digest | `weeks/<monday>/research.md` | |
 | Plan | `content-strategist` | Research, watch list, learnings, memory | `plan.md` and one item per slot (`planned`) | Plan gate |
@@ -44,6 +44,26 @@ days and times.
 - Learnings gate. The reach analyst proposes Keep, Stop and Test lines; they
   become rules only when you agree. `gate learnings off` lets it write them
   directly. Voice and positioning still change only on your word.
+
+## The results review
+
+You start it; it never runs on a schedule in Chrome. It reads only posts that
+went out since the last review (`reach_cli.py start` lists them, or says there
+is nothing new and stops).
+
+- **Chrome** (if `/setup chrome` found it ready and you chose it): with Chrome
+  open and LinkedIn signed in, Claude in Chrome opens only your own analytics,
+  activity list and posts, and reads impressions, reactions, comments and
+  reposts. It doesn't type, fill forms or run scripts, and it stops after a
+  small number of page loads. LinkedIn limits automated access to its site, so
+  the review stays inside what you could do by hand.
+- **Not signed in, Chrome closed or no extension:** it stops, never signs in
+  for you, and asks you to paste the numbers instead.
+- **Scraper** (if connected and chosen): reactions, comments and reposts, no
+  impressions.
+
+Each post gets a row in `post-log.md`, with the source and the day it was read
+in the Notes column.
 
 Approvals and settings are recorded only from lines you type yourself in the
 chat. An agent can't approve anything, and text that merely quotes an

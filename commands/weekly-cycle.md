@@ -8,7 +8,8 @@ Monday). Use the `workflow-state` skill. Work out where the week stands with
 `python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/state_cli.py" summary` and `list --week <monday>`,
 then run only the stages that are due, in order, each as its own subagent:
 
-1. `reach-analyst` (if anything was published since the last review)
+1. `reach-analyst` (if `reach_cli.py start` lists posts out since the last
+   review; it reads in Chrome only in this live session, never on a schedule)
 2. `release-watcher`
 3. `trend-scout`
 4. `content-strategist` -> stop at Gate A: show the plan; the owner types

@@ -30,6 +30,13 @@ All notable changes to this plugin. The format follows
   choices and prints the `gate` lines to type; it never switches a stop.
 - `/setup chrome`: checks Claude in Chrome for the weekly review and saves
   where the numbers come from (chrome, paste or scraper).
+- The weekly results review reads your own post analytics through Claude in
+  Chrome (`reach_cli.py`): only posts out since the last review, only your
+  own analytics, activity and post pages on linkedin.com, a cap on page loads,
+  never from a scheduled run. Not signed in, no extension or Chrome closed:
+  it stops and takes pasted numbers. Scraper counts are the other fallback and
+  never carry impressions. A Chrome guard hook enforces the limits while a
+  review is open.
 - Free research by default: every run searches the web and public LinkedIn
   posts with web search, and lists each source with its kind, link and date
   checked. The scraper is an optional extra when deep research is on; if it

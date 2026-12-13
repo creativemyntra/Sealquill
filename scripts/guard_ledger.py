@@ -6,6 +6,8 @@ Matched tools: Write, Edit, MultiEdit, NotebookEdit, Bash.
 Blocked targets:
   approvals.jsonl                     only the approval hook writes it
   profile.json                        the owner's name and rule switches
+  reach/current.json, reviews.jsonl   the results review's page-load count and
+                                      history; only reach_cli.py writes them
   any file inside the installed plugin (rules.json, hooks.json, scripts)
   denylist.txt (removing names)       an agent may add names, never edit or
                                       overwrite the file
@@ -19,7 +21,7 @@ import pathlib
 import re
 import sys
 
-PROTECTED = re.compile(r"approvals\.jsonl|(?:^|/)profile\.json$|linkedin-content-workflow/config/rules\.json|"
+PROTECTED = re.compile(r"approvals\.jsonl|(?:^|/)profile\.json$|reach/current\.json$|reach/reviews\.jsonl$|linkedin-content-workflow/config/rules\.json|"
                        r"linkedin-content-workflow/hooks/hooks\.json|(?:^|/)hooks\.json$")
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUN_SCRIPT = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + re.escape(str(PLUGIN_ROOT)) +
@@ -56,7 +58,8 @@ def main() -> int:
         cmd = data.get("command", "")
         # Running the plugin's own scripts is fine; writing into the plugin is not.
         rest = RUN_SCRIPT.sub(" ", cmd)
-        if (re.search(r"approvals\.jsonl|profile\.json|config/rules\.json|hooks/hooks\.json", rest)
+        if (re.search(r"approvals\.jsonl|profile\.json|reach/current\.json|reach/reviews\.jsonl|"
+                       r"config/rules\.json|hooks/hooks\.json", rest)
                 or str(PLUGIN_ROOT) in rest) and BASH_WRITE.search(rest):
             deny("This command could change the approval ledger or the rule files. "
                  "Approvals come only from the owner typing 'approve <ITEM-ID>'.")

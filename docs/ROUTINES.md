@@ -23,7 +23,8 @@ the checks run again before your approval is recorded.
 ```text
 Read <STATE>/memory/digest.md, <STATE>/post-log.md and <STATE>/learnings.md.
 For items published last week, pull reactions, comments and reposts from the
-LinkedIn profile posts connector if available. Update post-log.md. Propose
+LinkedIn profile posts connector if available (never Chrome: the Chrome read
+is started by the owner in a live session). Update post-log.md. Propose
 Keep, Stop and Test lines in learnings.md marked "proposed". Don't change
 voice rules or positioning. Report what worked, what missed and one test for
 next week. Don't post, schedule or comment anywhere.

@@ -826,5 +826,162 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("python3 -m pip install cairosvg pillow", row[2])
 
 
+    # ---------------------------------------------------------- R13 results review
+    def reach(self, *args, env=None):
+        return run("reach_cli.py", *args, env=env or self.env)
+
+    def went_out(self, status="scheduled"):
+        """An item that went out, without walking every gate."""
+        item = self.new_item()
+        path = self.item_path(item)
+        path.write_text(path.read_text(encoding="utf-8").replace("status: planned", f"status: {status}", 1),
+                        encoding="utf-8")
+        return item
+
+    def set_profile(self, **values):
+        path = self.root / "profile.json"
+        profile = json.loads(path.read_text(encoding="utf-8"))
+        profile.update(values)
+        path.write_text(json.dumps(profile), encoding="utf-8")
+
+    def chrome(self, tool, tool_input):
+        out = run("guard_chrome.py", stdin={"tool_name": tool, "tool_input": tool_input, "cwd": self.tmp.name},
+                  env=self.env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        if not out.stdout.strip():
+            return "allow", ""
+        data = json.loads(out.stdout)["hookSpecificOutput"]
+        return data["permissionDecision"], data["permissionDecisionReason"]
+
+    def test_r13_chrome_signed_in_reads_own_analytics_and_writes_the_post_log(self):
+        self.set_profile(linkedin_url="https://www.linkedin.com/in/sample-owner/",
+                         analytics={"source": "chrome", "chrome": "ready"})
+        item = self.went_out()
+        out = self.reach("start")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("Source: chrome", out.stdout)
+        self.assertIn(item, out.stdout)
+        self.assertIn("own pages on linkedin.com", out.stdout)
+        # The guard lets Chrome open the owner's own pages and nothing else.
+        own = "https://www.linkedin.com/analytics/post-summary/urn:li:activity:7000000000000000001/"
+        self.assertEqual(self.chrome("mcp__claude-in-chrome__navigate", {"url": own})[0], "allow")
+        self.assertEqual(self.chrome("mcp__claude-in-chrome__navigate",
+                                     {"url": "https://www.linkedin.com/in/sample-owner/recent-activity/all/"})[0],
+                         "allow")
+        for url in ("https://www.linkedin.com/in/someone-else/recent-activity/all/",
+                    "https://www.linkedin.com/posts/someone-else_topic-activity-1",
+                    "https://www.linkedin.com/login",
+                    "https://example.com/"):
+            self.assertEqual(self.chrome("mcp__claude-in-chrome__navigate", {"url": url})[0], "deny", url)
+        self.assertEqual(self.chrome("mcp__claude-in-chrome__javascript_tool", {"text": "1"})[0], "deny")
+        self.assertEqual(self.chrome("mcp__claude-in-chrome__computer", {"action": "type", "text": "x"})[0], "deny")
+        self.assertEqual(self.chrome("mcp__claude-in-chrome__computer", {"action": "left_click"})[0], "allow")
+        # Chrome numbers need the page they came from, and it must be the owner's.
+        bad = self.reach("record", item, "--source", "chrome", "--reactions", "4", "--comments", "1",
+                         "--url", "https://www.linkedin.com/posts/someone-else_topic-activity-1")
+        self.assertEqual(bad.returncode, 3)
+        ok = self.reach("record", item, "--source", "chrome", "--reactions", "14", "--comments", "3",
+                        "--reposts", "1", "--impressions", "640", "--url", own)
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.assertIn("scheduled -> published", ok.stdout)
+        log = (self.root / "post-log.md").read_text(encoding="utf-8")
+        row = next(line for line in log.splitlines() if line.startswith(f"| {item} |"))
+        self.assertIn("| 14 | 3 | 1 | 640 |", row)
+        self.assertIn("chrome, read", row)
+        self.assertIn("status: published", self.item_path(item).read_text(encoding="utf-8"))
+        self.assertEqual(self.reach("finish").returncode, 0)
+        # Review closed: the guard stays out of other Chrome use.
+        self.assertEqual(self.chrome("mcp__claude-in-chrome__navigate", {"url": "https://example.com/"})[0], "allow")
+        sys.path.insert(0, str(SCRIPTS))
+        import memory_cli
+        self.assertEqual(memory_cli.performance(self.root)[item], {"reactions": 14, "comments": 3, "reposts": 1})
+
+    def test_r13_not_signed_in_stops_and_offers_paste(self):
+        self.set_profile(analytics={"source": "chrome", "chrome": "ready"})
+        item = self.went_out("manual")
+        self.assertIn("Source: chrome", self.reach("start").stdout)
+        login = self.chrome("mcp__claude-in-chrome__navigate",
+                            {"url": "https://www.linkedin.com/uas/login?session_redirect=x"})
+        self.assertEqual(login[0], "deny")
+        self.assertIn("signs in themselves", login[1])
+        out = self.reach("chrome-blocked", "--reason", "not-signed-in")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("Don't sign in for the owner", out.stdout)
+        self.assertIn("pasted numbers", out.stdout)
+        self.assertIn(f"{item}: reactions N, comments N, reposts N, impressions N", out.stdout)
+        # Chrome is now closed to this review; pasted numbers go in.
+        self.assertEqual(self.reach("record", item, "--source", "chrome", "--reactions", "1", "--comments", "0",
+                                    "--url", "https://www.linkedin.com/analytics/x/").returncode, 3)
+        self.assertEqual(self.chrome("mcp__claude-in-chrome__navigate",
+                                     {"url": "https://www.linkedin.com/analytics/x/"})[0], "allow")
+        ok = self.reach("record", item, "--source", "paste", "--reactions", "6", "--comments", "2",
+                        "--impressions", "300")
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.assertIn("manual -> published", ok.stdout)
+        self.reach("finish")
+        rec = json.loads((self.root / "reach" / "reviews.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(rec["blocked"], ["not-signed-in"])
+        self.assertEqual(rec["items"], [item])
+
+    def test_r13_nothing_new_since_the_last_review_reads_nothing(self):
+        self.set_profile(analytics={"source": "chrome", "chrome": "ready"})
+        out = self.reach("start")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("Nothing new since the last review", out.stdout)
+        self.assertFalse((self.root / "reach" / "current.json").exists())
+        # A reviewed post isn't read again.
+        item = self.went_out()
+        self.reach("start")
+        self.reach("record", item, "--source", "paste", "--reactions", "2", "--comments", "0")
+        self.reach("finish")
+        again = self.reach("start")
+        self.assertIn("Nothing new since the last review", again.stdout)
+        self.assertEqual(self.chrome("mcp__claude-in-chrome__navigate",
+                                     {"url": "https://www.linkedin.com/analytics/x/"})[0], "allow")
+
+    def test_r13_fallbacks_scraper_has_no_impressions_and_chrome_needs_setup(self):
+        item = self.went_out()
+        # Chrome chosen but never found ready: the review takes pasted numbers.
+        self.set_profile(analytics={"source": "chrome", "chrome": "no-extension"})
+        out = self.reach("start")
+        self.assertIn("Source: paste", out.stdout)
+        self.assertIn("isn't recorded as ready", out.stdout)
+        self.reach("finish")
+        self.set_profile(connectors={"scheduler": "", "scraper": "apify"},
+                         analytics={"source": "scraper", "chrome": ""})
+        self.assertIn("Source: scraper", self.reach("start").stdout)
+        no = self.reach("record", item, "--source", "scraper", "--reactions", "3", "--comments", "1",
+                        "--impressions", "90")
+        self.assertEqual(no.returncode, 3)
+        self.assertIn("can't see impressions", no.stderr)
+        self.assertEqual(self.reach("record", item, "--source", "scraper", "--reactions", "3",
+                                    "--comments", "1").returncode, 0)
+        self.assertEqual(self.reach("record", item, "--source", "paste", "--reactions", "-1",
+                                    "--comments", "1").returncode, 3)
+
+    def test_r13_scheduled_runs_never_read_chrome_and_the_cap_holds(self):
+        self.set_profile(analytics={"source": "chrome", "chrome": "ready"})
+        item = self.went_out()
+        sched = {**self.env, "LINKEDIN_RUN_MODE": "scheduled"}
+        out = self.reach("start", env=sched)
+        self.assertEqual(out.returncode, 3)
+        self.assertIn("live session", out.stderr)
+        self.assertFalse((self.root / "reach" / "current.json").exists())
+        # Live session: one post gets a small cap of page loads.
+        self.reach("start")
+        page = {"url": "https://www.linkedin.com/analytics/x/"}
+        cap = json.loads((self.root / "reach" / "current.json").read_text(encoding="utf-8"))["cap"]
+        for _ in range(cap):
+            self.assertEqual(self.chrome("mcp__claude-in-chrome__navigate", page)[0], "allow")
+        over = self.chrome("mcp__claude-in-chrome__navigate", page)
+        self.assertEqual(over[0], "deny")
+        self.assertIn("cap", over[1])
+        # Agents can't raise the cap by editing the review file.
+        led = run("guard_ledger.py", stdin={"tool_name": "Write", "tool_input": {
+            "file_path": str(self.root / "reach" / "current.json"), "content": "{}"}}, env=self.env)
+        self.assertIn("deny", led.stdout)
+        self.assertTrue(item)
+
+
 if __name__ == "__main__":
     unittest.main()

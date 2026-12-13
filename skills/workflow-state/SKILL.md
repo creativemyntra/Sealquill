@@ -30,6 +30,7 @@ the next agent picks up items at that status.
   watch/upcoming.md                   release-watcher
   approvals.jsonl                     approval hook only
   post-log.md, learnings.md           reach-analyst             -> Gate C
+  reach/current.json, reviews.jsonl   reach_cli.py only (open review, past reviews)
 ```
 
 ## Item file

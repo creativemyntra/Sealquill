@@ -47,7 +47,8 @@ each one adds and what works without it:
 
 - Publora schedules approved posts. Without it, the publisher hands the owner
   the final text and image to post by hand (channel `manual`).
-- Apify pulls their recent posts for the voice profile and the reach review.
+- Apify pulls their recent posts for the voice profile, and counts (no
+  impressions) for the results review if they choose it.
   Without it, the owner pastes posts or numbers in.
 
 ```bash
@@ -190,7 +191,9 @@ python3 -I "$W" chrome --result ready --analytics chrome
 ```
 
 Chrome only ever reads the owner's own analytics, started by the owner, at a
-low volume. Chrome must be open when the weekly review runs.
+low volume, and never from a scheduled run. Chrome must be open when the
+weekly review runs. If LinkedIn isn't signed in then, the review stops and asks
+for pasted numbers; it never signs in for the owner.
 
 ### 10. brand
 
@@ -228,8 +231,9 @@ example spec and `--state`) so they see the brand before the first post.
 Optional scheduled runs, each with what it does. See `docs/ROUTINES.md` for
 the prompts.
 
-- `reach-review`: weekly, logs results of last week's posts and proposes
-  learnings.
+- `reach-review`: weekly, logs scraper counts for last week's posts and
+  proposes learnings. A scheduled run can't read Chrome or take pasted
+  numbers, so without the scraper it does nothing; run the review yourself.
 - `weekly-plan`: weekly, researches trends and drafts next week's plan for the
   plan gate.
 - `draft-batch`: weekly, drafts the approved plan's items and builds the

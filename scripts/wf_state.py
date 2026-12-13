@@ -10,6 +10,7 @@ Everything the agents hand to each other lives in one state folder:
       watch/upcoming.md                 release-watcher output
       approvals.jsonl                   written ONLY by the approval hook
       post-log.md, learnings.md         reach-analyst output (Gate C)
+      reach/                            results review state, written by reach_cli.py
       profile.json                      owner name and rule switches (setup)
       voice-profile.md, story-bank.md   the owner's voice and material
       denylist.txt                      local names that must never appear

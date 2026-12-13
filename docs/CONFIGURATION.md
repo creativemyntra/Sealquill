@@ -105,10 +105,11 @@ switches and `extra_banned_phrases` above.
 | Connector | Adds | Without it |
 | --- | --- | --- |
 | Publora | Schedules approved posts with one image | The publisher hands you the final text and image |
-| Apify (LinkedIn profile posts) | Pulls your posts for the voice profile and engagement for the reach review | Paste posts and numbers in yourself |
+| Apify (LinkedIn profile posts) | Pulls your posts for the voice profile; reactions, comments and reposts for the results review if you choose it | Paste posts in yourself; the review reads Chrome or takes pasted numbers |
+| Claude in Chrome | The results review reads your own post analytics, impressions included, in your signed-in browser | Paste your numbers in |
 
-Impressions aren't available from either; paste them in for the reach
-review if you want them logged.
+Impressions come only from Chrome or from you; the scraper and Publora don't
+have them.
 
 ## Environment variables
 

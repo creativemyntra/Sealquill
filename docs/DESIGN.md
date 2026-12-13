@@ -35,7 +35,7 @@ and the approval step mechanically.
 
 | Stage | Agent | Reads | Writes | Ends at |
 | --- | --- | --- | --- | --- |
-| Look back | `reach-analyst` | published items, Apify engagement, impressions the owner gives | `post-log.md`, proposed `learnings.md` lines | Gate C (the owner agrees a learning) |
+| Look back | `reach-analyst` | posts out since the last review; the owner's own analytics through Chrome, or pasted numbers, or scraper counts | `post-log.md`, proposed `learnings.md` lines | Gate C (the owner agrees a learning) |
 | Watch | `release-watcher` | official roadmaps, changelogs, event pages | `watch/upcoming.md` with Due soon | |
 | Scan | `trend-scout` | primary sources, top LinkedIn posts (format only) | `weeks/<monday>/research.md` | |
 | Plan | `content-strategist` | research, watch, learnings | `plan.md`, one item file per slot (`planned`) | Gate A: `approve plan <monday>` |
@@ -79,7 +79,8 @@ metaphor image, explainer, carousel, ebook designer) ship inside this plugin.
 | --- | --- | --- |
 | UserPromptSubmit | `record_approval.py` | Records an approval only from the owner's own typed line (`approve <ID>`, `approve plan <monday>`, `revoke ...`), and settings changes only from typed `rule`, `gate` and `hashtags` lines. An item approval needs a passing review of the current text and a clean rule check; the text hash is stored. |
 | PreToolUse (Publora, LinkedIn tools, Bash) | `guard_publish.py` | Scheduling, publishing, comments and reshares pass only when the exact text and first comment match an active approval. Plain drafts pass if the rule check is clean. Every other write (reactions, deletes, company tools) is blocked. Shell posting scripts and direct API calls are blocked. Fails closed, including when the denylist is missing. |
-| PreToolUse (Write, Edit, Bash) | `guard_ledger.py` | Agents can't write the approval ledger, `profile.json` or any file inside the installed plugin, and can only append names to the denylist. Running the plugin's own scripts is allowed. |
+| PreToolUse (Write, Edit, Bash) | `guard_ledger.py` | Agents can't write the approval ledger, `profile.json`, the results review's state (`reach/`) or any file inside the installed plugin, and can only append names to the denylist. Running the plugin's own scripts is allowed. |
+| PreToolUse (Claude in Chrome) | `guard_chrome.py` | Only while a Chrome results review is open: pages opened must be the owner's own analytics, activity list or posts on linkedin.com, within the review's page-load cap; sign-in pages, typing, forms, scripts and uploads are blocked. Outside a review it does nothing. |
 | PostToolUse (Write, Edit) | `lint_hook.py` | Every item an agent writes is rule-checked; errors go back to the agent. Drafting before Gate A is flagged. Editing an approved item voids the approval and resets it to `drafted`. |
 | SessionStart | `state_cli.py summary`, `memory_cli.py inject` | Shows what waits at each gate and loads the workflow memory digest. |
 | Stop | `memory_cli.py build` | Rebuilds the memory index and digest from the state folder. |
