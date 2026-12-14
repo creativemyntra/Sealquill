@@ -312,5 +312,4 @@ have them.
 | `LINKEDIN_BRAND_PRESET` | The preset to use when there is no brand file (default `clean`) |
 | `LINKEDIN_IMAGE_API_KEY` | Your image API key, if you picked `api` (or the variable named at `/setup images`). Never stored by the plugin |
 | `LINKEDIN_VOICE_API_KEY` | Your speech API key, if you picked a paid voice (or the variable named at `/setup narration`). Never stored by the plugin |
-| `LINKEDIN_SKILLS_DIR` | Where the health check looks for `linkedin-skills`, if it isn't found on its own |
 | `CLAUDE_PLUGIN_ROOT` | Set by Claude Code for hooks and commands |

@@ -14,10 +14,6 @@
 - Optional, for voiceover: the free voice installs into your state folder
   with `/setup narration --install` (about 350 MB, once). Nothing is installed
   until you run it.
-- The `linkedin-skills` plugin from the same marketplace:
-  `/plugin install linkedin-skills@creativemyntra-linkedin`. The post writer,
-  compliance reviewer, content strategist and setup interview use its skills,
-  and the health check fails without it.
 - Access to the repository. It is private for now: installing by its GitHub
   name works only for GitHub accounts that can read it, until it is made
   public.
@@ -46,11 +42,8 @@ claude plugin marketplace add creativemyntra/linkedin-automation
 claude plugin install linkedin-content-workflow@creativemyntra-linkedin
 ```
 
-Then install `linkedin-skills` from the same marketplace:
-
-```text
-/plugin install linkedin-skills@creativemyntra-linkedin
-```
+That is the only install. The writing skills (drafting, humanizer,
+planning, interview, comments and replies) ship inside the plugin.
 
 Restart Claude Code, or start a new session, so the hooks load.
 

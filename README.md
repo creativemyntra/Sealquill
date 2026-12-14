@@ -11,7 +11,7 @@ audience, approval stops, publishing mode and look in `/setup`.
 
 - Author: Amar Singh ([github.com/creativemyntra](https://github.com/creativemyntra))
 - Version: 0.3.0 ([CHANGELOG](CHANGELOG.md))
-- Licence: MIT ([LICENSE](LICENSE)). Built on [linkedin-skills](https://github.com/sergebulaev/linkedin-skills) by Serge Bulaev; full credits in [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)
+- Licence: MIT ([LICENSE](LICENSE)). Credits and third-party notices: [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)
 
 ![Sample visuals drawn by the plugin from neutral example posts, in four of its looks](docs/assets/gallery.png)
 
@@ -31,6 +31,25 @@ audience, approval stops, publishing mode and look in `/setup`.
 | Design | `visual-designer` | Draws picture-led visuals in your brand, checks several versions, shows the best, and adds a motion loop or a slide video (with voiceover if you turn it on) |
 | Review | `compliance-reviewer` | Checks rules, names and sources, builds the review pack, then stops for `approve <ITEM-ID>` |
 | Publish | `publisher` | Schedules approved posts in Publora, or hands you the final text and files to post yourself |
+
+## Writing skills inside the plugin
+
+The agents use these skills, and you can ask for any of them directly ("draft
+a comment on this post", "review my profile").
+
+| Skill | What it does |
+| --- | --- |
+| `post-drafting` | Drafts a post from a topic, notes, a transcript or an interview, with a structure chosen for the post's goal |
+| `humanizer` | Rewrites machine-sounding lines in your voice, audits drafts before review, builds your voice profile and learns from your edits |
+| `content-planning` | Picks each week's slots, pillars, goals and angles from your story bank |
+| `story-interview` | Interviews you for real moments and positions, one question at a time |
+| `hook-study` | Explains why a post's opening works and gives you a blank pattern to use with your own stories |
+| `repurpose` | Turns your talk, article or newsletter into a native LinkedIn post |
+| `comment-drafting`, `reply-drafting` | Comments on others' posts and replies on yours, in your voice, for you to post |
+| `comment-watch` | Shows which conversations still need an answer |
+| `engager-review` | Checks whether the people engaging with your posts are the audience you named |
+| `profile-review` | Reviews your LinkedIn profile against your focus and drafts improvements |
+| `team-advocacy` | Plans a program where colleagues post in their own voices |
 
 Formats: text post with an image, carousel (PDF and slide video), poll,
 article and ebook. Posts with one image and carousels with a slide video can
@@ -61,7 +80,6 @@ accounts with access to it until it is made public.
 
 ```text
 /plugin marketplace add creativemyntra/linkedin-automation
-/plugin install linkedin-skills@creativemyntra-linkedin
 /plugin install linkedin-content-workflow@creativemyntra-linkedin
 ```
 
@@ -74,9 +92,6 @@ local installs, updates and troubleshooting: [docs/INSTALL.md](docs/INSTALL.md).
 - Python 3.9 or later as `python3`. The workflow uses the standard library;
   visuals need `python3 -m pip install cairosvg pillow` (and the Cairo
   library on your system).
-- The `linkedin-skills` plugin from the same marketplace. The post writer,
-  reviewer, planner and setup interview use its skills, and the health check
-  fails without it.
 - Optional: ffmpeg for motion loops and slide videos; the free Kokoro voice
   for voiceover (`/setup narration --install`, about 350 MB, off by default).
 - Optional connectors: Publora (scheduling), Apify (your posts and

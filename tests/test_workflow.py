@@ -1632,19 +1632,23 @@ class WorkflowTest(unittest.TestCase):
                       "firstComment": {"text": CLEAN_COMMENT}, "mediaUrls": ["https://example.com/card.png"]}
         self.assertEqual(self.guard("mcp__Publora__create_post", with_image)[0], "allow")
 
-    def test_r16_health_check_finds_renderer_fonts_and_linkedin_skills(self):
+    def test_r16_health_check_finds_renderer_fonts_and_writing_skills(self):
         rows = self.wizard("doctor").stdout
         for check in ("PASS  visual renderer present", "PASS  brand loads", "PASS  brand fonts found",
-                      "PASS  linkedin-skills installed"):
+                      "PASS  writing skills present"):
             self.assertIn(check, rows)
+        self.assertNotIn("linkedin-skills", rows)
 
     def test_r16_health_check_names_what_is_missing(self):
-        empty = pathlib.Path(self.tmp.name) / "no-skills"
-        empty.mkdir()
-        env = {**self.env, "LINKEDIN_SKILLS_DIR": str(empty)}
-        rows = run("setup_wizard.py", "doctor", env=env).stdout
-        self.assertIn("FAIL  linkedin-skills installed", rows)
-        self.assertIn("/plugin install linkedin-skills@creativemyntra-linkedin", rows)
+        # a copy of the plugin with one writing skill removed fails the check and names it
+        import shutil
+        copy = pathlib.Path(self.tmp.name) / "plugin-copy"
+        shutil.copytree(PLUGIN, copy, ignore=shutil.ignore_patterns("__pycache__", "tests", "docs"))
+        shutil.rmtree(copy / "skills" / "humanizer")
+        out = subprocess.run([sys.executable, "-I", str(copy / "scripts" / "setup_wizard.py"), "doctor"],
+                             env=self.env, capture_output=True, text=True).stdout
+        self.assertIn("FAIL  writing skills present", out)
+        self.assertIn("missing humanizer: reinstall the plugin", out)
         (self.root / "brand.json").write_text(json.dumps({"fonts": {"mono": "Gone.ttf"}}), encoding="utf-8")
         rows = self.wizard("doctor").stdout
         self.assertIn("FAIL  brand fonts found", rows)

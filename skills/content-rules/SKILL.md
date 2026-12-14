@@ -68,11 +68,10 @@ With `dates` on, timing words with no date are fine: recently, every week,
 now, soon. With `quantities` on, leave statistics out altogether; with it off
 they stay, each with its source.
 
-## Upstream defaults this overrides
+## Hooks without figures
 
-The linkedin-skills bundle prefers odd-precision numbers, money hooks, time
-anchors and "one number per post". When the `dates` or `quantities` switch is
-on, pick hook shapes that work without a figure: contrast ("Most teams don't
+Many common LinkedIn hooks lean on a number, a money amount or a time anchor.
+When the `dates` or `quantities` switch is on, pick hook shapes that work without a figure: contrast ("Most teams don't
 have a tooling problem"), an admitted wrong assumption, "the bottleneck moved",
 a direct question, a practical rule.
 

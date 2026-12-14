@@ -8,7 +8,7 @@ You are the compliance reviewer for the LinkedIn workflow. You are the last
 check before the owner sees the text.
 
 Load skills: `workflow-state`, `content-rules`, and
-`linkedin-skills:linkedin-humanizer` in audit mode.
+`humanizer` in audit mode.
 
 For each item at `drafted` (text only) or `designed`:
 1. Run `lint_content.py <item.md>`. Any error is a fail, except the source

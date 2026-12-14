@@ -124,6 +124,28 @@ and shows you the best one; with motion on it also makes a loop or a slide
 video. Your final `approve <ITEM-ID>` covers the visual and the video too.
 See [VISUALS.md](VISUALS.md).
 
+## Writing help outside the weekly loop
+
+The writing skills the agents use also work when you ask for them directly.
+Everything they write is a draft; nothing is posted without the approval
+gate, and comments and replies are handed to you to paste unless you make a
+comment item and approve it.
+
+| Ask for | Skill |
+| --- | --- |
+| A post from notes, a transcript or an idea | `post-drafting` |
+| A post from your own talk, article or newsletter | `repurpose` |
+| Make a draft sound like you, or check it before review | `humanizer` (rewrite or audit) |
+| Refresh your voice profile, or learn from edits you made before posting | `humanizer` (profile or learn) |
+| Fill your story bank, or the material for one post | `story-interview` |
+| Why another post's opening works | `hook-study` (paste the post) |
+| A comment on someone's post, or a reshare line | `comment-drafting` |
+| Replies to comments on your post | `reply-drafting` |
+| Which conversations still need you | `comment-watch` |
+| Whether the right people engage | `engager-review` |
+| A profile check with drafted fixes | `profile-review` (paste your profile) |
+| A plan for colleagues to post in their own voices | `team-advocacy` |
+
 ## Memory
 
 At the start of each session you get a short digest: topics planned or used

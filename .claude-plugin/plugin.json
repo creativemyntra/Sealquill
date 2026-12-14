@@ -1,7 +1,7 @@
 {
   "name": "linkedin-content-workflow",
   "displayName": "LinkedIn Content Workflow",
-  "description": "A LinkedIn content workflow for any professional: trend scout, release watcher, strategist, writers, design analyst, visual designer, compliance reviewer, publisher and reach analyst agents, a /setup wizard, a small workflow memory, and hooks that enforce your content rules and your typed approval before anything goes live.",
+  "description": "A LinkedIn content workflow for any professional: trend scout, release watcher, strategist, writers, design analyst, visual designer, compliance reviewer, publisher and reach analyst agents; writing skills for drafting, humanizing, planning, interviews, comments and replies; a /setup wizard, a small workflow memory, and hooks that enforce your content rules and your typed approval before anything goes live.",
   "version": "0.3.0",
   "author": {
     "name": "Amar Singh",
@@ -10,5 +10,14 @@
   "homepage": "https://github.com/creativemyntra/linkedin-automation/tree/master/linkedin-content-workflow",
   "repository": "https://github.com/creativemyntra/linkedin-automation",
   "license": "MIT",
-  "keywords": ["linkedin", "content-workflow", "agents", "hooks", "approval-gate", "personal-branding", "content-planning"]
+  "keywords": [
+    "linkedin",
+    "content-workflow",
+    "agents",
+    "hooks",
+    "approval-gate",
+    "personal-branding",
+    "content-planning",
+    "humanizer"
+  ]
 }

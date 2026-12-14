@@ -10,9 +10,26 @@ All notable changes to this plugin. The format follows
 
 The design plan (references, brand kit, picture engine v2, pictures from a
 tool, motion, slide videos, voiceover, quality checks, design learning) has
-all landed since 0.2.0, so this is a minor release.
+all landed since 0.2.0, and the plugin now installs on its own, so this is a
+minor release.
+
+### Changed
+
+- One plugin, one install: the writing skills now ship inside the plugin and
+  the separate `linkedin-skills` install is gone. The marketplace lists only
+  this plugin, the repository holds only this plugin, and the health check
+  looks for the plugin's own writing skills instead of a second plugin
+  (`LINKEDIN_SKILLS_DIR` is no longer read).
 
 ### Added
+
+- Writing skills, written for this plugin: `post-drafting` (with a structures
+  reference), `humanizer` (rewrite, audit, voice profile and learning from
+  your edits, with a patterns reference), `content-planning`,
+  `story-interview`, `hook-study`, `repurpose`, `comment-drafting`,
+  `reply-drafting`, `comment-watch`, `engager-review`, `profile-review` and
+  `team-advocacy`. The post writer, compliance reviewer, content strategist
+  and setup interview use them.
 
 - Agent hub scene (`agent_hub`): one agent in the middle with linked tools around it, drawn in the brand kit's own colours so the palette check passes.
 - A test that runs a full week from `/setup` to an approved post (plan stop, draft stop, rendered visual with spelling checked, review pack, typed approval, scheduler allowed) and stops before any real scheduler call. Scheduled mode is checked in the same test.

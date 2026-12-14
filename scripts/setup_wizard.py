@@ -751,23 +751,15 @@ def cmd_brand(root, args) -> int:
     return 0
 
 
-def find_linkedin_skills() -> str:
-    """Where the linkedin-skills bundle is, or '' when it can't be found."""
-    candidates = []
-    env = os.environ.get("LINKEDIN_SKILLS_DIR")
-    if env:
-        candidates.append(pathlib.Path(env).expanduser())
-    else:
-        plugin = wf_state.plugin_root()
-        candidates += [plugin.parent / "skills", pathlib.Path.cwd() / ".claude" / "skills",
-                       pathlib.Path.home() / ".claude" / "skills"]
-        plugins_dir = pathlib.Path.home() / ".claude" / "plugins"
-        if plugins_dir.is_dir():
-            candidates += sorted(d.parent for d in plugins_dir.glob("**/skills/linkedin-post-writer"))[:5]
-    for d in candidates:
-        if (d / "linkedin-post-writer" / "SKILL.md").is_file() and (d / "linkedin-humanizer" / "SKILL.md").is_file():
-            return str(d)
-    return ""
+WRITING_SKILLS = ("post-drafting", "humanizer", "content-planning", "story-interview",
+                  "hook-study", "repurpose", "comment-drafting", "reply-drafting",
+                  "comment-watch", "engager-review", "profile-review", "team-advocacy")
+
+
+def missing_writing_skills() -> list:
+    """The plugin's own writing skills that aren't on disk (normally none)."""
+    skills = wf_state.plugin_root() / "skills"
+    return [s for s in WRITING_SKILLS if not (skills / s / "SKILL.md").is_file()]
 
 
 def cmd_routines(root, args) -> int:
@@ -877,9 +869,9 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
             "connect Claude in Chrome or switch the review to paste", warn=True)
     add(state["chrome"], "Chrome check done", "fallback: paste your numbers in", warn=True)
 
-    found = find_linkedin_skills()
-    add(bool(found), "linkedin-skills installed (post writer, humanizer)",
-        found or "missing: run /plugin install linkedin-skills@creativemyntra-linkedin")
+    gone = missing_writing_skills()
+    add(not gone, "writing skills present (drafting, humanizer, planning, interview)",
+        ("missing " + ", ".join(gone) + ": reinstall the plugin") if gone else "")
     renderer = VISUAL_ENGINE / "scripts" / "render.py"
     add(renderer.is_file(), "visual renderer present", str(renderer))
     libs = [name for name in ("cairosvg", "PIL") if importlib.util.find_spec(name) is None]

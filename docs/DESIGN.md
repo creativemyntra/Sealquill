@@ -18,7 +18,7 @@ and the approval step mechanically.
 | Research and latest trend checks | Ad hoc web searches inside the weekly-plan routine | No source list, no scoring against the owner's focus, no record of what was checked | `trend-scout` agent, `trend-research` skill, `research.md` with scores and sources |
 | A main trending post each week | None | No fixed slot for the week's biggest story in the owner's field | `anchor` slot, required by the strategist's handoff check |
 | Upcoming updates | None | Nothing watched announced releases or events | `release-watcher` agent, `release-watch` skill, `upcoming` slot |
-| Post writing | linkedin-skills post writer, voice profile | Upstream defaults favour numbers and dated hooks that break the owner's rules | `content-rules` skill overrides; lint hook on every draft |
+| Post writing | A separate writing plugin, voice profile | A second install, and defaults that favour numbers and dated hooks that break the owner's rules | Writing skills inside the plugin (`post-drafting`, `humanizer`, `content-planning`, `story-interview`) that follow `content-rules`; lint hook on every draft |
 | Polls | None | No format; Publora can't post polls | `poll-builder` skill, manual channel |
 | Articles | None | No workflow | `longform-outline` skill, `longform-writer` agent |
 | Ebooks | Ebook designer kept apart from the workflow | No writing step feeding it | `longform-writer` writes chapters and the designer spec |
@@ -69,8 +69,11 @@ done; a failed check stops the hand-off.
 | `longform-outline` | strategist, longform-writer | article and ebook method, hand-off to the ebook designer |
 | `reach-review` | reach-analyst | data sources, post-log, learnings rule |
 
-Reused, not copied: `linkedin-skills` post writer, humanizer, hook extractor,
-content planner, engager analytics. The visual skills (visual engine,
+Writing skills: `post-drafting`, `humanizer`, `content-planning`,
+`story-interview`, `hook-study`, `repurpose`, `comment-drafting`,
+`reply-drafting`, `comment-watch`, `engager-review`, `profile-review` and
+`team-advocacy`, each written for this plugin's state folder, rules and
+approval gate. The visual skills (visual engine,
 metaphor image, explainer, carousel, ebook designer) ship inside this plugin.
 
 ## Hooks

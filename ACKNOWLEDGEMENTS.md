@@ -2,14 +2,13 @@
 
 This plugin is original work by Amar Singh, released under the MIT licence.
 It copies no code, prompts or templates from the projects below. They are
-credited because the plugin works alongside them, bundles them, or took
-ideas from them.
+credited because the plugin took ideas from them or calls them.
 
 ## Built on
 
 | Project | Licence | How it's used here |
 | --- | --- | --- |
-| [linkedin-skills](https://github.com/sergebulaev/linkedin-skills) by Serge Bulaev | MIT | Required companion plugin, installed separately from the same marketplace. The plugin calls these of its skills by name: `linkedin-post-writer` (post writer, longform and poll skills), `linkedin-humanizer` (post writer and compliance reviewer), `linkedin-content-planner` (content strategist) and `linkedin-interviewer` (setup interview). The ideas of a voice profile and a story bank come from it; this plugin's templates are written fresh. This repository is a fork of linkedin-skills and carries its files at the root, under its own MIT notice in the root `LICENSE`. |
+| [linkedin-skills](https://github.com/sergebulaev/linkedin-skills) by Serge Bulaev | MIT | The idea of a voice profile, a story bank and a set of LinkedIn writing tasks (drafting, humanizing, planning, interviewing, comments, replies, profile and advocacy). This plugin's writing skills and templates are written fresh for its own state folder, rules and approval gate. This repository began as a fork of linkedin-skills, so its history holds that project's files; its notice is below. |
 | [claude-mem](https://github.com/thedotmack/claude-mem) by Alex Newman | Apache-2.0 | Inspiration for the workflow memory: capture, compress, re-inject at session start, details on demand, and `<private>` tags. Written from scratch as plain files and hooks; no code, prompts or schema reused. |
 | [Claude Code](https://docs.claude.com/en/docs/claude-code) plugins, hooks and skills by Anthropic | Product documentation | Plugin layout, hook events and skill format follow the documented conventions. |
 
@@ -37,6 +36,32 @@ as the licence files stay with them and the fonts aren't sold on their own.
 
 The icons, scenes, sample visuals and the plugin icon are drawn in code by
 this plugin.
+
+### linkedin-skills (repository history)
+
+```text
+MIT License
+
+Copyright (c) 2026 Sergey Bulaev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Names
 

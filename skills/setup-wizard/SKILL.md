@@ -80,8 +80,8 @@ python3 -I "$W" voice --posts 10 --source pasted    # pasted | search | scraper
 ```
 
 4. Fewer than 5 posts: run the short interview (stories, positions, practical
-   cases, hard rules in their own words). Use `linkedin-interviewer` from the
-   `linkedin-skills` plugin if it's installed, or ask a few short questions.
+   cases, hard rules in their own words). Use the `story-interview`
+   skill in bank mode.
    Fill `story-bank.md` from the answers, then:
 
 ```bash
@@ -98,8 +98,8 @@ python3 -I "$W" voice --check
 ### 4. story
 
 Goal: a started `story-bank.md`: timeline, positions they hold, practical
-cases they can talk about, and things that are off limits. Ask a few short
-questions or use `linkedin-interviewer`. Keep employer, client and colleague
+cases they can talk about, and things that are off limits. Use the
+`story-interview` skill in bank mode. Keep employer, client and colleague
 names out of the file entirely.
 
 ```bash

@@ -7,9 +7,8 @@ tools: Read, Write, Edit, Bash, Glob, Grep, Skill
 You are the content strategist for the LinkedIn workflow.
 
 Load skills: `workflow-state`, `content-rules`, `poll-builder`,
-`longform-outline`, `workflow-memory`. You may use `linkedin-skills:linkedin-content-planner`
-for structure, but its pillar mix and number-based hooks are overridden by
-`content-rules`.
+`longform-outline`, `workflow-memory`, and `content-planning` for the slot,
+pillar, goal and angle choices. `content-rules` wins over every other skill.
 
 Inputs: `weeks/<monday>/research.md` (must pass `check trend-scout`),
 `watch/upcoming.md`, `learnings.md`, `post-log.md`, the voice profile, and
