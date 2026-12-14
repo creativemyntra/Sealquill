@@ -781,6 +781,80 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(self.wizard("chrome", "--result", "ready", "--analytics", "chrome").returncode, 0)
         self.assertIn("PASS  Chrome ready for the weekly review", self.wizard("doctor").stdout)
 
+    def test_full_week_from_setup_to_an_approved_post(self):
+        """One week walked through every stage the agents run, stopping before a real
+        scheduler call: setup, research, plan, both optional stops, the visual with its
+        checks, the review pack, the owner's approval and the publish guard."""
+        self.need_image_libs()
+        # setup
+        for args in (("profile", "--owner", "Test Owner", "--timezone", "UTC",
+                      "--linkedin-url", "https://www.linkedin.com/in/test-owner"),
+                     ("connectors", "--scheduler", "publora", "--scraper", "none"),
+                     ("names", "--add", "SampleClient"),
+                     ("pillars", "--focus", "Team playbooks", "--pillar", "playbooks"),
+                     ("workflow", "--posts-per-week", "3", "--days", "Tue,Wed,Thu", "--times", "08:30",
+                      "--channel", "publora"),
+                     ("routines", "--none"), ("mark", "voice"), ("mark", "story")):
+            done = self.wizard(*args)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.wizard("doctor").returncode, 0)
+        self.assertIn("draft gate is now on", self.prompt("gate draft on"))
+        # trend scout and content strategist
+        research = self.root / "weeks" / WEEK / "research.md"
+        research.parent.mkdir(parents=True, exist_ok=True)
+        research.write_text(research_md(), encoding="utf-8")
+        self.assertEqual(self.cli("check", "trend-scout", "--week", WEEK).returncode, 0)
+        item = self.new_item()
+        self.write_plan()
+        self.assertEqual(self.cli("check", "content-strategist", "--week", WEEK).returncode, 0)
+        # Gate A, then the post writer
+        self.assertIn("Recorded", self.prompt(f"approve plan {WEEK}"))
+        path = self.fill(item)
+        text = path.read_text(encoding="utf-8").replace(
+            "## Visual text\n", "## Visual text\n\nCheck the playbook first\nRead it before you send it.\n", 1)
+        path.write_text(text, encoding="utf-8")
+        self.assertIsNone(self.post_hook(path))
+        self.assertEqual(self.cli("set-status", item, "drafted").returncode, 0)
+        # the draft stop holds the visual until the owner approves the drafts
+        self.assertEqual(self.cli("set-status", item, "designed").returncode, 3)
+        self.assertIn("approval of the drafts", self.prompt(f"approve drafts {WEEK}"))
+        # the visual designer renders from the item's own words and its checks pass
+        visuals = self.root / "weeks" / WEEK / "visuals"
+        spec = {"slug": item, "pages": [{"layout": "metaphor", "kicker": "Playbook",
+                                         "headline": "Check the *playbook* first",
+                                         "scene": {"type": "inspect", "flaw_label": "Check the playbook"},
+                                         "takeaway": "Read it before you send it."}]}
+        spec_path = visuals / f"{item}.json"
+        visuals.mkdir(parents=True, exist_ok=True)
+        spec_path.write_text(json.dumps(spec), encoding="utf-8")
+        engine = PLUGIN / "skills" / "visual-engine" / "scripts" / "render.py"
+        out = subprocess.run([sys.executable, "-I", str(engine), str(spec_path), str(visuals),
+                              "--state", str(self.root), "--item", item, "--no-motion"],
+                             capture_output=True, text=True, env=self.env, timeout=300, encoding="utf-8")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertNotIn("spelling not checked", out.stdout)
+        png = visuals / f"{item}.png"
+        self.assertTrue(png.is_file())
+        text = path.read_text(encoding="utf-8").replace("## Visual spec\n", f"## Visual spec\n\n{png}\n", 1)
+        path.write_text(text, encoding="utf-8")
+        self.assertEqual(self.cli("set-status", item, "designed").returncode, 0)
+        # compliance reviewer and Gate B
+        self.assertEqual(self.cli("write-review", item, "--verdict", "pass", "--note", "ok").returncode, 0)
+        self.assertEqual(self.cli("set-status", item, "reviewed").returncode, 0)
+        pack = self.cli("review-pack", "--week", WEEK).stdout
+        self.assertIn(item, pack)
+        self.assertIn("passed all automatic checks", pack)
+        schedule = {"content": CLEAN_POST, "platforms": ["linkedin-x"], "scheduledTime": "2030-01-08T03:00:00Z",
+                    "firstComment": {"text": CLEAN_COMMENT}}
+        self.assertEqual(self.guard("mcp__Publora__create_post", schedule)[0], "deny")
+        self.assertIn("Recorded Test Owner's approval", self.prompt(f"approve {item}"))
+        # the publisher may now make this exact call, and a scheduled run never may
+        self.assertEqual(self.guard("mcp__Publora__create_post", schedule)[0], "allow")
+        unattended = run("guard_publish.py", stdin={"tool_name": "mcp__Publora__create_post",
+                                                   "tool_input": schedule, "cwd": self.tmp.name},
+                         env={**self.env, "LINKEDIN_RUN_MODE": "scheduled"})
+        self.assertIn("scheduled run", unattended.stdout)
+
     def test_r15_scheduled_run_never_publishes(self):
         item = self.to_reviewed()
         self.prompt(f"approve {item}")
