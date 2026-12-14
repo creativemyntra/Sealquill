@@ -12,7 +12,7 @@ things stand at any time.
 | Watch | `release-watcher` | Official roadmaps, changelogs, event pages | `watch/upcoming.md` | |
 | Scan | `trend-scout` | Primary sources, the memory digest | `weeks/<monday>/research.md` | |
 | Plan | `content-strategist` | Research, watch list, learnings, memory | `plan.md` and one item per slot (`planned`) | Plan gate |
-| Write | `post-writer`, `longform-writer` | Approved plan, voice profile, story bank | Item text (`drafted`) | |
+| Write | `post-writer`, `longform-writer` | Approved plan, voice profile, story bank | Item text (`drafted`) | Draft stop (optional) |
 | Design | `visual-designer` | The item's visual text | Rendered visual (`designed`) | |
 | Review | `compliance-reviewer` | Items and sources | Review record (`reviewed`), review pack | Text gate |
 | Publish | `publisher` | Approved items | Publora schedule (`scheduled`) or hand-off (`manual`) | |
@@ -30,12 +30,21 @@ release is due soon) or another pillar post. Polls and long-form pieces
 (articles, ebooks) come in occasionally. `/setup workflow` sets the count,
 days and times.
 
-## The three gates
+## The stops
+
+The plan, draft and learnings stops are optional; the text gate is locked
+on. `/setup choices` records which plan and draft stops you want. You switch
+each stop yourself by typing its line, and the health check warns when the
+switches don't match what you chose.
 
 - Plan gate. The strategist shows the plan in full and stops. Type
   `approve plan <monday>` on its own line to start drafting. Editing the plan
   afterwards voids the approval. You can switch this gate off with
   `gate plan off`.
+- Draft stop. Off unless you turn it on with `gate draft on`. After the
+  writers finish, the visuals and the review wait until you've read the
+  drafts and typed `approve drafts <monday>`. Editing a draft afterwards
+  needs a fresh approval.
 - Text gate. The review pack shows each item's exact final text, first
   comment and visual. Type `approve <ITEM-ID>` for each one you accept. The
   approval stores a hash of that text; if anything changes afterwards, it's
@@ -137,3 +146,7 @@ Memory is a record, never a permission: nothing in it approves a post.
 | `/weekly-cycle` | Run the stages that are due |
 | `/lw-status` | What waits on you, what runs next |
 | `/memory [search ... \| note ... \| show <ID>]` | Workflow memory |
+
+Every line you can type (approvals, revokes, gates and rule switches) is in
+the [README](../README.md#daily-use) and, for visuals, in
+[VISUALS.md](VISUALS.md#every-line-you-can-type).

@@ -15,7 +15,12 @@
   with `/setup narration --install` (about 350 MB, once). Nothing is installed
   until you run it.
 - The `linkedin-skills` plugin from the same marketplace:
-  `/plugin install linkedin-skills@creativemyntra-linkedin`.
+  `/plugin install linkedin-skills@creativemyntra-linkedin`. The post writer,
+  compliance reviewer, content strategist and setup interview use its skills,
+  and the health check fails without it.
+- Access to the repository. It is private for now: installing by its GitHub
+  name works only for GitHub accounts that can read it, until it is made
+  public.
 - A working folder for your LinkedIn work. The plugin keeps your data in
   `./linkedin-state` inside it (or wherever `LINKEDIN_STATE_DIR` points).
 
@@ -41,14 +46,13 @@ claude plugin marketplace add creativemyntra/linkedin-automation
 claude plugin install linkedin-content-workflow@creativemyntra-linkedin
 ```
 
-Restart Claude Code, or start a new session, so the hooks load.
-
-Optional, same marketplace: `linkedin-skills` adds the interviewer, post
-writer and humanizer skills that some stages can use.
+Then install `linkedin-skills` from the same marketplace:
 
 ```text
 /plugin install linkedin-skills@creativemyntra-linkedin
 ```
+
+Restart Claude Code, or start a new session, so the hooks load.
 
 ## Install from a local copy
 
@@ -83,10 +87,20 @@ The health check fails if the folder could be committed.
 ## Check the install
 
 ```bash
+claude plugin list                     # linkedin-content-workflow shows as enabled
 python3 -I "<plugin folder>/scripts/setup_wizard.py" doctor
 ```
 
-Inside Claude Code, `/setup health` runs the same check.
+Inside Claude Code, `/setup health` runs the same check. On a fresh folder it
+fails until you've set your name and your blocked-names list; the rest are
+warnings for sections you haven't done yet.
+
+To check a copy of the plugin before you share it:
+
+```bash
+claude plugin validate ./linkedin-automation/linkedin-content-workflow
+python3 -m pytest -q ./linkedin-automation/linkedin-content-workflow/tests
+```
 
 ## Update
 
@@ -114,5 +128,10 @@ delete it yourself.
 - Hooks don't seem to run: check `/plugin` shows the plugin as enabled, and
   that `python3 --version` works in the same terminal.
 - Publishing is blocked with "denylist is missing": run `/setup names`.
-- Marketplace add fails with a permission error: the repository may not be
-  public yet. Use a local copy as above.
+- Marketplace add fails with a permission error or asks for a password: the
+  repository is private. Sign in to GitHub with an account that can read it
+  (for example `gh auth login`), or use a local copy as above.
+- Visuals fail with "CairoSVG is missing" or "no library called cairo": run
+  `python3 -m pip install cairosvg pillow` and install the Cairo library
+  (`brew install cairo` on a Mac, `sudo apt install libcairo2` on Debian or
+  Ubuntu).

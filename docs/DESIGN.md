@@ -1,6 +1,6 @@
 # LinkedIn content workflow: design
 
-Author: Amar Singh. Version 0.2.0.
+Author: Amar Singh. Version 0.3.0.
 
 ## Why this exists
 
@@ -286,6 +286,13 @@ because it sets the whole kit; rollback doesn't cross a brand guide.
   The compliance reviewer and the owner still do that.
 - Publora tool names differ between installs; the guard matches any MCP tool
   with "publora" or "linkedin" in its name and checks the final part.
+- The approval covers the item's text, first comment, the words on its
+  visual and the video file's hash. A still image file isn't hashed, so
+  re-rendering a picture with the same words doesn't void the approval;
+  the review pack shows the picture you're approving.
+- Checked without the owner's accounts: a clean marketplace install, the
+  plugin validator, the test suite (including one full week from setup to an
+  approved post, stopping before the scheduler) and the health check.
 - Not yet run live: a full agent cycle on a real week, the publish guard
-  against a real Publora call and routines reading a
-  copy of the state folder.
+  against a real Publora call, the Chrome analytics review and routines
+  reading a copy of the state folder.

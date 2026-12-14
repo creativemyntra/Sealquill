@@ -84,7 +84,7 @@ its evidence. Nothing changes until you type `approve design-rule <ID>`;
 | `approve voice <REQ-ID>` / `revoke voice <REQ-ID>` | Allows one video read by the paid voice |
 | `approve design-rule <ID>` / `revoke design-rule <ID>` | Confirms or declines a learned design rule |
 | `rollback design <VERSION>` | Puts back an earlier set of learned rules and kit |
-| `approve <ITEM-ID>` | The final approval: text, visual and video together |
+| `approve <ITEM-ID>` | The final approval: the text, the words on the visual and the video together |
 
 ## A first run, stopping before scheduling
 

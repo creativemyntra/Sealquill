@@ -6,8 +6,18 @@ All notable changes to this plugin. The format follows
 
 ## [Unreleased]
 
+## [0.3.0]
+
+The design plan (references, brand kit, picture engine v2, pictures from a
+tool, motion, slide videos, voiceover, quality checks, design learning) has
+all landed since 0.2.0, so this is a minor release.
+
 ### Added
 
+- Agent hub scene (`agent_hub`): one agent in the middle with linked tools around it, drawn in the brand kit's own colours so the palette check passes.
+- A test that runs a full week from `/setup` to an approved post (plan stop, draft stop, rendered visual with spelling checked, review pack, typed approval, scheduler allowed) and stops before any real scheduler call. Scheduled mode is checked in the same test.
+- Plugin icon (`.claude-plugin/icon.png`) and a sample gallery (`docs/assets/gallery.png`) rendered from the shipped example specs.
+- Docs rewritten from what the plugin does now: README, install, usage, visuals, design limits, routines, and acknowledgements with the bundled font notices.
 - Visuals guide and first run: the new `docs/VISUALS.md` covers references, the brand guide, your own design skill, what each post gets, motion and voiceover settings, design learning, every approve and revoke line, and a first run that stops before scheduling. The README, usage and install docs list the new requirements (ffmpeg, the optional free voice) and approval lines. `/setup` lists `motion` as a section, the brand help lists the `agent` preset, and the health check shows learned design rules waiting for the owner.
 - Set a colour by eye: `design_profile.py colour --role background|ink|accent --hex #RRGGBB --refs REF` lets the design analyst set a colour the measurement missed, after checking that it appears in the cited pictures. A colour set this way survives a fresh `analyze`, which now samples pictures at 480 px with a 24-colour palette, so light text on dark pages is measured more closely.
 - Design learning, propose then confirm: the new `scripts/design_learning.py` logs the owner's feedback on visuals in their words (`note`, with an optional setting, look or plain rule, and `--standing`), logs the version they picked with "show another" on visuals they approved (`collect`, from the check file, which now records each version's layouts and scenes and whether the owner chose it), and at the weekly review turns repeated feedback and clear differences in the post log into proposed design rules, each with its evidence (`propose`, limits in the new `config/learning.json`). Nothing changes until the owner types `approve design-rule <ID>`: a kit rule changes `brand.json` after the brand checks pass, other rules go to `<state>/design-skill/learned/RULES.md`, which the visual designer reads. Every change is saved as a version in `design-learning/versions/`; `revoke design-rule <ID>` declines or removes a rule and `rollback design <VERSION>` puts back an earlier version. A new brand guide keeps learned look and plain rules and drops kit rules. The ledger guard blocks direct writes to the learning files, and the session summary lists proposals waiting.
@@ -165,6 +175,8 @@ All notable changes to this plugin. The format follows
 
 ### Fixed
 
+- Road scene: checkpoints, labels, the end icon and the stamp no longer overlap; bends are drawn as ellipses so short rows still fit.
+- The review stamp widens its ring when a word is too long for it.
 - `approve plan 2026-12-14.` with a full stop at the end is now recorded, and
   `approve plan` with no week says the week is needed.
 - A one-line stamp too wide for its ring now splits onto two lines and fits.

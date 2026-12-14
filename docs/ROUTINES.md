@@ -54,10 +54,20 @@ Continue only if the owner has approved this week's plan. Read
 <STATE>/voice-profile.md, <STATE>/story-bank.md and the plan. Draft each
 slot's post, first comment and visual text. Check every line against the
 rules in voice-profile.md and the names in denylist.txt; rewrite anything
-flagged. Show each item's full final text in the chat and stop: the owner
+flagged. For each visual, write a spec in the format of the plugin's
+skills/visual-engine/references/spec-format.md using only the visual text.
+If you can run the plugin's skills/visual-engine/scripts/render.py, render it
+with --no-motion and show the picture; if not, keep the spec with the item so
+it can be rendered later in a session. Never use an image tool or a paid
+voice. Show each item's full final text in the chat and stop: the owner
 approves each one by typing "approve <ITEM-ID>" in a Claude Code session with
 the plugin. Don't schedule or publish anything.
 ```
+
+The renderer path is the same in every install: it sits under the plugin's
+own folder, `skills/visual-engine/scripts/render.py`. A routine that keeps
+its own copy of an older drawing script should switch to this one, so its
+pictures get the same checks as the ones made in a session.
 
 `/setup routines` records which of these you chose. Creating the routine in
 your Claude app is a separate step you confirm there.
