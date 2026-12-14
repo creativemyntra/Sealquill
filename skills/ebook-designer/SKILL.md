@@ -31,7 +31,7 @@ A calm, editorial guide that looks like the owner's own field notes, not a templ
 
 1. Map each chapter to a house icon; the same icon is used on the contents row and the chapter opener.
 2. Keep paragraphs short (three sentences or fewer). Wording comes from the owner's outline.
-3. Render: `python3 -I ../visual-engine/scripts/render.py spec.json out/`
+3. Render: `python3 -I "$LVE/render.py" spec.json out/` (set `LVE` as the workflow-core skill says)
 4. Check the cover on the 360 px sheet (it is what people see when the guide is shared), then read every inner page at full size for overflow. Run the anti-generic checklist.
 5. Save the PDF in the state folder.
 

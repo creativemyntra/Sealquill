@@ -13,6 +13,12 @@ or publish these items, and named the time or agreed the plan's times. An
 approval of the text is not an instruction to publish at a time they haven't
 seen.
 
+Then run `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/state_cli.py" guard-check`.
+If it exits 4, the scheduling guards are not running in this session: make no
+Publora call at all, treat every item as a manual item (step 5) and tell the
+owner why in one line. Never write the heartbeat file or run a hook script by
+hand to get past this check.
+
 For each item at `approved`:
 1. Re-read the item. If its text changed since approval, stop: it needs a
    new review and approval.

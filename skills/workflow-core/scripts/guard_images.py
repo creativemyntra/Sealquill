@@ -46,10 +46,11 @@ RAW_VOICE = re.compile(r"/audio/speech\b|api\.elevenlabs\.io|texttospeech\.googl
                        r"api\.cartesia\.ai|api\.murf\.ai|tts\.speech\.microsoft\.com|polly\.[\w.-]*amazonaws", re.I)
 VOICE_TOOL = re.compile(r"text[-_]?to[-_]?speech|voiceover[-_]?generat|generate[-_]?(?:speech|voice)|"
                         r"(?:^|__|_)tts(?:_|$)", re.I)
-_ROOT = re.escape(str(wf_state.plugin_root()))
-OWN_SCRIPT = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + _ROOT + r"/scripts/images\.py[\"']?")
-OWN_VOICE = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + _ROOT +
-                       r"/(?:scripts/voice\.py|skills/visual-engine/scripts/render\.py)[\"']?")
+_CORE = re.escape(str(wf_state.core_dir() / "scripts"))
+_ENGINE = re.escape(str(wf_state.engine_dir()))
+OWN_SCRIPT = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + _CORE + r"/images\.py[\"']?")
+OWN_VOICE = re.compile(r"python3?\s+(?:-I\s+)?[\"']?(?:" + _CORE + r"/voice\.py|" + _ENGINE +
+                       r"/render\.py)[\"']?")
 
 
 def decide(decision: str, reason: str) -> None:

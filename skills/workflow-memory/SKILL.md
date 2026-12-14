@@ -5,12 +5,14 @@ description: "The LinkedIn workflow's memory across sessions: topics already use
 
 # Workflow memory
 
+Before running a script, load the workflow-core skill and set `LWC` as it says (it finds the scripts in Claude Code, Cowork and chat).
+
 Each session starts with a short digest (loaded by the SessionStart hook) so
 the agents don't repeat a topic, forget what performed, or re-ask something
 already decided. Details stay out of the context until they're needed.
 
 ```bash
-M="${CLAUDE_PLUGIN_ROOT}/scripts/memory_cli.py"
+M="$LWC/memory_cli.py"
 python3 -I "$M" inject             # the digest, as plain text
 python3 -I "$M" search agents gate # ranked: items, notes, learnings, grill answers, skill changes
 python3 -I "$M" search approvals --limit 5 --json

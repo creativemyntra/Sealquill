@@ -87,7 +87,7 @@ review and before publishing. Default rule groups:
 | --- | --- |
 | `dates` | Months, weekdays, relative dates ("last week"), years |
 | `quantities` | Number words, digits, percentages, currency, counts ("five checks", "one person") |
-| `banned_phrases` | AI-signature phrases and engagement bait from `config/rules.json`, plus your own |
+| `banned_phrases` | AI-signature phrases and engagement bait from `skills/workflow-core/config/rules.json`, plus your own |
 | `em_dash` | Em dashes |
 | `replace_people` | Claims that AI replaces people or teams |
 
@@ -157,7 +157,7 @@ repeated.
 - `/memory search agent gates` finds past items, notes, learnings, grill
   answers and skill changes, best match first. It understands word forms
   ("approved" finds "approval"), the word groups in
-  `config/search_synonyms.json` ("approval" finds "sign-off") and small
+  `skills/workflow-core/config/search_synonyms.json` ("approval" finds "sign-off") and small
   misspellings. It is keyword search, not meaning search, so try a second
   wording before deciding something isn't there.
 - `/memory note Prefer anchors on Tuesday` saves a note. Anything inside
@@ -181,7 +181,7 @@ recently). Stop whenever you like; grilling never blocks a stop.
   grilled, and memory search finds them. They are never post text and never
   an approval.
 
-The questions are in `config/grill.json`; edit the wording freely.
+The questions are in `skills/workflow-core/config/grill.json`; edit the wording freely.
 
 ## Skill changes from your feedback
 

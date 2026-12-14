@@ -1,6 +1,6 @@
 # LinkedIn content workflow: design
 
-Author: Amar Singh. Version 0.4.0.
+Author: Amar Singh. Version 0.5.0.
 
 ## Why this exists
 
@@ -23,7 +23,7 @@ and the approval step mechanically.
 | Articles | None | No workflow | `longform-outline` skill, `longform-writer` agent |
 | Ebooks | Ebook designer kept apart from the workflow | No writing step feeding it | `longform-writer` writes chapters and the designer spec |
 | Visuals | Graphics PR skills plus an earlier design skill, copies out of sync | No place in a pipeline | `visual-designer` agent uses the visual engine that ships in this plugin, in the owner's brand |
-| Rules (sources, blocked names, AI phrasing; optional stricter switches) | Prose in the voice profile; visual QA only | Nothing checked post text | `lint_content.py` with `config/rules.json` and the owner's switches, run by hooks and agents |
+| Rules (sources, blocked names, AI phrasing; optional stricter switches) | Prose in the voice profile; visual QA only | Nothing checked post text | `lint_content.py` with `skills/workflow-core/config/rules.json` and the owner's switches, run by hooks and agents |
 | Approval before anything goes live | Chat convention | Nothing blocked a schedule call | Approval hook plus publish guard, hash-matched to the exact text |
 | Scheduled posts | Publora connector (LinkedIn not yet connected) | No link between approval and the schedule call | `publisher` agent, guarded tools only |
 | Learning loop | Empty learnings and post log | No process, no impressions source | `reach-analyst` agent, `reach-review` skill, Gate C |
@@ -92,7 +92,7 @@ metaphor image, explainer, carousel, ebook designer) ship inside this plugin.
 
 ### The rule check
 
-`config/rules.json` holds the rules as data: months, weekdays, relative dates,
+`skills/workflow-core/config/rules.json` holds the rules as data: months, weekdays, relative dates,
 quantity words and phrases, digits, %, currency, banned AI-signature phrases,
 "replaces the team" claims, em dashes, length limits and the hashtag range.
 Names the owner wants blocked (employer, clients, colleagues, private
@@ -131,10 +131,10 @@ approves again.
 ## Setup and per-user configuration
 
 Nothing personal ships in the plugin. `/setup` (the `setup-wizard` skill over
-`scripts/setup_wizard.py`) asks one section at a time and writes only to the
+`skills/workflow-core/scripts/setup_wizard.py`) asks one section at a time and writes only to the
 state folder: `profile.json` (owner, connectors, pillars, workflow plan,
 routines), `voice-profile.md`, `story-bank.md` and `denylist.txt`, each
-started from `config/templates/`. It is resumable (`status`), any section can
+started from `skills/workflow-core/config/templates/`. It is resumable (`status`), any section can
 be re-run, and it ends with `doctor`, which checks the scripts, hooks, rules,
 config and that the state folder is gitignored. The wizard can't change rule
 switches or gates; those change only from the owner's typed lines.
@@ -154,7 +154,7 @@ files stay readable and editable by the owner, nothing needs installing, and
 routines that can't load hooks can still read `digest.md`.
 
 Search (0.4.0) ranks with BM25 over light word stems, widens each word with
-`config/search_synonyms.json`, and matches near-misspellings with Python's
+`skills/workflow-core/config/search_synonyms.json`, and matches near-misspellings with Python's
 difflib. Chosen over embedding search because it needs no model download, no
 extra package and no network, and it explains itself. Its limit is stated in
 the docs: a word with no stem, synonym or spelling link to the text won't
@@ -210,14 +210,14 @@ layered: a code backdrop, an optional picture (logged with its SHA-256 and sourc
 graphics, and code text on top, so no AI-drawn lettering reaches a visual.
 Pictures come from the image tool picked at `/setup images` (Canva or Figma
 when connected, an image API key, or none for code scenes) through
-`scripts/images.py`: brand-styled prompts, a request the owner approves with
+`skills/workflow-core/scripts/images.py`: brand-styled prompts, a request the owner approves with
 `approve images <REQ-ID>`, a cache, and a provenance line per picture. Fonts
 are found in the brand's `fonts_dir`, the owner's `brand/fonts/` or the bundled `assets/fonts/`; a missing
 font stops the render and names the file. The visual QA calls
 `lint_content.lint_text`, so visuals follow the same rule switches and blocked
 names as posts. It also checks every word against the item's approved text,
 the fonts and colours against the brand kit, each page against third-party
-references and the file against LinkedIn's limits (`config/qa.json`). A spec
+references and the file against LinkedIn's limits (`skills/workflow-core/config/qa.json`). A spec
 can carry variants: all are drawn and checked, the best one is shown, the
 owner can ask for "show another", and a failing visual is redone up to
 `max_tries` before the owner sees its issues. Carousels (PDF) always go to manual hand-over.
@@ -229,13 +229,13 @@ logo, font file or placed asset. The ledger guard keeps agents from editing
 the list, so a tag changes only through the wizard.
 
 The `design-analyst` agent turns those references into a proposed style
-profile (`<state>/brand/style-profile.json`) with `scripts/design_profile.py`.
+profile (`<state>/brand/style-profile.json`) with `skills/workflow-core/scripts/design_profile.py`.
 Code measures colours, contrast and layout; the agent adds what only an eye
 sees and the type category. Each entry names its references, third-party
 layouts are marked `adapt`, and the profile changes nothing in `brand.json`
 until the owner approves a brand guide.
 
-`scripts/brand_kit.py propose` turns the profile into a proposed kit and a
+`skills/workflow-core/scripts/brand_kit.py propose` turns the profile into a proposed kit and a
 one-page brand guide (PNG and PDF) in `<state>/brand/guide/`. Text that fails
 the 4.5:1 reading minimum is made darker (or lighter on a dark page) and the
 guide says so. Layout templates keep the owner's own layouts exactly; a
@@ -261,7 +261,7 @@ compares the finished image with its backdrop, finds the elements row by row
 in reading order, and draws a loop that opens on the finished image, clears it
 to the backdrop, brings the elements in at the brand's pace and holds the
 finished image to the end. Frames are drawn with Pillow and piped to ffmpeg
-(H.264); ffprobe then checks the file against `config/video_limits.json`.
+(H.264); ffprobe then checks the file against `skills/workflow-core/config/video_limits.json`.
 Remotion was ruled out by its licence for a marketplace plugin. ffmpeg is
 called, never bundled: without it the still is used on its own. Loops cost
 nothing, so scheduled runs make them too.
@@ -288,7 +288,7 @@ scheduled run. The video's report keeps the lines it read, so a post edited
 after the render can't be approved with the old video.
 
 An owner who already has a design skill brings it in with
-`scripts/design_import.py stage --from PATH`: it is copied into
+`skills/workflow-core/scripts/design_import.py stage --from PATH`: it is copied into
 `<state>/brand/imports/<ID>/` (text and pictures only; scripts kept as text,
 never run) with a hash, and lines that reach beyond design (posting, sending,
 keys, links) are listed for the owner to read. `approve design-skill <ID>`
@@ -332,3 +332,15 @@ because it sets the whole kit; rollback doesn't cross a brand guide.
 - Not yet run live: a full agent cycle on a real week, the publish guard
   against a real Publora call, the Chrome analytics review and routines
   reading a copy of the state folder.
+
+## Running outside Claude Code (0.5.0)
+
+Chat on claude.ai copies only the folders of loaded skills into its sandbox
+and loads no hooks or agents. So the shared scripts and settings live in the
+`workflow-core` skill, every script-running skill loads it first and finds
+the scripts with a short locator, and `wf_state.surface()` tells the places
+apart. Because only hooks can block a scheduling call, hooks write a
+heartbeat (`<state>/.guard-alive`); `state_cli.py guard-check` and
+`set-status scheduled` require a fresh one and refuse in chat and scheduled
+runs. In chat this is a rule the workflow follows, not a lock. Details:
+[SURFACES.md](SURFACES.md).

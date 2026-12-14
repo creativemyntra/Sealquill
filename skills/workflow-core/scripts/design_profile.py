@@ -29,7 +29,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import wf_state  # noqa: E402
 
-ENGINE = wf_state.plugin_root() / "skills" / "visual-engine" / "scripts"
+ENGINE = wf_state.engine_dir()
 sys.path.insert(0, str(ENGINE))
 import refs as refs_mod  # noqa: E402
 

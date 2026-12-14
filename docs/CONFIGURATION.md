@@ -27,7 +27,7 @@ linkedin-state/
   memory/             items.jsonl, digest.md, notes.md
 ```
 
-`/setup` creates these from `config/templates/`.
+`/setup` creates these from `skills/workflow-core/config/templates/`.
 
 ## profile.json
 
@@ -122,7 +122,7 @@ See `skills/visual-engine/SKILL.md` for every key.
 
 ## brand/style-profile.json
 
-Written only by `scripts/design_profile.py`, which the `design-analyst` agent
+Written only by `skills/workflow-core/scripts/design_profile.py`, which the `design-analyst` agent
 runs after `/setup refs`. It is a proposal (`"status": "proposed"`) and never
 changes `brand.json`.
 
@@ -142,7 +142,7 @@ references are all gone.
 
 ## brand/guide/ and design-skill/
 
-`scripts/brand_kit.py propose` writes the proposal to `brand/guide/`:
+`skills/workflow-core/scripts/brand_kit.py propose` writes the proposal to `brand/guide/`:
 `brand.json` (the proposed kit), `templates.json` (layout templates),
 `sample.png`, `brand-guide.png`, `brand-guide.pdf` and `guide.json` (the ID,
 a hash of the kit and templates, notes and the copy check). Nothing changes
@@ -164,9 +164,9 @@ records that you withdrew a guide.
 A design skill you already have can be brought in beside the guide:
 
 ```bash
-python3 -I scripts/design_import.py stage --from PATH   # a folder with SKILL.md, or the SKILL.md
-python3 -I scripts/design_import.py show --id ID         # read what was staged
-python3 -I scripts/design_import.py status               # staged and in use
+python3 -I skills/workflow-core/scripts/design_import.py stage --from PATH   # a folder with SKILL.md, or the SKILL.md
+python3 -I skills/workflow-core/scripts/design_import.py show --id ID         # read what was staged
+python3 -I skills/workflow-core/scripts/design_import.py status               # staged and in use
 ```
 
 `stage` copies it to `brand/imports/<ID>/` with an `import.json` (name,
@@ -188,11 +188,11 @@ Feedback on visuals and post results become proposed design rules; nothing
 changes until you confirm one.
 
 ```bash
-python3 -I scripts/design_learning.py note --item ID --kind edit --text "the accent is too loud" --want colors.accent=#2F6FEB
-python3 -I scripts/design_learning.py collect    # your "show another" picks on approved visuals
-python3 -I scripts/design_learning.py propose    # the weekly review runs this
-python3 -I scripts/design_learning.py status     # waiting proposals, rules in use, latest version
-python3 -I scripts/design_learning.py versions
+python3 -I skills/workflow-core/scripts/design_learning.py note --item ID --kind edit --text "the accent is too loud" --want colors.accent=#2F6FEB
+python3 -I skills/workflow-core/scripts/design_learning.py collect    # your "show another" picks on approved visuals
+python3 -I skills/workflow-core/scripts/design_learning.py propose    # the weekly review runs this
+python3 -I skills/workflow-core/scripts/design_learning.py status     # waiting proposals, rules in use, latest version
+python3 -I skills/workflow-core/scripts/design_learning.py versions
 ```
 
 - `design-learning/feedback.jsonl` is the log. `--want` takes a kit setting
@@ -204,7 +204,7 @@ python3 -I scripts/design_learning.py versions
   and status (proposed, confirmed, declined, removed, replaced, rolled-back).
   A proposal needs the same feedback on `min_items` different posts, or one
   standing note. Results proposals need `min_posts` posts in each group and a
-  difference of `lift` (`config/learning.json`). At most `max_open` wait at once.
+  difference of `lift` (`skills/workflow-core/config/learning.json`). At most `max_open` wait at once.
 - You type `approve design-rule <ID>` to confirm, `revoke design-rule <ID>`
   to decline or remove, and `rollback design <VERSION>` to go back. Each
   change is saved first in `design-learning/versions/vNNN/` (the kit and the
@@ -218,16 +218,16 @@ Feedback on how a stage works becomes a proposed skill change; nothing changes
 until you confirm one.
 
 ```bash
-python3 -I scripts/skill_learning.py note --skill post-drafting --item ID --text "your words" --rule "Keep the hook to one short line"
-python3 -I scripts/skill_learning.py propose     # the weekly review runs this
-python3 -I scripts/skill_learning.py status
-python3 -I scripts/skill_learning.py overrides post-drafting
+python3 -I skills/workflow-core/scripts/skill_learning.py note --skill post-drafting --item ID --text "your words" --rule "Keep the hook to one short line"
+python3 -I skills/workflow-core/scripts/skill_learning.py propose     # the weekly review runs this
+python3 -I skills/workflow-core/scripts/skill_learning.py status
+python3 -I skills/workflow-core/scripts/skill_learning.py overrides post-drafting
 ```
 
 - `skill-learning/feedback.jsonl` is the log; `skill-learning/proposals.json`
   holds each proposal with its evidence and status (proposed, confirmed,
   declined, removed). The thresholds are `min_items` and `max_open` in
-  `config/learning.json`, shared with design learning.
+  `skills/workflow-core/config/learning.json`, shared with design learning.
 - `skill-overrides/<skill>.md` holds the confirmed lines. Agents read it
   before using that skill; `content-rules` and the hooks still win.
 - Refused: `content-rules` and `workflow-state`, a change with a link, and a
@@ -237,7 +237,7 @@ python3 -I scripts/skill_learning.py overrides post-drafting
 ## weeks/<monday>/grill/
 
 Your answers from `/grill`, one file per plan or item. The questions come from
-`config/grill.json`: `max_questions` per grilling, and for each question the
+`skills/workflow-core/config/grill.json`: `max_questions` per grilling, and for each question the
 stage (`plan` or `post`) and when to ask it (`always`, `no_sources`,
 `no_own`, `no_question`, `long`, `repeat`).
 
@@ -251,7 +251,7 @@ computer.
 
 ## Memory search
 
-`config/search_synonyms.json` lists groups of words that mean the same thing
+`skills/workflow-core/config/search_synonyms.json` lists groups of words that mean the same thing
 in your work. `memory_cli.py search` widens each search word with its group.
 Add your own groups; keep them free of company and client names.
 
@@ -260,7 +260,7 @@ Add your own groups; keep them free of company and client names.
 Pictures from the image tool you picked. Any tool but `none` may cost money,
 so each batch of pictures is a request you approve:
 
-1. The visual designer runs `scripts/images.py request --item ID --subject TEXT`
+1. The visual designer runs `skills/workflow-core/scripts/images.py request --item ID --subject TEXT`
    (one `--subject` per picture). It builds each prompt from your brand's
    colours and `image_style`, always asking for no words or logos, and writes
    `images/requests/<REQ-ID>.json` with the tool, the count and your cost note.
@@ -296,7 +296,7 @@ approval reads one video. `voice.py status` shows the voice and the requests.
 
 ## Video limits
 
-`config/video_limits.json` (in the plugin, not the state folder) holds every
+`skills/workflow-core/config/video_limits.json` (in the plugin, not the state folder) holds every
 video limit in one place: what LinkedIn accepts for an uploaded video (length,
 file size, shape, frame rate, codec) and the plugin's own range for motion
 loops (length, default length, frame rate) and for carousel slide videos
@@ -308,7 +308,7 @@ the code.
 
 ## Visual checks
 
-`config/qa.json` (in the plugin) holds the settings for the checks every
+`skills/workflow-core/config/qa.json` (in the plugin) holds the settings for the checks every
 visual goes through: `max_tries` (how many renders the designer makes to fix
 failed checks before it stops and shows you the issues, default 3), `palette`
 (how far a colour may sit from your brand kit, and how much of a page may be
@@ -329,7 +329,7 @@ Off until you turn them on: `dates` (no dates or timing words), `quantities`
 (no counts, figures or durations), `em_dash` and `replace_people` (no lines
 that say people can be replaced). Type `rule <name> on` to switch one on.
 
-`config/rules.json` in the plugin holds the word lists and patterns behind
+`skills/workflow-core/config/rules.json` in the plugin holds the word lists and patterns behind
 each rule group. To change them for everyone, open a pull request (see
 [CONTRIBUTING](../CONTRIBUTING.md)). To change them for yourself, use the
 switches and `extra_banned_phrases` above.

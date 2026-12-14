@@ -18,7 +18,7 @@ filled in by `/setup`:
 - `denylist.txt`: names that must never appear (companies, clients, people,
   the owner's own project names). Always checked; no switch.
 
-The hooks run the same checks mechanically (`scripts/lint_content.py`, word
+The hooks run the same checks mechanically (`workflow-core/scripts/lint_content.py`, word
 lists in `config/rules.json`).
 
 ## Focus and positioning

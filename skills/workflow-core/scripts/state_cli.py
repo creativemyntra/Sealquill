@@ -11,7 +11,8 @@
     state_cli.py review-pack --week MONDAY      Gate B pack the owner reads
     state_cli.py write-review ITEM-ID --verdict pass|fail [--note "..."]
     state_cli.py cut-unsourced ITEM-ID [--sentence "..."]   cut claims with no source
-    state_cli.py summary                        what waits at each gate
+    state_cli.py summary [--hook]               what waits at each gate
+    state_cli.py guard-check                    exit 0 only where the hooks run (scheduling allowed)
 
 Agents never set "approved": only the owner's typed "approve <ITEM-ID>" does,
 through the approval hook. "scheduled" needs an active approval.
@@ -149,7 +150,7 @@ def research_problems(text: str, profile: dict) -> list[str]:
 def cmd_init(root: pathlib.Path, _args) -> int:
     for sub in ("weeks", "watch"):
         (root / sub).mkdir(parents=True, exist_ok=True)
-    templates = wf_state.plugin_root() / "config" / "templates"
+    templates = wf_state.config_dir() / "templates"
     for name in ("profile.json", "voice-profile.md", "story-bank.md"):
         if not (root / name).exists():
             shutil.copy(templates / name, root / name)
@@ -164,6 +165,7 @@ def cmd_init(root: pathlib.Path, _args) -> int:
         path = root / name
         if not path.exists():
             path.write_text(head, encoding="utf-8")
+    wf_state.apply_surface_defaults(root)
     print(f"State folder ready: {root}")
     if not wf_state.load_profile(root)["owner_name"]:
         print("Next: run /setup to add your name, voice, blocked names and workflow plan.")
@@ -204,7 +206,7 @@ def video_check(path: pathlib.Path) -> tuple[bool, str]:
             data = {}
         if data.get("facts", {}).get("file") == path.name:
             return bool(data.get("pass")), "; ".join(data.get("issues") or [])
-    engine = wf_state.plugin_root() / "skills" / "visual-engine" / "scripts"
+    engine = wf_state.engine_dir()
     sys.path.insert(0, str(engine))
     try:
         import motion
@@ -304,6 +306,11 @@ def cmd_set_status(root, args) -> int:
         return 3
     if wf_state.scheduled_run() and new in ("scheduled", "manual", "published"):
         print("A scheduled run stops at drafts; publishing waits for the owner in a live session.", file=sys.stderr)
+        return 3
+    if new == "scheduled" and not wf_state.guards_alive(root):
+        print("The scheduling guards are not running in this session (chat, a scheduled run, or hooks that "
+              "never fired), so nothing is marked scheduled here. Hand the approved text and visual to the owner.",
+              file=sys.stderr)
         return 3
     if new not in wf_state.TRANSITIONS.get(old, set()):
         print(f"{path.stem}: {old} -> {new} isn't an allowed move.", file=sys.stderr)
@@ -564,7 +571,23 @@ def cmd_review_pack(root, args) -> int:
     return 0
 
 
-def cmd_summary(root, _args) -> int:
+def cmd_guard_check(root, _args) -> int:
+    """Exit 0 only where the hooks are shown to run, so scheduling may go ahead."""
+    where = wf_state.surface()
+    if wf_state.guards_alive(root):
+        print(f"Guards running ({where}): scheduling may go ahead after the owner's typed approval.")
+        return 0
+    why = {"chat": "chat on claude.ai runs no hooks",
+           "scheduled": "scheduled runs stop at drafts"}.get(
+        where, "the hooks haven't run against this state folder in this session")
+    print(f"Scheduling is off here: {why}. Hand the owner the approved text and visual to post or "
+          "schedule by hand, or continue in Claude Code or Cowork.")
+    return 4
+
+
+def cmd_summary(root, args) -> int:
+    if getattr(args, "hook", False) and root.is_dir():
+        wf_state.touch_heartbeat(root)
     if not root.is_dir():
         print(f"LinkedIn workflow: no state folder at {root} yet (run state_cli.py init).")
         return 0
@@ -645,13 +668,16 @@ def main(argv) -> int:
     cu = sub.add_parser("cut-unsourced")
     cu.add_argument("item")
     cu.add_argument("--sentence", action="append", help="also cut this sentence (a claim the check missed)")
-    sub.add_parser("summary")
+    sm = sub.add_parser("summary")
+    sm.add_argument("--hook", action="store_true", help="called by the SessionStart hook")
+    sub.add_parser("guard-check")
     args = p.parse_args(argv)
     root = wf_state.state_dir()
     return {"init": cmd_init, "new-item": cmd_new_item, "set-status": cmd_set_status,
             "set-video": cmd_set_video, "link-draft": cmd_link_draft, "list": cmd_list,
             "check": cmd_check, "review-pack": cmd_review_pack, "write-review": cmd_write_review,
-            "cut-unsourced": cmd_cut_unsourced, "summary": cmd_summary}[args.cmd](root, args)
+            "cut-unsourced": cmd_cut_unsourced, "summary": cmd_summary,
+            "guard-check": cmd_guard_check}[args.cmd](root, args)
 
 
 if __name__ == "__main__":

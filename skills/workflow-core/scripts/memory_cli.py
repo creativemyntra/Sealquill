@@ -281,7 +281,7 @@ def tokens(text: str) -> list[str]:
 
 def synonyms() -> dict[str, set[str]]:
     """config/search_synonyms.json: groups of words that mean the same here. Stemmed both ways."""
-    path = wf_state.plugin_root() / "config" / "search_synonyms.json"
+    path = wf_state.config_dir() / "search_synonyms.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):

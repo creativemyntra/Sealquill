@@ -5,14 +5,16 @@ description: "Runs the /setup wizard for the LinkedIn content workflow: one sect
 
 # Setup wizard
 
+Before running a script, load the workflow-core skill and set `LWC` as it says (it finds the scripts in Claude Code, Cowork and chat).
+
 The wizard turns a fresh install into a working setup for one person. It asks,
 the owner answers, and `setup_wizard.py` saves the answers into the state
 folder (`LINKEDIN_STATE_DIR`, else `./linkedin-state`). That folder is personal
 and gitignored. Nothing in this skill posts, schedules, commits or pushes.
 
 ```bash
-W="${CLAUDE_PLUGIN_ROOT}/scripts/setup_wizard.py"
-python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/state_cli.py" init   # creates the folder from templates
+W="$LWC/setup_wizard.py"
+python3 -I "$LWC/state_cli.py" init   # creates the folder from templates
 python3 -I "$W" status                                        # which sections are done
 ```
 
@@ -155,6 +157,9 @@ The owner's workflow choices. Ask each one plainly and save the answers.
 - Publishing: `auto` (the scheduler posts the exact approved text at the
   approved time) or `manual` (they get the text and the visual and post it
   themselves). Auto needs the scheduler from the connectors step.
+  Auto only works in Claude Code or Cowork, where the hooks run. In chat on
+  claude.ai every post is handed over by hand whatever this says; tell the
+  owner so when the doctor's "Running in" row says chat.
 - Research: `free` (web search, including public LinkedIn posts that search
   engines show) or `deep` (adds the LinkedIn scraper). Deep needs the scraper.
 - Weekly main trending post: on or off.
@@ -244,7 +249,7 @@ colour is really in the references it cites.
 Then make the brand guide from the profile and show it to the owner:
 
 ```bash
-python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/brand_kit.py" propose
+python3 -I "$LWC/brand_kit.py" propose
 ```
 
 It writes a one-page guide (`<state>/brand/guide/brand-guide.png` and `.pdf`):
@@ -271,7 +276,7 @@ where it is and bring it in; it does not replace the references or the brand
 guide, it sits beside them:
 
 ```bash
-python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/design_import.py" stage --from PATH
+python3 -I "$LWC/design_import.py" stage --from PATH
 ```
 
 `PATH` is the folder or its `SKILL.md`. Text, JSON, YAML, CSV and pictures are
@@ -321,7 +326,7 @@ python3 -I "$W" brand --check
 
 If the command reports a bad colour or a missing font file, tell the owner
 exactly what it says and ask again; nothing is saved until it passes.
-Offer to render one sample (`skills/visual-engine/scripts/render.py` with an
+Offer to render one sample (`"$LVE/render.py"` with an
 example spec and `--state`) so they see the brand before the first post.
 
 ### 12. images

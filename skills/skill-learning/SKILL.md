@@ -5,12 +5,14 @@ description: "Lets the workflow's skills improve from the owner's feedback, on t
 
 # Skill learning
 
+Before running a script, load the workflow-core skill and set `LWC` as it says (it finds the scripts in Claude Code, Cowork and chat).
+
 The owner's feedback should make the workflow better week by week, without
 an agent rewriting its own instructions. So the skill files stay as shipped,
 and the owner's confirmed changes live beside them in the state folder.
 
 ```bash
-S="${CLAUDE_PLUGIN_ROOT}/scripts/skill_learning.py"
+S="$LWC/skill_learning.py"
 python3 -I "$S" note --skill post-drafting --item W2030-01-07-01 \
   --text "owner's words" --rule "Keep the hook to one short line"
 python3 -I "$S" note --skill content-planning --standing \

@@ -5,6 +5,8 @@ description: "Write a LinkedIn post in the owner's voice from a topic, notes, a 
 
 # Post drafting
 
+Before running a script, load the workflow-core skill and set `LWC` as it says (it finds the scripts in Claude Code, Cowork and chat).
+
 Turn material the owner already has into a post that sounds like them and
 holds up when checked. This skill drafts. It never posts, schedules or
 approves anything: the post goes into an item file, through the review, and
@@ -89,7 +91,7 @@ plain, neutral writing.
 5. **Humanize.** Run the `humanizer` skill in rewrite mode on the draft, then
    in audit mode. Fix every blocker.
 6. **Check.** Fill `## Claims` and `## Sources`, cut what has no source, then
-   run `python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/lint_content.py" <item.md>`
+   run `python3 -I "$LWC/lint_content.py" <item.md>`
    and fix each error by rewriting.
 7. **Hand over.** Write `## Visual text` (the few words the picture needs)
    and set the item to `drafted`. Report the opening line, the structure

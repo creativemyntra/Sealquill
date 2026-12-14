@@ -40,11 +40,14 @@ import sys
 
 from PIL import Image
 
-PLUGIN_SCRIPTS = pathlib.Path(__file__).resolve().parents[3] / "scripts"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import core_path  # noqa: E402
+
+PLUGIN_SCRIPTS = core_path.scripts_dir()
 sys.path.insert(0, str(PLUGIN_SCRIPTS))
 import lint_content  # noqa: E402
 
-CONFIG_FILE = pathlib.Path(__file__).resolve().parents[3] / "config" / "qa.json"
+CONFIG_FILE = core_path.config_dir() / "qa.json"
 WORD = re.compile(r"[a-z0-9]+(?:'[a-z0-9]+)*")
 
 

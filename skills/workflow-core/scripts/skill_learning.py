@@ -58,7 +58,7 @@ def paths(root: pathlib.Path) -> dict:
 def config() -> dict:
     cfg = {"min_items": 2, "max_open": 6}
     try:
-        data = json.loads((wf_state.plugin_root() / "config" / "learning.json").read_text(encoding="utf-8"))
+        data = json.loads((wf_state.config_dir() / "learning.json").read_text(encoding="utf-8"))
         for key in ("min_items", "max_open"):
             if key in data:
                 cfg[key] = data[key]
@@ -68,7 +68,7 @@ def config() -> dict:
 
 
 def skills() -> list[str]:
-    return sorted(p.parent.name for p in (wf_state.plugin_root() / "skills").glob("*/SKILL.md"))
+    return sorted(p.parent.name for p in (wf_state.skills_dir()).glob("*/SKILL.md"))
 
 
 def _read_json(path: pathlib.Path, default):

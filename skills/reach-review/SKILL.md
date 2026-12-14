@@ -5,7 +5,9 @@ description: "Weekly look back at the owner's published LinkedIn posts: read the
 
 # Reach review
 
-Set `R="${CLAUDE_PLUGIN_ROOT}/scripts/reach_cli.py"`.
+Before running a script, load the workflow-core skill and set `LWC` as it says (it finds the scripts in Claude Code, Cowork and chat).
+
+Set `R="$LWC/reach_cli.py"`.
 
 ## Where the numbers come from
 
@@ -16,6 +18,8 @@ Set `R="${CLAUDE_PLUGIN_ROOT}/scripts/reach_cli.py"`.
 | `scraper` | Reactions, comments, reposts. No impressions | The owner connected the scraper and chose it |
 
 Publora gives no LinkedIn stats.
+
+Chrome results need a session on the owner's own computer (Claude Code or Cowork in the desktop app). In chat, and in Cowork started from web or mobile, use `paste` (or the scraper if it is connected) even when setup chose Chrome, and say why in one line.
 
 ### Limits on reading LinkedIn in Chrome
 
@@ -63,7 +67,7 @@ is open.
    A line becomes a rule only after it repeats across several weeks and the
    owner agrees in their own words. Never change voice rules or positioning.
 7. Design learning: run
-   `python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/design_learning.py" collect`
+   `python3 -I "$LWC/design_learning.py" collect`
    (logs the versions the owner picked with "show another" on visuals they
    approved), then `... design_learning.py propose`. It turns feedback that
    repeats across posts, feedback the owner marked as standing, and visual

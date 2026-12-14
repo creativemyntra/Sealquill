@@ -93,6 +93,11 @@ accounts with access to it until it is made public.
 Start a new session so the hooks load, then type `/setup`. Requirements,
 local installs, updates and troubleshooting: [docs/INSTALL.md](docs/INSTALL.md).
 
+In the Claude desktop app, on the web or on mobile, add it under
+Customize > Plugins instead (no CLI or IDE needed). It works in Cowork and in
+chat; chat makes drafts only and never schedules. What runs where:
+[docs/SURFACES.md](docs/SURFACES.md).
+
 ### Requirements
 
 - Claude Code with plugin support (checked on 2.1.346).
@@ -178,6 +183,8 @@ folder in a separate private repository or a synced folder.
 ## Documentation
 
 - [INSTALL.md](docs/INSTALL.md): requirements, install, update, uninstall, troubleshooting
+- [SURFACES.md](docs/SURFACES.md): what works in Claude Code, Cowork and chat on web, desktop and mobile
+- [APP-TEST.md](docs/APP-TEST.md): installing and testing in the Claude apps
 - [USAGE.md](docs/USAGE.md): the weekly loop, stops, rule check and publishing
 - [VISUALS.md](docs/VISUALS.md): references, brand guide, visuals, motion, voiceover and design learning
 - [CONFIGURATION.md](docs/CONFIGURATION.md): every setting, file and environment variable
@@ -202,9 +209,14 @@ scheduler call. Picture tests skip when CairoSVG is missing.
   full test suite, and the health check on a fresh state folder.
 - Not yet run live: a full agent cycle on a real week, a real Publora
   schedule, and the Chrome analytics review. These need the owner's accounts.
-- Hooks run only in Claude Code with this plugin installed. Scheduled
-  routines and the claude.ai chat don't load plugins, so there the rules rely
-  on the prompts in [ROUTINES.md](docs/ROUTINES.md).
+- Hooks run in Claude Code and in Cowork on your computer. Chat on
+  claude.ai loads the skills but no hooks or agents, so it makes drafts and
+  never schedules; Cowork started from web or mobile is not confirmed to run
+  hooks, so scheduling there waits on the guard check
+  ([SURFACES.md](docs/SURFACES.md)). Scheduled routines rely on the prompts
+  in [ROUTINES.md](docs/ROUTINES.md).
+- Not yet tried by the author in the Claude desktop, web or mobile app; use
+  [APP-TEST.md](docs/APP-TEST.md).
 - The rule check is lexical. It can't judge tone or whether a claim is true;
   the compliance reviewer and you still do that.
 - LinkedIn limits automated access to its site. The Chrome review reads only

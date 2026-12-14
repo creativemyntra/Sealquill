@@ -7,7 +7,7 @@
                    guide.json (its id, a hash of the proposal, the copy check).
 
 Nothing here changes <state>/brand.json. The owner approves the guide by typing
-`approve brand <id>`; the approval hook then applies it (scripts/brand_kit.py).
+`approve brand <id>`; the approval hook then applies it (workflow-core/scripts/brand_kit.py).
 
 Layout templates follow the copy rule: a layout from the owner's own reference
 is kept exactly; one from a third-party reference keeps its structure (columns,

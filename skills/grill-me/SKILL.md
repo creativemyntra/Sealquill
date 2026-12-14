@@ -5,12 +5,14 @@ description: "Grill the owner with hard questions, one at a time, before they ap
 
 # Grill me
 
+Before running a script, load the workflow-core skill and set `LWC` as it says (it finds the scripts in Claude Code, Cowork and chat).
+
 The owner approves faster and better when their own thinking has been
 tested first. This skill asks the questions a sharp editor would ask, one at
 a time, and keeps the answers so the next draft can use them.
 
 ```bash
-G="${CLAUDE_PLUGIN_ROOT}/scripts/grill_cli.py"
+G="$LWC/grill_cli.py"
 python3 -I "$G" questions --plan 2030-01-07        # questions for a week plan
 python3 -I "$G" questions --item W2030-01-07-01    # questions for one post
 python3 -I "$G" save --item W2030-01-07-01 --question "..." --answer "..."

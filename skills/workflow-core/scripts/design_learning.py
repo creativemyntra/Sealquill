@@ -53,7 +53,7 @@ from typing import Optional
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import wf_state  # noqa: E402
 
-ENGINE = wf_state.plugin_root() / "skills" / "visual-engine" / "scripts"
+ENGINE = wf_state.engine_dir()
 sys.path.insert(0, str(ENGINE))
 import brand as brand_mod  # noqa: E402
 
@@ -87,7 +87,7 @@ def paths(root: pathlib.Path) -> dict:
 
 def config() -> dict:
     cfg = {"min_items": 2, "results": {"min_posts": 2, "lift": 1.25}, "max_open": 6}
-    path = wf_state.plugin_root() / "config" / "learning.json"
+    path = wf_state.config_dir() / "learning.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         cfg.update({k: v for k, v in data.items() if not k.startswith("_")})

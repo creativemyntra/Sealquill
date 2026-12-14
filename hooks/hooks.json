@@ -6,12 +6,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/state_cli.py\" summary",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/state_cli.py\" summary --hook",
             "timeout": 20
           },
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/memory_cli.py\" inject --hook",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/memory_cli.py\" inject --hook",
             "timeout": 20
           }
         ]
@@ -22,7 +22,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/record_approval.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/record_approval.py\"",
             "timeout": 20
           }
         ]
@@ -34,7 +34,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/guard_publish.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/guard_publish.py\"",
             "timeout": 20
           }
         ]
@@ -44,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/guard_ledger.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/guard_ledger.py\"",
             "timeout": 20
           }
         ]
@@ -54,7 +54,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/guard_images.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/guard_images.py\"",
             "timeout": 20
           }
         ]
@@ -64,7 +64,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/guard_chrome.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/guard_chrome.py\"",
             "timeout": 20
           }
         ]
@@ -76,7 +76,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/lint_hook.py\"",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/lint_hook.py\"",
             "timeout": 20
           }
         ]
@@ -87,12 +87,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/memory_cli.py\" build --quiet",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/memory_cli.py\" build --quiet",
             "timeout": 20
           },
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/usage_cli.py\" record --hook",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/usage_cli.py\" record --hook",
             "timeout": 20
           }
         ]
@@ -103,7 +103,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/usage_cli.py\" record --hook",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/usage_cli.py\" record --hook",
             "timeout": 20
           }
         ]

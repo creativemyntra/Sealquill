@@ -75,8 +75,114 @@ def state_dir(cwd: Optional[str] = None) -> pathlib.Path:
     return pathlib.Path(cwd or os.getcwd()) / "linkedin-state"
 
 
+# Where the plugin's own files are. The shared scripts and settings live in the
+# workflow-core skill (skills/workflow-core/scripts and .../config), so they travel
+# with a skill folder: in chat on claude.ai only the folders of loaded skills are
+# copied into the sandbox, and the plugin root is not there.
+_CORE = pathlib.Path(__file__).resolve().parent.parent
+
+
+def core_dir() -> pathlib.Path:
+    """The workflow-core skill folder (holds scripts/ and config/)."""
+    return _CORE
+
+
+def config_dir() -> pathlib.Path:
+    return _CORE / "config"
+
+
+def skills_dir() -> pathlib.Path:
+    """The folder that holds the plugin's skills (the parent of workflow-core)."""
+    return _CORE.parent
+
+
 def plugin_root() -> pathlib.Path:
-    return pathlib.Path(__file__).resolve().parent.parent
+    """The plugin folder in Claude Code and Cowork (where hooks/ and agents/ sit)."""
+    return _CORE.parent.parent
+
+
+def _find_skill_dir(name: str, marker: str) -> Optional[pathlib.Path]:
+    """A sibling skill folder, or the same folder found near this one (chat sandbox)."""
+    direct = skills_dir() / name
+    if (direct / marker).is_file():
+        return direct
+    for base in list(_CORE.parents)[:4]:
+        for hit in sorted(base.glob(f"*/{name}/{marker}")) + sorted(base.glob(f"*/*/{name}/{marker}")):
+            return hit.parent.parent if "/" in marker else hit.parent
+    return None
+
+
+def engine_dir() -> pathlib.Path:
+    """The visual engine's scripts folder. LINKEDIN_ENGINE_DIR overrides the search."""
+    env = os.environ.get("LINKEDIN_ENGINE_DIR")
+    if env:
+        return pathlib.Path(env).expanduser()
+    found = _find_skill_dir("visual-engine", "scripts/render.py")
+    return (found or skills_dir() / "visual-engine") / "scripts"
+
+
+# Where the session runs. Hooks (the approval guard, the content lint, the picture
+# and Chrome guards) run in Claude Code and Cowork, never in chat on claude.ai, so
+# chat stays drafts only. LINKEDIN_SURFACE overrides the detection.
+SURFACES = ("claude-code", "cowork", "cowork-cloud", "chat", "scheduled")
+HEARTBEAT = ".guard-alive"
+HEARTBEAT_MAX_AGE = 12 * 3600
+
+
+def surface() -> str:
+    env = (os.environ.get("LINKEDIN_SURFACE") or "").strip().lower()
+    if env in SURFACES:
+        return env
+    if scheduled_run():
+        return "scheduled"
+    entry = (os.environ.get("CLAUDE_CODE_ENTRYPOINT") or "").lower()
+    if "cowork" in entry:
+        remote = (os.environ.get("CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE") or "").lower()
+        return "cowork-cloud" if (remote.startswith("cloud") or entry.startswith("remote")) else "cowork"
+    if entry or os.environ.get("CLAUDECODE"):
+        return "claude-code"
+    return "chat"
+
+
+def local_tools_ok() -> bool:
+    """True where ffmpeg, Kokoro and Claude in Chrome can be used (the user's own computer)."""
+    return surface() in ("claude-code", "cowork")
+
+
+def touch_heartbeat(root: pathlib.Path) -> None:
+    """Written by the hooks; its presence shows the guards are running in this setup."""
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        (root / HEARTBEAT).write_text(_dt.datetime.now(_dt.timezone.utc).isoformat() + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def apply_surface_defaults(root: pathlib.Path) -> None:
+    """Once per state folder, away from the owner's own computer (Cowork in the
+    cloud, chat): motion loops and the local voice start off. The owner can turn
+    motion back on; nothing changes on later runs."""
+    if local_tools_ok() or not (root / "profile.json").is_file():
+        return
+    profile = load_profile(root)
+    if (profile.get("setup") or {}).get("surface_defaults"):
+        return
+    profile["motion"] = {**(profile.get("motion") or {}), "on": False}
+    profile.setdefault("narration", {})["on"] = False
+    profile.setdefault("setup", {})["surface_defaults"] = surface()
+    save_profile(root, profile)
+
+
+def guards_alive(root: pathlib.Path) -> bool:
+    """The hooks have run recently against this state folder (never true in chat)."""
+    if surface() in ("chat", "scheduled"):
+        return False
+    path = root / HEARTBEAT
+    try:
+        age = _dt.datetime.now().timestamp() - path.stat().st_mtime
+    except OSError:
+        return False
+    return age <= HEARTBEAT_MAX_AGE
 
 
 PROFILE_DEFAULTS = {

@@ -41,7 +41,10 @@ import sys
 import wave
 
 HERE = pathlib.Path(__file__).resolve().parent
-LIMITS_FILE = HERE.parents[2] / "config" / "video_limits.json"
+sys.path.insert(0, str(HERE))
+import core_path  # noqa: E402
+
+LIMITS_FILE = core_path.config_dir() / "video_limits.json"
 
 # Pace: how far apart elements start, how long each takes to arrive, how far it rises,
 # and the easing. Calm is slow and soft, lively is quick with a small settle.

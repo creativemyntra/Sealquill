@@ -75,7 +75,7 @@ import lint_content  # noqa: E402
 import voice as voice_mod  # noqa: E402
 import wf_state  # noqa: E402
 
-VISUAL_ENGINE = wf_state.plugin_root() / "skills" / "visual-engine"
+VISUAL_ENGINE = wf_state.engine_dir().parent
 sys.path.insert(0, str(VISUAL_ENGINE / "scripts"))
 import brand as brand_mod  # noqa: E402
 import refs as refs_mod  # noqa: E402
@@ -102,7 +102,8 @@ def ensure_state(root: pathlib.Path) -> None:
                        check=False, capture_output=True, text=True, encoding="utf-8")
     if not (root / "profile.json").exists():
         root.mkdir(parents=True, exist_ok=True)
-        shutil.copy(wf_state.plugin_root() / "config" / "templates" / "profile.json", root / "profile.json")
+        shutil.copy(wf_state.config_dir() / "templates" / "profile.json", root / "profile.json")
+    wf_state.apply_surface_defaults(root)
 
 
 def save(root: pathlib.Path, update) -> dict:
@@ -270,7 +271,7 @@ def cmd_names(root, args) -> int:
     ensure_state(root)
     path = root / "denylist.txt"
     if not path.exists():
-        shutil.copy(wf_state.plugin_root() / "config" / "templates" / "denylist.txt", path)
+        shutil.copy(wf_state.config_dir() / "templates" / "denylist.txt", path)
     existing = {n.lower() for n in lint_content.load_denylist(root)[0]}
     added = []
     with path.open("a", encoding="utf-8") as fh:
@@ -395,6 +396,10 @@ def cmd_choices(root, args) -> int:
 def cmd_chrome(root, args) -> int:
     ensure_state(root)
     profile = wf_state.load_profile(root)
+    if args.analytics == "chrome" and not wf_state.local_tools_ok():
+        print("Chrome is only reachable from your own computer (Claude Code or Cowork in the desktop "
+              "app). Choose paste here (or scraper, if recorded).", file=sys.stderr)
+        return 2
     if args.analytics == "chrome" and args.result != "ready":
         print("The weekly review can read your analytics through Chrome only when Chrome and the Claude "
               "in Chrome extension are ready. Choose paste (or scraper, if recorded) for now.", file=sys.stderr)
@@ -523,6 +528,11 @@ def cmd_narration(root, args) -> int:
         print(("PASS  " if ok else "WARN  ") + detail)
         return 0 if ok else 1
     if args.install:
+        if not wf_state.local_tools_ok():
+            print("The free voice installs only on your own computer (Claude Code or Cowork in the "
+                  "desktop app). Here, slide videos stay silent; turn narration on from your computer.",
+                  file=sys.stderr)
+            return 2
         try:
             voice_mod.install(root)
         except (voice_mod.VoiceError, OSError, subprocess.SubprocessError) as exc:
@@ -757,9 +767,18 @@ WRITING_SKILLS = ("post-drafting", "humanizer", "content-planning", "story-inter
                   "comment-watch", "engager-review", "profile-review", "team-advocacy")
 
 
+SURFACE_NOTES = {
+    "claude-code": "Claude Code: everything runs, hooks and agents included",
+    "cowork": "Cowork on this computer: everything runs, hooks and agents included",
+    "cowork-cloud": "Cowork in the cloud: hooks and agents load; motion, voice and Chrome are off",
+    "chat": "Chat: skills only, no hooks or agents, so drafts only and nothing is scheduled",
+    "scheduled": "Scheduled run: stops at drafts, never publishes",
+}
+
+
 def missing_writing_skills() -> list:
     """The plugin's own writing skills that aren't on disk (normally none)."""
-    skills = wf_state.plugin_root() / "skills"
+    skills = wf_state.skills_dir()
     return [s for s in WRITING_SKILLS if not (skills / s / "SKILL.md").is_file()]
 
 
@@ -800,24 +819,30 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
     plugin = wf_state.plugin_root()
     add(sys.version_info >= (3, 9), "Python 3.9 or newer", sys.version.split()[0])
     try:
-        json.loads((plugin / "config" / "rules.json").read_text(encoding="utf-8"))
+        json.loads((wf_state.config_dir() / "rules.json").read_text(encoding="utf-8"))
         add(True, "rules.json parses")
     except (OSError, ValueError) as exc:
         add(False, "rules.json parses", str(exc))
+    where = wf_state.surface()
+    add(True, "Running in", SURFACE_NOTES.get(where, where))
+    if where in ("chat", "scheduled"):
+        add(False, "Publishing here", "off: drafts only, the owner posts or schedules by hand", warn=True)
     try:
+        if not (plugin / "hooks" / "hooks.json").is_file() and where == "chat":
+            raise FileNotFoundError("hooks/hooks.json is not here; chat runs no hooks")
         hooks = json.loads((plugin / "hooks" / "hooks.json").read_text(encoding="utf-8"))
         missing = []
         for groups in hooks.get("hooks", {}).values():
             for group in groups:
                 for hook in group.get("hooks", []):
-                    for script in re.findall(r"scripts/([\w.]+\.py)", hook.get("command", "")):
-                        if not (plugin / "scripts" / script).is_file():
+                    for script in re.findall(r"workflow-core/scripts/([\w.]+\.py)", hook.get("command", "")):
+                        if not (wf_state.core_dir() / "scripts" / script).is_file():
                             missing.append(script)
         add(not missing, "hooks.json scripts present", ", ".join(missing))
     except (OSError, ValueError) as exc:
-        add(False, "hooks.json parses", str(exc))
+        add(False, "hooks.json parses", str(exc), warn=(where == "chat"))
     broken = []
-    for script in sorted((plugin / "scripts").glob("*.py")):
+    for script in sorted((wf_state.core_dir() / "scripts").glob("*.py")):
         try:
             compile(script.read_text(encoding="utf-8"), str(script), "exec")
         except SyntaxError as exc:
@@ -997,6 +1022,8 @@ def brand_guide_check(root: pathlib.Path) -> tuple:
 
 
 def cmd_doctor(root, _args) -> int:
+    if (root / "profile.json").is_file():
+        wf_state.apply_surface_defaults(root)
     rows = doctor(root)
     for level, check, detail in rows:
         print(f"{level:4}  {check}" + (f"  ({detail})" if detail else ""))

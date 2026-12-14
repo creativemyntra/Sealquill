@@ -35,7 +35,7 @@ ANSWER_MAX = 1200
 
 def bank() -> dict:
     try:
-        data = json.loads((wf_state.plugin_root() / "config" / "grill.json").read_text(encoding="utf-8"))
+        data = json.loads((wf_state.config_dir() / "grill.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         data = {}
     return {"max": int(data.get("max_questions", 6)), "plan": data.get("plan") or [], "post": data.get("post") or []}
@@ -43,7 +43,7 @@ def bank() -> dict:
 
 def post_limit() -> int:
     try:
-        rules = json.loads((wf_state.plugin_root() / "config" / "rules.json").read_text(encoding="utf-8"))
+        rules = json.loads((wf_state.config_dir() / "rules.json").read_text(encoding="utf-8"))
         return int((rules.get("length") or {}).get("post_max_chars") or 3000)
     except (OSError, ValueError, TypeError, AttributeError):
         return 3000

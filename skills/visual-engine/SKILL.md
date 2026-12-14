@@ -12,6 +12,7 @@ The engine behind four skills: `metaphor-image`, `explainer-visual`, `carousel-b
 1. Read the approved post. Visuals are made only for a post the owner has approved or asked to see a visual for.
 2. Read `references/quality-bar.md`: the glance test, the automated limits and the anti-generic checklist.
 3. Read `references/spec-format.md` for every layout, scene and icon.
+4. Load the workflow-core skill too (the engine uses its content checks and settings) and set `LWC` and `LVE` as it says. In chat both skill folders must be loaded, or the scripts are not in the sandbox.
 
 ## Setup (once per machine)
 
@@ -20,6 +21,8 @@ python3 -m pip install cairosvg pillow
 ```
 
 CairoSVG needs the system Cairo library (present on most Linux images; on a Mac `brew install cairo`). Run `/setup health` to check the libraries, the fonts and the brand file.
+
+In chat on claude.ai the install runs in the chat's sandbox each time. If the sandbox can't install CairoSVG, say so and hand over the spec; the visual can be made later in Claude Code or Cowork.
 
 Motion loops also need ffmpeg (free; macOS `brew install ffmpeg`, Debian or Ubuntu `sudo apt install ffmpeg`, Windows `winget install ffmpeg`). The plugin calls it and never bundles it. Without it, stills are made as usual and the loop is skipped with this hint.
 
@@ -50,7 +53,7 @@ Fonts are found in `fonts_dir`, then in `<state>/brand/fonts/` (own font files a
 Every page is built in four layers, bottom to top:
 
 1. Backdrop: the brand's `style.background` (a wash of soft colour, a grid, a dot field or a glow), drawn in code.
-2. Picture: an optional picture file (`"picture"` on a page), cropped to its box and logged in the QA report with its file name, SHA-256 and where it came from. Pictures never carry words. `scripts/images.py` (in the plugin's scripts folder) fills this layer from the image tool picked at `/setup images`, after the owner approves the request; its printed `file` and `provenance` go straight into the page's `picture`.
+2. Picture: an optional picture file (`"picture"` on a page), cropped to its box and logged in the QA report with its file name, SHA-256 and where it came from. Pictures never carry words. `$LWC/images.py` (in the workflow-core skill) fills this layer from the image tool picked at `/setup images`, after the owner approves the request; its printed `file` and `provenance` go straight into the page's `picture`.
 3. Graphics: scenes, icons and cards (`style.panels`), drawn in code.
 4. Text: every word, drawn in code with the brand fonts, so nothing in the final image is AI-drawn lettering.
 
@@ -59,7 +62,7 @@ A page with neither a picture nor a scene stops the render (exit 2), and so does
 ## Style profile
 
 The `design-analyst` agent writes `<state>/brand/style-profile.json` with
-`scripts/design_profile.py` (`analyze`, `note`, `font`, `show`). It is a
+`$LWC/design_profile.py` (`analyze`, `note`, `font`, `show`). It is a
 proposal measured from the owner's references and never changes `brand.json`.
 Third-party layouts in it are marked `adapt`: keep the structure, change the
 spacing, art and type. Only the owner's own layouts (`exact`) may be reused
@@ -67,7 +70,7 @@ as they are. See `docs/CONFIGURATION.md` for the keys.
 
 ## Brand guide and design skill
 
-`scripts/brand_kit.py propose` (in the plugin's `scripts/`) turns the profile
+`$LWC/brand_kit.py propose` (in the workflow-core skill) turns the profile
 into a proposed kit and a one-page brand guide in `<state>/brand/guide/`. Its
 helpers live here: `kit.py` builds the kit, the layout templates and the
 guide page; `similarity.py` is the copy check. Two pictures score from 0 to 1
@@ -83,7 +86,7 @@ kit, the templates, the guide and the logo beside it.
 ## Render
 
 ```bash
-python3 -I scripts/render.py <spec.json> <out_dir> [--name slug] [--brand brand.json] [--state linkedin-state] [--motion | --no-motion] [--seconds N] [--item ID] [--voiceover | --no-voiceover] [--show-another | --version NAME]
+python3 -I "$LVE/render.py" <spec.json> <out_dir> [--name slug] [--brand brand.json] [--state linkedin-state] [--motion | --no-motion] [--seconds N] [--item ID] [--voiceover | --no-voiceover] [--show-another | --version NAME]
 ```
 
 Output in `out_dir`:
@@ -110,7 +113,7 @@ For a single image, when `motion.on` is true in `profile.json` (the default), th
 
 The brand's `motion.pace` sets the feel: `calm` (slow, soft), `steady` or `lively` (quick, with a small settle). `--seconds N` changes the length inside the loop range; `--motion` or `--no-motion` overrides the profile for one render. Ebooks stay as documents; carousels also get a slide video (below).
 
-Every limit (LinkedIn's length, size, shape and frame rate, and the loop range) is in `config/video_limits.json`; `scripts/motion.py` checks the finished file against it with ffprobe, and a failed check makes the render exit 1. Check any video with `python3 -I scripts/motion.py check <file.mp4>`. A mostly still loop can come out under LinkedIn's minimum file size, so the encoder raises the quality until it is over it.
+Every limit (LinkedIn's length, size, shape and frame rate, and the loop range) is in the workflow-core skill's `config/video_limits.json`; `scripts/motion.py` checks the finished file against it with ffprobe, and a failed check makes the render exit 1. Check any video with `python3 -I scripts/motion.py check <file.mp4>`. A mostly still loop can come out under LinkedIn's minimum file size, so the encoder raises the quality until it is over it.
 
 ## Slide videos
 
@@ -119,16 +122,16 @@ For a carousel with motion on, the render also writes:
 - `<slug>-slides-poster.png`: the cover as the video shows it (without the swipe cue).
 - `<slug>-slides.json`: the video check, the pace, the seconds per page and the end slide, or why it was skipped.
 
-The length follows the pace (seconds per page from `motion.pace`) and is stretched or squeezed into the slides range in `config/video_limits.json`; `--seconds N` asks for a length inside it. A deck too long to give each page its time at that range stops with exit 1 and says so. The PDF carousel is always made too.
+The length follows the pace (seconds per page from `motion.pace`) and is stretched or squeezed into the slides range in the workflow-core skill's `config/video_limits.json`; `--seconds N` asks for a length inside it. A deck too long to give each page its time at that range stops with exit 1 and says so. The PDF carousel is always made too.
 
 ## Voiceover and captions
 
 With `narration.on` in `profile.json` (off by default) and `--item ID`, the slide video reads the item's approved words aloud: the sentences of `## Post` (links, hashtag lines and list marks dropped), or only the lines in `## Voiceover` when that section is there, each of which must appear in the post. `--voiceover` or `--no-voiceover` overrides the profile for one render.
 
-- Each slide holds until its lines are read, so the length follows the speech, inside the `voiced` range in `config/video_limits.json` (20 to 90 seconds). Too long stops with exit 1: list fewer lines in `## Voiceover`.
+- Each slide holds until its lines are read, so the length follows the speech, inside the `voiced` range in the workflow-core skill's `config/video_limits.json` (20 to 90 seconds). Too long stops with exit 1: list fewer lines in `## Voiceover`.
 - Captions are burned in above the progress marker, in short balanced lines, and written to `<slug>-slides.srt`. `narration.captions: false` leaves them off the picture; the SRT is still written.
 - The sound is AAC in the same MP4, and the check requires it. `<slug>-slides.json` records the lines, the voice and the tool.
-- The free voice is Kokoro, run by `scripts/tts_kokoro.py` in its own Python under `<state>/models/kokoro/` (`/setup narration --install`). When it isn't installed the video is made silent and the report says how to install. A paid voice runs only on an approved request (`approve voice <REQ-ID>`), never in scheduled runs.
+- The free voice is Kokoro, run by `$LWC/tts_kokoro.py` in its own Python under `<state>/models/kokoro/` (`/setup narration --install`). When it isn't installed the video is made silent and the report says how to install. A paid voice runs only on an approved request (`approve voice <REQ-ID>`), never in scheduled runs.
 - If the post changes after the video is made, `set-video` and the approval refuse the old video: render it again.
 
 ## How it draws
@@ -140,7 +143,7 @@ With `narration.on` in `profile.json` (off by default) and `--item ID`, the slid
 
 ## Content checks follow the owner's switches
 
-`qa.py` runs the same lint as posts (`scripts/lint_content.py` in the plugin) on every word in the visual. The owner's `rule dates` and `rule quantities` switches in `profile.json` decide whether months, dates and quantities are flagged; the blocked-names list is always checked. A spec can let named words through with `allow_words`.
+`qa.py` runs the same lint as posts (`$LWC/lint_content.py` in the workflow-core skill) on every word in the visual. The owner's `rule dates` and `rule quantities` switches in `profile.json` decide whether months, dates and quantities are flagged; the blocked-names list is always checked. A spec can let named words through with `allow_words`.
 
 With `--item ID` and the item's `## Visual text` written, every word a reader sees (headers and footers aside) must also be a word of the item's approved text: a near miss is reported as a spelling mistake, anything else as a word nobody approved.
 

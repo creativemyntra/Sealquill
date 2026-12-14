@@ -36,7 +36,7 @@ If none fits, write the metaphor in one line and add a scene to the engine rathe
 
 If the owner picked an image tool at `/setup images`, a picture can sit under
 the scene (`"picture"` on the page, see the spec format). Ask for it with
-`scripts/images.py request`, wait for the owner's `approve images <REQ-ID>`,
+`"$LWC/images.py" request` (load workflow-core first), wait for the owner's `approve images <REQ-ID>`,
 then generate or keep it as the visual-designer agent describes. With no image
 tool, or before the approval, the code scene alone carries the idea. Words
 always come from the spec, never from the picture.
@@ -49,7 +49,7 @@ always come from the spec, never from the picture.
    - `headline`: 10 words or fewer, one italic phrase.
    - Scene labels: one to five words each, taken from the post.
    - `takeaway`: one sentence from the post.
-3. Render: `python3 -I ../visual-engine/scripts/render.py spec.json out/`
+3. Render: `python3 -I "$LVE/render.py" spec.json out/` (set `LVE` as the workflow-core skill says)
 4. Open the PNG at full size and the `-sheet.png` at 360 px. Run the first-glance test and the anti-generic checklist. Fix and re-render until both pass and `qa.json` is green.
 5. Save the image in the week's folder in the state folder and note the scene in the post log.
 

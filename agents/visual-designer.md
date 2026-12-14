@@ -57,7 +57,7 @@ Pictures come from the image tool picked at setup (`images.py status`):
 - `none`: use the engine's code scenes. Nothing is paid for.
 - `canva`, `figma` or `api`: when a picture would explain the post better than
   a code scene, ask for it with
-  `python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/images.py" request --item <ID> --subject "<what it shows>"`
+  `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/images.py" request --item <ID> --subject "<what it shows>"`
   (one `--subject` per picture, as few as the item needs) and tell the owner
   the prompts, the count, the cost note and the line to type:
   `approve images <REQ-ID>`. Carry on with code scenes until they approve.
@@ -120,7 +120,7 @@ For each item at `drafted` whose plan slot names a visual:
 3. The render checks every page against the owner's third-party references.
    A "too close" issue means it looks like someone else's design: change the
    spacing, art, type or colour and render again.
-   (`python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/brand_kit.py" similar --image <png>`
+   (`python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/brand_kit.py" similar --image <png>`
    checks any other picture.)
 4. Look at the glance sheet: could someone in the owner's audience get the idea in two seconds on a
    phone? If not, simplify.

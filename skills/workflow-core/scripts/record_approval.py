@@ -202,6 +202,8 @@ def main() -> int:
     matches = LINE.findall(prompt)
     root = wf_state.state_dir(event.get("cwd"))
     session = event.get("session_id", "")
+    if root.is_dir():
+        wf_state.touch_heartbeat(root)  # shows the guards run in this setup
     notes = config_changes(root, prompt, session) if root.is_dir() else []
     rollbacks = ROLLBACK_LINE.findall(prompt) if root.is_dir() else []
     if not matches and not notes and not rollbacks:

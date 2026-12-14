@@ -47,6 +47,17 @@ planning, interview, comments and replies) ship inside the plugin.
 
 Restart Claude Code, or start a new session, so the hooks load.
 
+## Install in the Claude app (desktop, web, mobile)
+
+You don't need the Claude Code CLI or an IDE. In the Claude desktop app or on
+claude.ai, open Customize > Plugins and either add the marketplace
+`creativemyntra/linkedin-automation` or upload the plugin as a zip. The
+plugin then works in Cowork and in chat, with limits: chat runs no hooks or
+agents, so it makes drafts and never schedules. See
+[Where the plugin works](SURFACES.md) for what runs where, and
+[Testing in the Claude apps](APP-TEST.md) for the install steps and a test
+list.
+
 ## Install from a local copy
 
 ```bash
@@ -81,7 +92,7 @@ The health check fails if the folder could be committed.
 
 ```bash
 claude plugin list                     # linkedin-content-workflow shows as enabled
-python3 -I "<plugin folder>/scripts/setup_wizard.py" doctor
+python3 -I "<plugin folder>/skills/workflow-core/scripts/setup_wizard.py" doctor
 ```
 
 Inside Claude Code, `/setup health` runs the same check. On a fresh folder it

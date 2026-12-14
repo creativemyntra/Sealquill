@@ -173,7 +173,7 @@ def approve(root: pathlib.Path, req_id: str, session: str) -> str:
 # ---------------------------------------------------------------- prompt
 def brand_style(root: pathlib.Path) -> dict:
     """Colours and picture style from the owner's brand (or the default preset)."""
-    engine = wf_state.plugin_root() / "skills" / "visual-engine" / "scripts"
+    engine = wf_state.engine_dir()
     sys.path.insert(0, str(engine))
     try:
         import brand as brand_mod  # noqa: E402

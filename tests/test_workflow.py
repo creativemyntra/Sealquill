@@ -20,7 +20,10 @@ import tempfile
 import unittest
 
 PLUGIN = pathlib.Path(__file__).resolve().parent.parent
-SCRIPTS = PLUGIN / "scripts"
+CORE = PLUGIN / "skills" / "workflow-core"
+SCRIPTS = CORE / "scripts"
+# Tests run as Claude Code on the user's computer unless a test sets another surface.
+os.environ["LINKEDIN_SURFACE"] = "claude-code"
 WEEK = "2030-01-07"
 
 CLEAN_POST = """Most teams don't have a tooling problem.
@@ -159,7 +162,7 @@ class WorkflowTest(unittest.TestCase):
             out = run("lint_content.py", "--text", text, "--json", env=self.env)
             self.assertIn(rule, {f["rule"] for f in json.loads(out.stdout)["findings"]}, text)
             self.assertEqual(out.returncode, 1, text)
-        profile = json.loads((PLUGIN / "config" / "templates" / "profile.json").read_text(encoding="utf-8"))
+        profile = json.loads((CORE / "config" / "templates" / "profile.json").read_text(encoding="utf-8"))
         self.assertFalse(any(profile["rules"][k] for k in ("dates", "quantities", "em_dash", "replace_people")))
         self.assertTrue(profile["rules"]["banned_phrases"])
 
@@ -454,7 +457,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(ledger("Edit", {"file_path": ledger_path}), "deny")
         self.assertEqual(ledger("Bash", {"command": f"echo '{{}}' >> {ledger_path}"}), "deny")
         self.assertEqual(ledger("Bash", {"command": f"cat {ledger_path}"}), "allow")
-        self.assertEqual(ledger("Edit", {"file_path": "/x/linkedin-content-workflow/config/rules.json"}), "deny")
+        self.assertEqual(ledger("Edit", {"file_path": "/x/linkedin-content-workflow/skills/workflow-core/config/rules.json"}), "deny")
         self.assertEqual(ledger("Write", {"file_path": str(self.root / "denylist.txt")}), "deny")
         self.assertEqual(ledger("Bash", {"command": f"echo NewName >> {self.root}/denylist.txt"}), "allow")
         self.assertEqual(ledger("Write", {"file_path": str(self.item_path("W1"))}), "allow")
@@ -1181,7 +1184,7 @@ class WorkflowTest(unittest.TestCase):
                                  ("Bash", {"command": f"sed -i s/third-party/own/ {target}"})):
             out = run("guard_ledger.py", stdin={"tool_name": tool, "tool_input": tool_input}, env=self.env)
             self.assertIn("deny", out.stdout, tool)
-        wizard = PLUGIN / "scripts" / "setup_wizard.py"
+        wizard = SCRIPTS / "setup_wizard.py"
         ok = run("guard_ledger.py", stdin={"tool_name": "Bash", "tool_input": {
             "command": f"python3 -I {wizard} refs list"}}, env=self.env)
         self.assertNotIn("deny", ok.stdout)
@@ -1645,7 +1648,7 @@ class WorkflowTest(unittest.TestCase):
         copy = pathlib.Path(self.tmp.name) / "plugin-copy"
         shutil.copytree(PLUGIN, copy, ignore=shutil.ignore_patterns("__pycache__", "tests", "docs"))
         shutil.rmtree(copy / "skills" / "humanizer")
-        out = subprocess.run([sys.executable, "-I", str(copy / "scripts" / "setup_wizard.py"), "doctor"],
+        out = subprocess.run([sys.executable, "-I", str(copy / "skills" / "workflow-core" / "scripts" / "setup_wizard.py"), "doctor"],
                              env=self.env, capture_output=True, text=True).stdout
         self.assertIn("FAIL  writing skills present", out)
         self.assertIn("missing humanizer: reinstall the plugin", out)
@@ -2073,7 +2076,7 @@ class WorkflowTest(unittest.TestCase):
     def test_d8_video_check_uses_the_limits_file(self):
         m = self.motion_mod()
         lim = m.limits()
-        self.assertEqual(json.loads((PLUGIN / "config" / "video_limits.json").read_text(encoding="utf-8")), lim)
+        self.assertEqual(json.loads((CORE / "config" / "video_limits.json").read_text(encoding="utf-8")), lim)
         good = {"file": "t.mp4", "codec": "h264", "pix_fmt": "yuv420p", "width": 1080, "height": 1350,
                 "fps": 30.0, "seconds": 8.0, "bytes": 200_000, "audio": False}
         self.assertTrue(m.check(good, lim, loop=True)["pass"])

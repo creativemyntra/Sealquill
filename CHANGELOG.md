@@ -6,6 +6,42 @@ All notable changes to this plugin. The format follows
 
 ## [Unreleased]
 
+## [0.5.0]
+
+Runs in the Claude apps (desktop, web and mobile), not only Claude Code.
+
+### Added
+
+- `workflow-core` skill: holds the shared scripts and settings, says what
+  works where, and gives a short locator so skills find the scripts in
+  Claude Code, Cowork and chat.
+- Surface check: `wf_state.surface()` tells Claude Code, Cowork on the
+  owner's computer, Cowork in the cloud, chat and scheduled runs apart
+  (`LINKEDIN_SURFACE` overrides it). `/setup doctor` shows a "Running in"
+  row and, in chat, "Publishing here: off".
+- Scheduling guard for places without hooks: hooks write
+  `<state>/.guard-alive`; `state_cli.py guard-check` exits 0 only where they
+  ran in the last 12 hours and the session is not chat or a scheduled run.
+  The publisher runs it before any Publora call, and
+  `set-status ... scheduled` is refused on the same test.
+- `docs/SURFACES.md` (what runs where, with sources) and `docs/APP-TEST.md`
+  (install in the Claude app and a test list).
+
+### Changed
+
+- Shared scripts moved from `scripts/` to `skills/workflow-core/scripts/` and
+  settings from `config/` to `skills/workflow-core/config/`, because chat
+  copies only skill folders into its sandbox. Hooks, agents, skills,
+  commands and docs use the new paths. The drawing engine stays in
+  `skills/visual-engine/scripts/`. Scheduled-run prompts that call
+  `scripts/state_cli.py` (or any other moved script) need the new path.
+- `/weekly-cycle` runs each stage itself, in order and with the same stops,
+  where agents aren't available (chat).
+- Away from the owner's computer (Cowork in the cloud, chat), a new state
+  folder starts with motion and voice off; installing the local voice and
+  Chrome results are refused there, and the weekly review uses pasted
+  numbers. Motion can still be switched on.
+
 ## [0.4.0]
 
 Four additions the owner asked for: hard questions before approval, token

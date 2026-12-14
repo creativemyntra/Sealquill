@@ -45,7 +45,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import wf_state  # noqa: E402
 
-RULES_PATH = wf_state.plugin_root() / "config" / "rules.json"
+RULES_PATH = wf_state.config_dir() / "rules.json"
 
 
 def load_rules(root: pathlib.Path | None = None) -> dict:
