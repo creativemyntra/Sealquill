@@ -182,6 +182,7 @@ folder in a separate private repository or a synced folder.
 
 ## Documentation
 
+- [GUIDE.md](docs/GUIDE.md): the full how-to guide for every place it runs (PC, desktop app, web, mobile)
 - [INSTALL.md](docs/INSTALL.md): requirements, install, update, uninstall, troubleshooting
 - [SURFACES.md](docs/SURFACES.md): what works in Claude Code, Cowork and chat on web, desktop and mobile
 - [APP-TEST.md](docs/APP-TEST.md): installing and testing in the Claude apps

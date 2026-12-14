@@ -1,5 +1,8 @@
 # Install
 
+For a full walk-through of every feature in each place the plugin runs, see
+[the how-to guide](GUIDE.md).
+
 ## Before you start
 
 - Claude Code with plugin support. The plugin is validated on 2.1.346; the

@@ -6,6 +6,13 @@ All notable changes to this plugin. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `docs/GUIDE.md`: a full how-to guide covering install, setup, the weekly
+  cycle, every approval line, publishing, visuals, memory, a feature matrix
+  for Claude Code, desktop Cowork, desktop and web chat, cloud Cowork and
+  mobile, troubleshooting and what is not yet tested.
+
 ## [0.5.0]
 
 Runs in the Claude apps (desktop, web and mobile), not only Claude Code.
