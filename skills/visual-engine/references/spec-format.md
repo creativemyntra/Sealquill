@@ -28,7 +28,7 @@ Text rules for every field:
 ]
 ```
 
-The spec itself is the first version (`version_name`, default `a`). Each variant replaces any top-level key it names, and its `pages` list merges into the pages by position (`{}` leaves a page as it is). Names must differ. `render.py` draws and checks every version, shows the best and keeps the rest for "show another" (`--show-another`, `--version NAME`).
+The spec itself is the first version (`version_name`, default `a`). Each variant replaces any top-level key it names, and its `pages` list merges into the pages by position (`{}` leaves a page as it is). Names must differ. `render.py` draws and checks every version, shows the best and keeps the rest for "show another" (`--show-another`, `--version NAME`). `<slug>-check.json` records each version's layouts and scenes and, with `chosen_by_owner`, whether the owner picked a version other than the best; the design learning reads that once the item is approved.
 
 ## Single post image layouts (1080 x 1350)
 

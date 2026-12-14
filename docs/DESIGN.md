@@ -77,9 +77,9 @@ metaphor image, explainer, carousel, ebook designer) ship inside this plugin.
 
 | Event | Script | What it enforces |
 | --- | --- | --- |
-| UserPromptSubmit | `record_approval.py` | Records an approval only from the owner's own typed line (`approve <ID>`, `approve plan <monday>`, `approve brand <ID>`, `approve images <REQ-ID>`, `approve voice <REQ-ID>`, `approve design-skill <ID>`, `revoke ...`), and settings changes only from typed `rule`, `gate` and `hashtags` lines. An item approval needs a passing review of the current text and a clean rule check; the text hash is stored. |
+| UserPromptSubmit | `record_approval.py` | Records an approval only from the owner's own typed line (`approve <ID>`, `approve plan <monday>`, `approve brand <ID>`, `approve images <REQ-ID>`, `approve voice <REQ-ID>`, `approve design-skill <ID>`, `approve design-rule <ID>`, `revoke ...`, `rollback design <VERSION>`), and settings changes only from typed `rule`, `gate` and `hashtags` lines. An item approval needs a passing review of the current text and a clean rule check; the text hash is stored. |
 | PreToolUse (Publora, LinkedIn tools, Bash) | `guard_publish.py` | Scheduling, publishing, comments and reshares pass only when the exact text and first comment match an active approval. Plain drafts pass if the rule check is clean. Every other write (reactions, deletes, company tools) is blocked. Shell posting scripts and direct API calls are blocked. Fails closed, including when the denylist is missing. |
-| PreToolUse (Write, Edit, Bash) | `guard_ledger.py` | Agents can't write the approval ledger, `profile.json`, the results review's state (`reach/`) or any file inside the installed plugin, and can only append names to the denylist. Running the plugin's own scripts is allowed. |
+| PreToolUse (Write, Edit, Bash) | `guard_ledger.py` | Agents can't write the approval ledger, `profile.json`, the results review's state (`reach/`), the design learning (`design-learning/`, `design-skill/`) or any file inside the installed plugin, and can only append names to the denylist. Running the plugin's own scripts is allowed. |
 | PreToolUse (Claude in Chrome) | `guard_chrome.py` | Only while a Chrome results review is open: pages opened must be the owner's own analytics, activity list or posts on linkedin.com, within the review's page-load cap; sign-in pages, typing, forms, scripts and uploads are blocked. Outside a review it does nothing. |
 | PreToolUse (image and voice generate tools, Bash) | `guard_images.py` | A connector's generate-image tool runs only if it is the image tool picked at setup and an owner-approved picture request (`approve images <REQ-ID>`) has a picture left; each call is counted, then goes to the normal permission prompt. Never in scheduled runs. Direct calls to image endpoints from the shell are blocked; the plugin's `images.py` checks the approval itself. Connector voice tools and direct calls to speech APIs are blocked too; the plugin's `voice.py` runs a paid voice only on an approved request. Fails closed. |
 | PostToolUse (Write, Edit) | `lint_hook.py` | Every item an agent writes is rule-checked; errors go back to the agent. Drafting before Gate A is flagged. Editing an approved item voids the approval and resets it to `drafted`. |
@@ -259,6 +259,23 @@ keys, links) are listed for the owner to read. `approve design-skill <ID>`
 copies it to `<state>/design-skill/imported/`, which the visual designer reads
 after the content rules, and which a later brand guide approval keeps. The
 plugin never ships anyone's skill; it only reads the one the owner approved.
+
+Design learning is propose-then-confirm. The visual designer logs the
+owner's feedback on a visual in their words (`design_learning.py note`),
+and the render's check file records which version the owner picked when
+they asked to see another. At the weekly review, `design_learning.py
+collect` and `propose` turn that log and the post log into proposed rules:
+the same feedback on different posts (or once, when the owner said it
+should stand), picks of one scene or layout over another, and visual styles
+that clearly did better or worse. Each proposal lists its evidence. Only the
+owner's typed `approve design-rule <ID>` makes it a rule: a kit rule changes
+`brand.json` after the brand checks pass; a look, results or plain rule is
+written to `<state>/design-skill/learned/RULES.md`, which the visual
+designer reads. Every change is saved as a version first
+(`design-learning/versions/`), `revoke design-rule <ID>` takes a rule out,
+and `rollback design <VERSION>` puts back an earlier version. A new brand
+guide keeps the learned look and plain rules and drops the kit rules,
+because it sets the whole kit; rollback doesn't cross a brand guide.
 
 ## Limits and what isn't verified
 

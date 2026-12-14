@@ -117,6 +117,10 @@ def skill_markdown(kit: dict, templates: list, profile: dict, guide_id: str, own
         "`<state>/brand.json`; the guide is `brand-guide.png`. Change the look only through a new "
         "guide (`brand_kit.py propose`, then `approve brand <ID>`), never by editing these files.",
         "",
+        "Rules learned from feedback and post results, each confirmed by the owner, are in "
+        "`learned/RULES.md` when that file exists. Follow them too; where they differ from this page, "
+        "they win.",
+        "",
         "## Colour",
         "",
         "| Role | Colour |",
@@ -209,17 +213,20 @@ def apply(root: pathlib.Path, guide_id: str, session: str = "") -> str:
     profile = _json(p["profile"]) or {}
     owner = wf_state.load_profile(root)["owner_name"]
     skill = p["skill"]
-    imported = skill / "imported"
-    held = root / "brand" / ".imported-hold"
-    if imported.is_dir():  # an imported design skill the owner approved stays in use
-        if held.exists():
-            shutil.rmtree(held)
-        shutil.move(str(imported), str(held))
+    # An imported design skill and the rules learned from feedback, both approved by the
+    # owner, stay in use across a new guide.
+    keep = [(skill / sub, root / "brand" / f".{sub}-hold") for sub in ("imported", "learned")]
+    for live_dir, held in keep:
+        if live_dir.is_dir():
+            if held.exists():
+                shutil.rmtree(held)
+            shutil.move(str(live_dir), str(held))
     if skill.is_dir():
         shutil.rmtree(skill)
     (skill / "assets").mkdir(parents=True)
-    if held.is_dir():
-        shutil.move(str(held), str(imported))
+    for live_dir, held in keep:
+        if held.is_dir():
+            shutil.move(str(held), str(live_dir))
     (skill / "SKILL.md").write_text(skill_markdown(kit, templates, profile, guide_id, owner), encoding="utf-8")
     shutil.copy2(p["brand"], skill / "brand.json")
     shutil.copy2(p["templates"], skill / "templates.json")
@@ -239,6 +246,8 @@ def apply(root: pathlib.Path, guide_id: str, session: str = "") -> str:
     prof = wf_state.load_profile(root)
     prof.setdefault("setup", {})["brand"] = True
     wf_state.save_profile(root, prof)
+    import design_learning  # the new guide sets the whole kit; learned kit rules stop applying
+    design_learning.brand_replaced(root, guide_id)
     return (f"Recorded {wf_state.owner_name(root)}'s approval of brand guide {guide_id}. Visuals now use it, "
             f"and the design skill is in {skill}.{kept}")
 

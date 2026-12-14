@@ -182,6 +182,36 @@ of use. Your content rules, the final-text approval and the picture guard
 still come first, and `brand.json` still sets the colours and fonts the
 renderer uses.
 
+## design-learning/ and design-skill/learned/
+
+Feedback on visuals and post results become proposed design rules; nothing
+changes until you confirm one.
+
+```bash
+python3 -I scripts/design_learning.py note --item ID --kind edit --text "the accent is too loud" --want colors.accent=#2F6FEB
+python3 -I scripts/design_learning.py collect    # your "show another" picks on approved visuals
+python3 -I scripts/design_learning.py propose    # the weekly review runs this
+python3 -I scripts/design_learning.py status     # waiting proposals, rules in use, latest version
+python3 -I scripts/design_learning.py versions
+```
+
+- `design-learning/feedback.jsonl` is the log. `--want` takes a kit setting
+  (`colors.<role>`, `motion.pace`, `style.background`, `style.panels`,
+  `image_style`) or a look (`prefer.scene`, `avoid.scene`, `prefer.layout`,
+  `avoid.layout`); `--rule` takes a rule in your words; `--standing` means
+  you said it applies from now on.
+- `design-learning/proposals.json` holds every proposal with its evidence
+  and status (proposed, confirmed, declined, removed, replaced, rolled-back).
+  A proposal needs the same feedback on `min_items` different posts, or one
+  standing note. Results proposals need `min_posts` posts in each group and a
+  difference of `lift` (`config/learning.json`). At most `max_open` wait at once.
+- You type `approve design-rule <ID>` to confirm, `revoke design-rule <ID>`
+  to decline or remove, and `rollback design <VERSION>` to go back. Each
+  change is saved first in `design-learning/versions/vNNN/` (the kit and the
+  learned rules).
+- `design-skill/learned/rules.json` and `RULES.md` are the confirmed rules.
+  Agents can't write any of these files directly.
+
 ## images/
 
 Pictures from the image tool you picked. Any tool but `none` may cost money,

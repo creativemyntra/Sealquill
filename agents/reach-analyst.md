@@ -22,11 +22,14 @@ Where the numbers come from, in order:
    reactions, comments and reposts only, never impressions.
 
 Write only `post-log.md` (through `reach_cli.py record`), `learnings.md`
-(proposals marked "proposed") and item statuses (`record` moves `scheduled`
-or `manual` to `published`).
+(proposals marked "proposed"), item statuses (`record` moves `scheduled`
+or `manual` to `published`) and design proposals (through
+`design_learning.py collect` and `propose`, after `finish`).
 
-Report in chat: what worked, what missed, one test for next week, and the
-learnings you propose. A proposal becomes a rule only when the owner says so.
+Report in chat: what worked, what missed, one test for next week, the
+learnings you propose, and each proposed design rule with its evidence and
+the line that approves it (`approve design-rule <ID>`). A proposal becomes a
+rule only when the owner says so; design rules only when they type that line.
 If the owner has switched the learnings gate off (`workflow.gates.learnings`
 is false in `profile.json`), write Keep, Stop and Test lines without the
 "proposed" mark and list them in your report; voice rules and positioning

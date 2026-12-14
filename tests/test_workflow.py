@@ -2639,5 +2639,227 @@ print(json.dumps(made))
         self.assertIn("still fails after try 1 of 3", pack)
         self.assertIn("headline has", pack)
 
+    # ---------------------------------------------------------- design learning (D13)
+    def learn(self, *args):
+        return run("design_learning.py", *args, env=self.env)
+
+    def proposals(self):
+        path = self.root / "design-learning" / "proposals.json"
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+
+    def waiting(self):
+        return [p for p in self.proposals() if p["status"] == "proposed"]
+
+    def live_brand(self):
+        path = self.root / "brand.json"
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+    def test_d13_feedback_becomes_a_proposal_only_when_it_repeats(self):
+        a, b = self.new_item(), self.new_item(slot="pillar")
+        out = self.learn("note", "--item", a, "--kind", "edit", "--text", "Feels slow", "--want", "motion.pace=lively")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.learn("propose")
+        self.assertEqual(self.waiting(), [])                                 # one post is a hunch
+        self.learn("note", "--item", b, "--kind", "comment", "--text", "Could move faster", "--want", "motion.pace=lively")
+        out = self.learn("propose")
+        self.assertIn("Set the motion pace to lively", out.stdout)
+        self.assertIn("approve design-rule dr-", out.stdout)
+        [prop] = self.waiting()
+        self.assertEqual({e["item"] for e in prop["evidence"]}, {a, b})
+        self.assertEqual(self.live_brand(), {})                              # nothing changed yet
+        self.assertFalse((self.root / "design-skill" / "learned").exists())
+        self.assertIn("design rules waiting", self.cli("summary").stdout)
+        # a note the owner says should stand is proposed at once; a plain remark proposes nothing
+        self.learn("note", "--text", "Always keep a person at the end of agent pictures",
+                   "--rule", "End every agent picture on the person who approves", "--standing")
+        self.learn("note", "--item", a, "--text", "Nice one")
+        self.learn("propose")
+        self.assertEqual(sorted(p["kind"] for p in self.waiting()), ["kit", "note"])
+        # feedback that can't be a rule is refused with the reason
+        bad = self.learn("note", "--text", "x", "--want", "fonts.display=Comic.ttf")
+        self.assertEqual(bad.returncode, 2)
+        self.assertIn("can't change fonts.display", bad.stderr)
+        self.assertEqual(self.learn("note", "--text", "x", "--want", "colors.accent=red").returncode, 2)
+        self.assertEqual(self.learn("note", "--item", "nope-1", "--text", "x").returncode, 2)
+        # two values for one setting: the one with more evidence is proposed
+        for item in (a, b, self.new_item(slot="extra")):
+            self.learn("note", "--item", item, "--text", "calmer", "--want", "motion.pace=calm")
+        out = self.learn("propose")
+        self.assertIn("Set the motion pace to calm", out.stdout)
+        self.assertIn("other feedback on the same setting is stronger", out.stdout)
+
+    def test_d13_only_the_owners_typed_line_confirms_a_rule(self):
+        self.learn("note", "--text", "Use the brand blue", "--want", "colors.accent=#2f6feb", "--standing")
+        self.learn("propose")
+        [prop] = self.waiting()
+        self.assertIn("NOT recorded", self.prompt("approve design-rule dr-0000000000"))
+        # agents can't write the learning files or the learned rules directly
+        def ledger(tool, tool_input):
+            out = run("guard_ledger.py", stdin={"tool_name": tool, "tool_input": tool_input}, env=self.env)
+            return json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"] if out.stdout.strip() else "allow"
+        props = str(self.root / "design-learning" / "proposals.json")
+        rules_md = str(self.root / "design-skill" / "learned" / "RULES.md")
+        self.assertEqual(ledger("Write", {"file_path": props, "content": "[]"}), "deny")
+        self.assertEqual(ledger("Edit", {"file_path": rules_md}), "deny")
+        self.assertEqual(ledger("Bash", {"command": f"echo x >> {props}"}), "deny")
+        self.assertEqual(ledger("Bash", {"command": f"cat {props}"}), "allow")
+        # a proposal changed after it was made is refused
+        path = self.root / "design-learning" / "proposals.json"
+        tampered = self.proposals()
+        tampered[0]["value"] = "#FF0000"
+        path.write_text(json.dumps(tampered), encoding="utf-8")
+        self.assertIn("changed after it was made", self.prompt(f"approve design-rule {prop['id']}"))
+        path.write_text(json.dumps([prop]), encoding="utf-8")
+        note = self.prompt(f"approve design-rule {prop['id']}")
+        self.assertIn("Recorded the owner's approval of design rule", note)
+        self.assertIn("version v002", note)
+        self.assertEqual(self.live_brand()["colors"]["accent"], "#2F6FEB")
+        rules_text = pathlib.Path(rules_md).read_text(encoding="utf-8")
+        self.assertIn("Set the accent colour to #2F6FEB", rules_text)
+        ledger_lines = (self.root / "approvals.jsonl").read_text(encoding="utf-8")
+        self.assertIn(f"design-rule-{prop['id']}", ledger_lines)
+        self.assertIn("is confirmed, not waiting", self.prompt(f"approve design-rule {prop['id']}"))
+        versions = self.learn("versions").stdout
+        self.assertIn("v001", versions)
+        self.assertIn("before any learned rule", versions)
+        # the render uses the confirmed kit rule
+        import importlib.util
+        if importlib.util.find_spec("PIL") is not None:
+            sys.path.insert(0, str(PLUGIN / "skills" / "visual-engine" / "scripts"))
+            import brand as brand_mod
+            self.assertEqual(brand_mod.load(self.root / "brand.json")["colors"]["accent"], "#2F6FEB")
+
+    def test_d13_rules_can_be_declined_removed_and_rolled_back(self):
+        self.learn("note", "--text", "livelier", "--want", "motion.pace=lively", "--standing")
+        self.learn("note", "--text", "Keep the stamp small", "--rule", "Keep the review stamp small", "--standing")
+        self.learn("note", "--text", "not the funnel", "--want", "avoid.scene=filter", "--standing")
+        self.learn("propose")
+        by_kind = {p["kind"]: p for p in self.waiting()}
+        self.assertIn("Recorded", self.prompt(f"approve design-rule {by_kind['kit']['id']}\n"
+                                              f"approve design-rule {by_kind['note']['id']}"))
+        self.assertEqual(self.live_brand()["motion"]["pace"], "lively")
+        # declining a waiting proposal keeps it out until new feedback arrives
+        self.assertIn("declined", self.prompt(f"revoke design-rule {by_kind['look']['id']}"))
+        self.learn("propose")
+        self.assertEqual(self.waiting(), [])
+        self.learn("note", "--text", "really, no funnel", "--want", "avoid.scene=filter", "--standing")
+        self.learn("propose")
+        self.assertEqual([p["id"] for p in self.waiting()], [by_kind["look"]["id"]])
+        # removing a kit rule puts the setting back; the version before it is kept
+        note = self.prompt(f"revoke design-rule {by_kind['kit']['id']}")
+        self.assertIn("back to steady", note)
+        self.assertEqual(self.live_brand()["motion"]["pace"], "steady")
+        rules = json.loads((self.root / "design-skill" / "learned" / "rules.json").read_text(encoding="utf-8"))
+        self.assertEqual([r["kind"] for r in rules], ["note"])
+        # roll back to the version with both rules, then roll that back too
+        versions = self.learn("status", "--json")
+        listed = json.loads(versions.stdout)["versions"]
+        both = next(v["version"] for v in listed if len(v["rules"]) == 2)
+        note = self.prompt(f"rollback design {both}")
+        self.assertIn("2 learned rule(s) in use", note)
+        self.assertEqual(self.live_brand()["motion"]["pace"], "lively")
+        self.assertEqual({p["status"] for p in self.proposals() if p["kind"] in ("kit", "note")}, {"confirmed"})
+        self.assertIn("1 learned rule(s)", self.prompt("rollback design v004"))
+        self.assertEqual(self.live_brand()["motion"]["pace"], "steady")
+        self.assertIn("rolled-back", {p["status"] for p in self.proposals()})
+        self.assertIn("v001", self.prompt("rollback design v001"))
+        self.assertFalse((self.root / "brand.json").exists())                # v001 had no brand file
+        self.assertIn("no design version v099", self.prompt("rollback design v099"))
+        # a version made under another brand guide can't be rolled back to
+        skill = self.root / "design-skill" / "SKILL.md"
+        skill.write_text("# another guide\n", encoding="utf-8")
+        self.assertIn("another brand guide", self.prompt(f"rollback design {both}"))
+
+    def test_d13_show_another_picks_and_post_results_are_evidence(self):
+        def approved_item_with_check(slot, shown_scene, best_scene, chosen=True):
+            item = self.to_reviewed() if slot == "anchor" else None
+            if item is None:
+                item = self.new_item(slot=slot)
+                self.fill(item)
+                self.cli("set-status", item, "drafted")
+                self.cli("write-review", item, "--verdict", "pass", "--note", "ok")
+                self.cli("set-status", item, "reviewed")
+            folder = pathlib.Path(self.tmp.name) / f"out-{slot}"
+            folder.mkdir()
+            check = {"slug": "t", "shown": "b", "pass": True, "chosen_by_owner": chosen, "versions": [
+                {"name": "a", "pass": True, "look": {"layouts": ["metaphor"], "scenes": [best_scene]}},
+                {"name": "b", "pass": True, "look": {"layouts": ["metaphor"], "scenes": [shown_scene]}}]}
+            (folder / "t-check.json").write_text(json.dumps(check), encoding="utf-8")
+            path = self.item_path(item)
+            text = path.read_text(encoding="utf-8")
+            path.write_text(text.replace("## Visual spec\n", f"## Visual spec\n\nmetaphor, {folder / 't.png'}\n", 1),
+                            encoding="utf-8")
+            return item
+        first = approved_item_with_check("anchor", "filter", "inspect")
+        self.assertEqual(self.learn("collect").stdout.strip(), "No new picks to log.")  # not approved yet
+        self.assertIn("Recorded", self.prompt(f"approve {first}"))
+        self.assertIn("Logged 2 pick(s)", self.learn("collect").stdout)
+        self.assertIn("No new picks", self.learn("collect").stdout)       # logged once
+        self.learn("propose")
+        self.assertEqual(self.waiting(), [])                               # one pick is a hunch
+        second = approved_item_with_check("pillar", "filter", "inspect")
+        self.assertIn("Recorded", self.prompt(f"approve {second}"))
+        unpicked = approved_item_with_check("extra", "road", "compare", chosen=False)
+        self.prompt(f"approve {unpicked}")
+        self.learn("collect")
+        self.learn("propose")
+        texts = {p["text"] for p in self.waiting()}
+        self.assertEqual(texts, {"Prefer the filter scene where it fits the post",
+                                 "Avoid the inspect scene unless the post needs it"})
+        # the post log: one visual style clearly did better
+        rows = [("P-1", "gates", 40, 6, 2), ("P-2", "gates", 36, 8, 1), ("P-3", "statement", 12, 1, 0),
+                ("P-4", "statement", 10, 2, 0)]
+        (self.root / "post-log.md").write_text(
+            "# Post log\n\n| Item | Visual | Reactions | Comments | Reposts |\n| --- | --- | --- | --- | --- |\n"
+            + "".join(f"| {i} | {v} | {r} | {c} | {s} |\n" for i, v, r, c, s in rows), encoding="utf-8")
+        out = self.learn("propose").stdout
+        self.assertIn("Lean towards gates visuals", out)
+        self.assertIn("Use statement visuals less", out)
+        self.assertIn("not proof", out)
+        results = [p for p in self.waiting() if p["kind"] == "results"]
+        self.assertEqual(len(results), 2)
+        note = self.prompt(f"approve design-rule {results[0]['id']}")
+        self.assertIn("Recorded", note)
+        rules_md = (self.root / "design-skill" / "learned" / "RULES.md").read_text(encoding="utf-8")
+        self.assertIn("From post results", rules_md)
+
+    def test_d13_check_file_records_looks_and_the_owners_pick(self):
+        self.need_image_libs()
+        spec = self.variant_spec()
+        out, out_dir = self.render(spec)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        check = self.check_json(out_dir)
+        self.assertFalse(check["chosen_by_owner"])
+        looks = {v["name"]: v["look"] for v in check["versions"]}
+        self.assertEqual(looks["funnel"], {"layouts": ["metaphor"], "scenes": ["filter"]})
+        self.assertEqual(looks["a"]["scenes"], ["inspect"])
+        out, _ = self.render(spec, "--show-another")
+        self.assertTrue(self.check_json(out_dir)["chosen_by_owner"])
+        out, _ = self.render(spec)                                         # a fresh render shows the best again
+        self.assertFalse(self.check_json(out_dir)["chosen_by_owner"])
+
+    def test_d13_a_new_brand_guide_keeps_learned_rules_but_drops_kit_rules(self):
+        _, guide, _ = self.guide_ready(third_party=False)
+        self.assertIn("Recorded", self.prompt(f"approve brand {guide['id']}"))
+        skill_md = (self.root / "design-skill" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("learned/RULES.md", skill_md)
+        self.learn("note", "--text", "softer cards", "--want", "style.panels=soft", "--standing")
+        self.learn("note", "--text", "loops please", "--want", "prefer.scene=agent_loop", "--standing")
+        self.learn("propose")
+        for p in self.waiting():
+            self.assertIn("Recorded", self.prompt(f"approve design-rule {p['id']}"))
+        self.assertEqual(self.live_brand()["style"]["panels"], "soft")
+        self.assertEqual(json.loads((self.root / "design-skill" / "brand.json").read_text(encoding="utf-8"))
+                         ["style"]["panels"], "soft")
+        out = self.kit("propose")                                          # a new guide for the same look
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        guide = json.loads((self.root / "brand" / "guide" / "guide.json").read_text(encoding="utf-8"))
+        self.assertIn("Recorded", self.prompt(f"approve brand {guide['id']}"))
+        rules = json.loads((self.root / "design-skill" / "learned" / "rules.json").read_text(encoding="utf-8"))
+        self.assertEqual([r["kind"] for r in rules], ["look"])
+        statuses = {p["kind"]: p["status"] for p in self.proposals()}
+        self.assertEqual(statuses, {"kit": "replaced", "look": "confirmed"})
+        self.assertIn("brand guide", self.learn("versions").stdout)
+
 if __name__ == "__main__":
     unittest.main()

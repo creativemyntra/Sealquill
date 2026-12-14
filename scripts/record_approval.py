@@ -22,6 +22,11 @@ Recognised lines (anywhere in the prompt, one per line, case-insensitive):
     approve design-skill <ID>  a design skill staged by design_import.py stage: the
                                visual designer reads it from then on
     revoke design-skill <ID>   take it out of use (kept in brand/versions/)
+    approve design-rule <ID>   a rule design_learning.py proposed from feedback or post
+                               results: it is written to the design skill's learned rules
+                               (a kit rule also changes brand.json), saved as a new version
+    revoke design-rule <ID>    decline a waiting proposal, or take a confirmed rule out
+    rollback design <VERSION>  put back the learned rules and kit of an earlier version
 
 An item approval is recorded only when the item exists, its compliance review
 passed on the current text, and the rule check passes now. The hash of the
@@ -40,6 +45,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import brand_kit  # noqa: E402
 import design_import  # noqa: E402
+import design_learning  # noqa: E402
 import images  # noqa: E402
 import lint_content  # noqa: E402
 import voice  # noqa: E402
@@ -49,7 +55,8 @@ RULE_LINE = re.compile(r"^\s*/?rule\s+(dates|quantities|banned_phrases|em_dash|r
                        re.I | re.M)
 GATE_LINE = re.compile(r"^\s*/?gate\s+(plan|draft|learnings|text)\s+(on|off)\s*\.?\s*$", re.I | re.M)
 HASHTAG_LINE = re.compile(r"^\s*/?hashtags\s+(\d{1,2})\s+(\d{1,2})\s*\.?\s*$", re.I | re.M)
-LINE = re.compile(r"^\s*/?(approve|revoke)\s+(plan\s+|drafts\s+|brand\s+|images\s+|voice\s+|design-skill\s+)?([A-Za-z0-9._-]+)\s*\.?\s*$", re.I | re.M)
+ROLLBACK_LINE = re.compile(r"^\s*/?rollback\s+design\s+(v\d{3,4})\s*\.?\s*$", re.I | re.M)
+LINE = re.compile(r"^\s*/?(approve|revoke)\s+(plan\s+|drafts\s+|brand\s+|images\s+|voice\s+|design-skill\s+|design-rule\s+)?([A-Za-z0-9._-]+)\s*\.?\s*$", re.I | re.M)
 
 
 def review_ok(root: pathlib.Path, path: pathlib.Path, item_id: str, full_sha: str) -> tuple[bool, str]:
@@ -192,7 +199,8 @@ def main() -> int:
     root = wf_state.state_dir(event.get("cwd"))
     session = event.get("session_id", "")
     notes = config_changes(root, prompt, session) if root.is_dir() else []
-    if not matches and not notes:
+    rollbacks = ROLLBACK_LINE.findall(prompt) if root.is_dir() else []
+    if not matches and not notes and not rollbacks:
         return 0
     for verb, scope, target in matches:
         scope = scope.strip().lower()
@@ -200,7 +208,11 @@ def main() -> int:
             note = revoke(root, target, scope == "plan", session, prefix=scope)
             if scope == "design-skill":
                 note += design_import.withdraw(root, target)
+            elif scope == "design-rule":
+                note += design_learning.withdraw(root, target, session)
             notes.append(note)
+        elif scope == "design-rule":
+            notes.append(design_learning.apply(root, target, session))
         elif scope == "design-skill":
             notes.append(design_import.apply(root, target, session))
         elif scope == "brand":
@@ -215,6 +227,8 @@ def main() -> int:
             notes.append(approve_plan(root, target, session))
         else:
             notes.append(approve_item(root, target, session))
+    for version in rollbacks:
+        notes.append(design_learning.rollback(root, version.lower(), session))
     out = {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
                                   "additionalContext": "[approval hook] " + "\n".join(notes)}}
     print(json.dumps(out))

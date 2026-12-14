@@ -27,6 +27,22 @@ sign-ins is ignored. Where it names colours or fonts that differ from
 `<state>/brand.json`, the brand file still drives the renderer; tell the owner
 once and suggest `/setup brand` with the skill's values.
 
+If `<state>/design-skill/learned/RULES.md` exists, read it too: each rule
+there was proposed from the owner's feedback or post results and confirmed by
+the owner. Follow those rules on every visual; where they differ from the
+brand guide, they win. Never edit them.
+
+When the owner comments on a visual, asks for changes or rejects one, log it
+in their words with `scripts/design_learning.py note --item <ID> --kind
+edit|reject|comment --text "<what they said>"`. Add `--want KEY=VALUE` when
+it maps to a setting (`colors.accent=#HEX`, `motion.pace=lively`,
+`style.background=wash`, `style.panels=soft`, `prefer.scene=compare`,
+`avoid.layout=steps` and the like) or `--rule "<rule in their words>"` when it
+is a general rule, and `--standing` only when they said it should apply from
+now on. Logging changes nothing: the weekly review turns repeated feedback
+into proposals, and only the owner's typed `approve design-rule <ID>` makes a
+rule. Fix the visual in front of you as asked either way.
+
 Design references live in `<state>/brand/refs.json` (see `refs list`). A
 reference tagged `third-party` guides style only: never copy its layout,
 artwork or wording exactly. Only `own` references may be reused as they are.

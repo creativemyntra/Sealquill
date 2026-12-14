@@ -121,6 +121,14 @@ def versions_of(spec):
     return out
 
 
+def look_of(spec):
+    """The layouts and scenes a version uses, kept in the check file so the design learning
+    can tell what the owner picked when they asked to see another version."""
+    pages = spec.get("pages") or []
+    return {"layouts": [str(p.get("layout", "")) for p in pages],
+            "scenes": [str(p["scene"].get("type", "")) for p in pages if isinstance(p.get("scene"), dict)]}
+
+
 def resolve_pictures(spec, spec_dir):
     for pg in spec.get("pages") or []:
         pic = pg.get("picture")
@@ -258,10 +266,11 @@ def main(argv):
             for name, vspec in versions:
                 folder = os.path.join(out, f"{slug}-versions", name)
                 _, _, _, res = render_version(vspec, folder, slug, ctx)
-                ranked.append({"name": name, "folder": folder, "summary": qa.summary(res)})
+                ranked.append({"name": name, "folder": folder, "summary": qa.summary(res),
+                               "look": look_of(vspec)})
             ranked = qa.rank(ranked)
         else:
-            ranked = [{"name": versions[0][0], "folder": out, "summary": {}}]
+            ranked = [{"name": versions[0][0], "folder": out, "summary": {}, "look": look_of(versions[0][1])}]
         shown, why = pick(ranked, argv, previous)
         if not shown:
             print(f"Show another: {why}")
@@ -314,7 +323,11 @@ def write_check(path, slug, ranked, shown, results, previous, argv, cfg, note, q
             "warnings": [f"{r['page']}: {w}" for r in results for w in r.get("warnings", [])],
             "attempt": attempt, "max_tries": max_tries,
             "gave_up": gave_up, "other_passing": others,
-            "versions": [{"name": v["name"], "folder": v["folder"], **v["summary"]} for v in ranked]}
+            # True when the owner asked for this version ("show another" or --version), so the
+            # design learning can count it as their pick over the best-ranked one
+            "chosen_by_owner": bool(choosing) and len(ranked) > 1 and shown != ranked[0]["name"],
+            "versions": [{"name": v["name"], "folder": v["folder"], "look": v.get("look", {}),
+                          **v["summary"]} for v in ranked]}
     if note:
         data["note"] = note
     with open(path, "w", encoding="utf-8") as fh:

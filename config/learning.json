@@ -1,0 +1,6 @@
+{
+  "_note": "Settings for the design learning (scripts/design_learning.py). min_items: how many different posts must carry the same feedback before it becomes a proposed rule (feedback the owner marked as standing needs only one). results: a visual style is proposed as a lean-towards or use-less rule only when each group has at least min_posts posts in the post log and one group's average reactions, comments and reposts differs from the rest by the factor lift. max_open: the most proposals waiting at once; the ones with the most evidence are kept.",
+  "min_items": 2,
+  "results": {"min_posts": 2, "lift": 1.25},
+  "max_open": 6
+}

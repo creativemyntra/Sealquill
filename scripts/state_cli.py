@@ -27,6 +27,7 @@ import shutil
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import design_learning  # noqa: E402
 import lint_content  # noqa: E402
 import voice  # noqa: E402
 import wf_state  # noqa: E402
@@ -590,6 +591,12 @@ def cmd_summary(root, _args) -> int:
                 soon.append(line.strip())
         if soon:
             lines.append("- upcoming in the next fortnight: " + str(len(soon)) + " watch items")
+    waiting = [x for x in design_learning.proposals(root) if x.get("status") == "proposed"]
+    if waiting:
+        lines.append(f"- design rules waiting on {wf_state.owner_name(root)}: "
+                     + "; ".join(f"{x['id']} ({x['text']})" for x in waiting[:4])
+                     + ". Show each with its evidence; it changes nothing until they type "
+                     "approve design-rule <ID>")
     if not (root / "denylist.txt").is_file():
         lines.append(f"- denylist.txt missing: publishing stays blocked until {wf_state.owner_name(root)} fills it in")
     print("\n".join(lines))
