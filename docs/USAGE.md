@@ -101,11 +101,19 @@ can't be allowed.
 ## Publishing
 
 - Posts with one image go to Publora when it's connected, at the slot's time.
-- Polls, articles, carousels and ebooks are handed to you with the final text
-  and files to post by hand, because Publora doesn't take them. A carousel is
-  always handed over, even with auto publishing: the publish hook refuses a
-  scheduler call for a carousel or any PDF.
+- Polls, articles and ebooks are handed to you with the final text and files
+  to post by hand, because Publora doesn't take them.
+- A carousel goes to Publora only as its slide video, when your approval
+  covers that exact video. Otherwise it is handed to you as a PDF: the publish
+  hook refuses any PDF.
 - Without Publora, everything is handed to you.
+
+## Visuals
+
+The visual designer draws each visual in your brand, checks every version
+and shows you the best one; with motion on it also makes a loop or a slide
+video. Your final `approve <ITEM-ID>` covers the visual and the video too.
+See [VISUALS.md](VISUALS.md).
 
 ## Memory
 

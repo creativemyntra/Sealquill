@@ -17,6 +17,7 @@ Text rules for every field:
 - Use `\n` only to force a headline break; the engine already balances lines and avoids a single word alone on the last line.
 - Words come from the approved post. The owner's rule switches and blocked names are checked on every field.
 - `header_left` and `footer_left` default to the brand's `header` and `author`; leave them out to use the brand.
+- `dark` (top level or per page) asks for the dark version of a page. When the brand's own page is already dark, it changes nothing.
 - `allow_words` (top level, optional): words the content check should let through. Use it only when the owner has approved the wording.
 
 ## Versions (`"variants"`, optional)
@@ -46,7 +47,7 @@ The spec itself is the first version (`version_name`, default `a`). Each variant
 | `scene` | `tag`, `title`, `title_size` (80), `scene`, `body` |
 | `point` | `tag`, `progress` ([index, total]), `icon`, `tint` (0 to 4), `accent` (true on the one accent page), `title`, `title_size` (100), `body` |
 | `summary` | `tag`, `title`, `items` ([icon, label] x 3 to 6), `tip`, `tip_label` |
-| `close` | `tag`, `question`, `size` (92), `icon` (chat), `prompt`, `stamp` (defaults to the brand stamp), `dark` (true by default) |
+| `close` | `tag`, `question`, `size` (92), `icon` (chat), `prompt`, `stamp` (the brand stamp unless given as [line1, line2], or `false` for none), `dark` (true by default) |
 
 ## Ebook layouts (1240 x 1754, A4 ratio)
 

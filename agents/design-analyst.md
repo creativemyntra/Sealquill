@@ -28,6 +28,11 @@ the ledger guard blocks direct edits so every entry keeps its sources.
    - `layout_notes`: hierarchy, where the headline sits, how much is picture.
    Each note is one or two plain sentences, 300 characters at most, and cites
    only the references it came from.
+   If you can see a colour that the measurement missed or got wrong (a thin
+   accent ring or a small stamp is easy to miss), set it by eye:
+   `colour --role background|ink|accent --hex #RRGGBB --refs a,b`. The command
+   checks that the colour really appears in the cited pictures and refuses it
+   if not; a colour set this way is kept when `analyze` runs again.
 4. **Type.** Name the category of each role you can see (display, body, mono):
    serif, sans, geometric, grotesque, heavy, slab or mono, and the weight. Run
    `font --role R --category C --weight W --refs ...`. If the owner gave their

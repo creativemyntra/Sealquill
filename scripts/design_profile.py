@@ -11,6 +11,9 @@
                            [--weight regular|medium|semibold|bold] --refs REF[,REF] [--own FONT_REF]
                                                 pick type: the owner's own font file, else the
                                                 closest bundled open-licence font
+    design_profile.py colour --role background|ink|accent --hex #RRGGBB --refs REF[,REF]
+                                                set a colour the measurement missed; it must
+                                                really be in one of the cited pictures
     design_profile.py show [--json]             the profile in words
 
 Nothing here changes brand.json or posts anything. The profile stays a proposal
@@ -52,7 +55,7 @@ def describe(p: dict) -> str:
     pal = p.get("palette", {})
     for role in ("background", "ink", "accent"):
         if role in pal:
-            extra = " from your logo" if pal[role].get("from") == "logo" else ""
+            extra = {"logo": " from your logo", "analyst": " (set by eye)"}.get(pal[role].get("from"), "")
             lines.append(f"  {role:10} {pal[role]['hex']}{extra}  (from {', '.join(pal[role]['refs'])})")
     for s in pal.get("support", []):
         lines.append(f"  support    {s['hex']}  (from {', '.join(s['refs'])})")
@@ -94,6 +97,10 @@ def main(argv) -> int:
     f.add_argument("--weight", default="regular", choices=["regular", "medium", "semibold", "bold"])
     f.add_argument("--refs", required=True)
     f.add_argument("--own", default="")
+    c = sub.add_parser("colour")
+    c.add_argument("--role", required=True)
+    c.add_argument("--hex", required=True)
+    c.add_argument("--refs", required=True)
     s = sub.add_parser("show")
     s.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
@@ -110,6 +117,10 @@ def main(argv) -> int:
             p = analyze.set_font(root, args.role, args.category, args.weight, ids(args.refs), args.own)
             t = p["type"][args.role]
             print(f"{args.role}: {t['family']} ({t['file']}).")
+        elif args.cmd == "colour":
+            p = analyze.set_colour(root, args.role, args.hex, ids(args.refs))
+            print(f"{args.role}: {p['palette'][args.role]['hex']} "
+                  f"(seen in {', '.join(p['palette'][args.role]['refs'])}).")
         else:
             p = analyze.load_profile(root)
             if not p:

@@ -27,7 +27,7 @@ Every command writes only to the local state folder (LINKEDIN_STATE_DIR, else
                                                 keep a design reference (picture, link, logo or font file)
     setup_wizard.py refs attach --id REF --file PICTURE   screenshot for a link (LinkedIn links need one)
     setup_wizard.py refs list [--json] | refs remove --id REF | refs check | refs --none
-    setup_wizard.py brand --preset clean|calm|bold [--accent HEX] [--background HEX] [--text HEX]
+    setup_wizard.py brand --preset clean|calm|bold|agent [--accent HEX] [--background HEX] [--text HEX]
                           [--muted HEX] [--line HEX] [--surface HEX] [--display FILE] [--sans FILE]
                           [--fonts-dir DIR] [--author TEXT] [--header TEXT] [--stamp TEXT] [--look TEXT]
                           [--logo REF] [--image-style TEXT] [--motion-pace calm|steady|lively]
@@ -81,6 +81,7 @@ import brand as brand_mod  # noqa: E402
 import refs as refs_mod  # noqa: E402
 import brand_kit  # noqa: E402
 import design_import  # noqa: E402
+import design_learning  # noqa: E402
 import motion as motion_mod  # noqa: E402
 
 SECTIONS = ["profile", "connectors", "voice", "story", "names", "pillars", "workflow", "choices", "chrome",
@@ -909,6 +910,7 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
     except refs_mod.RefError as exc:
         add(False, "design references intact", str(exc))
     add(*design_import_check(root), warn=True)
+    add(*design_learning_check(root), warn=True)
     for ok, check, detail, *warn in images_rows(profile):
         add(ok, check, detail, warn=bool(warn and warn[0]))
     add(*motion_row(profile), warn=True)
@@ -957,6 +959,21 @@ def design_import_check(root: pathlib.Path) -> tuple:
     if cur:
         return (True, "imported design skill", f"{cur.get('name', '')} is in use")
     return (True, "imported design skill", "none (optional: design_import.py stage --from PATH)")
+
+
+def design_learning_check(root: pathlib.Path) -> tuple:
+    """Doctor row for design rules learned from feedback and results (read only)."""
+    try:
+        waiting = [p for p in design_learning.proposals(root) if p.get("status") == "proposed"]
+        in_use = design_learning.rules(root)
+    except (OSError, ValueError) as exc:
+        return (False, "learned design rules", f"can't read them: {exc}")
+    if waiting:
+        ids = ", ".join(p["id"] for p in waiting[:3]) + (" and more" if len(waiting) > 3 else "")
+        return (False, "learned design rules", f"waiting for the owner: approve design-rule {ids} (or revoke)")
+    if in_use:
+        return (True, "learned design rules", f"{len(in_use)} in use (design_learning.py status)")
+    return (True, "learned design rules", "none yet; they come from your notes on visuals and post results")
 
 
 def brand_guide_check(root: pathlib.Path) -> tuple:

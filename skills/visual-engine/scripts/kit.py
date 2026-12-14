@@ -293,7 +293,8 @@ def render_guide(root: pathlib.Path, kit: dict, profile: dict, guide_id: str, sa
     if grid:
         cols = "a single column" if grid["columns"] == 1 else f"{grid['columns']} columns"
         lines.append(f"Grid: {grid['alignment']} aligned, {cols}.")
-    ty = _wrap(d, M + half + 40, y, half, lines or ["No picture notes yet."], font("sans", 22), c["text"], 30)
+    ty = _fit_wrap(d, M + half + 40, y, half, lines or ["No picture notes yet."],
+                   lambda size: font("sans", size), c["text"], y + box + 60)
     tx = M + half + 40
     for t in templates[:3]:
         th = draw_template(t, full, (96, 120))
@@ -340,22 +341,55 @@ def render_guide(root: pathlib.Path, kit: dict, profile: dict, guide_id: str, sa
     return img
 
 
-def _wrap(d, x, y, width, paragraphs, fnt, fill, lead):
+def _layout(d, width, paragraphs, fnt):
+    """Break paragraphs into lines that fit width; None marks a paragraph gap."""
+    out = []
     for para in paragraphs:
         line = ""
         for word in para.split():
             test = (line + " " + word).strip()
             if d.textlength(test, font=fnt) > width and line:
-                d.text((x, y), line, font=fnt, fill=fill)
-                y += lead
+                out.append(line)
                 line = word
             else:
                 line = test
         if line:
-            d.text((x, y), line, font=fnt, fill=fill)
-            y += lead
-        y += 8
+            out.append(line)
+        out.append(None)
+    return out
+
+
+def _wrap(d, x, y, width, paragraphs, fnt, fill, lead, bottom=None):
+    """Draw wrapped text. With bottom, stop before it and end with an ellipsis."""
+    lines = _layout(d, width, paragraphs, fnt)
+    for i, line in enumerate(lines):
+        if line is None:
+            y += 8
+            continue
+        if bottom is not None and y + lead > bottom:
+            break
+        last = bottom is not None and y + 2 * lead > bottom and any(l for l in lines[i + 1:])
+        if last:
+            while line and d.textlength(line + " \u2026", font=fnt) > width:
+                line = line.rsplit(" ", 1)[0] if " " in line else line[:-1]
+            line = line.rstrip(" ,.;:") + " \u2026"
+        d.text((x, y), line, font=fnt, fill=fill)
+        y += lead
+        if last:
+            break
     return y
+
+
+def _fit_wrap(d, x, y, width, paragraphs, make_font, fill, bottom, sizes=(22, 20, 18)):
+    """Wrap at the largest size that fits above bottom; cut the smallest with an ellipsis."""
+    for size in sizes:
+        fnt = make_font(size)
+        lead = size + 8
+        need = sum(lead if l is not None else 8 for l in _layout(d, width, paragraphs, fnt))
+        if y + need <= bottom:
+            return _wrap(d, x, y, width, paragraphs, fnt, fill, lead)
+    size = sizes[-1]
+    return _wrap(d, x, y, width, paragraphs, make_font(size), fill, size + 8, bottom=bottom)
 
 
 # ---------- propose ----------

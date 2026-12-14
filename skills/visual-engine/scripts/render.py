@@ -426,10 +426,14 @@ def _make_slides(shots, spec, out, slug, seconds, engine, argv, motion, report, 
         frames.append((img, page.render_backdrop(),
                        {"fill": engine.readable(engine.SIGNAL, bg, 3.0),
                         "track": engine.mix(bg, "#FFFFFF" if dark else "#000000", 0.14)}))
+    texts = [" ".join(x["text"] for x in page.manifest["texts"]) for page, _ in shots]
     end = "close page"
     if (spec["pages"][-1].get("layout") != "close"):
         frames.append(frames[0])     # no closing page: the cover comes back as the end slide
+        texts.append("")             # nothing is read over the cover's return
         end = "cover again"
+    if voice_data:
+        voice_data["page_texts"] = texts   # so each line is read over the slide that shows it
     try:
         secs = float(seconds) if seconds else None
         if voice_data and secs is not None:

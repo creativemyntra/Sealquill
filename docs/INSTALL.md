@@ -7,6 +7,13 @@
 - Python 3.9 or later, available as `python3`. The workflow itself needs no
   packages. Rendered visuals need two: `python3 -m pip install cairosvg pillow`
   (CairoSVG also needs the system Cairo library; on a Mac, `brew install cairo`).
+- Optional, for motion loops and slide videos: ffmpeg (on a Mac,
+  `brew install ffmpeg`; on Debian or Ubuntu, `sudo apt install ffmpeg`;
+  on Windows, `winget install ffmpeg`). Without it you get still images, and
+  `/setup motion --check` says what is missing.
+- Optional, for voiceover: the free voice installs into your state folder
+  with `/setup narration --install` (about 350 MB, once). Nothing is installed
+  until you run it.
 - The `linkedin-skills` plugin from the same marketplace:
   `/plugin install linkedin-skills@creativemyntra-linkedin`.
 - A working folder for your LinkedIn work. The plugin keeps your data in

@@ -236,7 +236,10 @@ Once references are in, run the `design-analyst` agent. It measures them,
 adds what it sees, and shows the owner a proposed style profile with the
 references each part came from. Nothing changes in their visuals yet; the
 answers it finds can fill in the brand questions below (accent, fonts, the
-look), so ask the owner to confirm them there.
+look), so ask the owner to confirm them there. If the owner says a colour is
+missing or wrong (an accent used only on a thin line is easy to miss), the
+design analyst sets it by eye with `design_profile.py colour`, which checks the
+colour is really in the references it cites.
 
 Then make the brand guide from the profile and show it to the owner:
 

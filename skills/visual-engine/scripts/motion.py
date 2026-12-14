@@ -34,6 +34,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -351,21 +352,70 @@ def slide_plan(n, pace="steady", seconds=None, lim=None):
 VOICE_LEAD = 0.35     # seconds on a settled page before its first line is read
 VOICE_GAP = 0.25      # seconds of quiet between lines
 VOICE_TAIL = 0.6      # seconds after a page's last line before the next swipe
+FOOTER_RULE = 96     # the footer rule's distance from the bottom edge (engine chrome)
 CAPTION_CHARS = 64    # longest caption chunk, in characters
 
 
-def group_lines(durations, n):
-    """Place spoken lines on n slides in reading order, in proportion to where each line
-    falls in the whole reading. Returns (groups, where): groups[k] lists the seconds of
-    the lines on slide k, where[j] is the slide of line j."""
+_STOP = {"the", "and", "for", "you", "your", "our", "its", "it's", "this", "that", "these", "with", "what",
+         "who", "how", "does", "can", "not", "are", "was", "has", "have", "from", "into", "out", "all",
+         "any", "one", "but", "they", "them", "their", "would", "will", "need", "needs"}
+
+
+def _words(text):
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower().replace("’", "'")) if len(w) > 2 and w not in _STOP}
+
+
+def _proportional(durations, n):
     total = float(sum(durations)) or 1.0
-    groups, where, before = [[] for _ in range(n)], [], 0.0
-    last = 0
+    where, before, last = [], 0.0, 0
     for d in durations:
         k = max(last, min(n - 1, int((before + d / 2) / total * n)))
-        groups[k].append(d)
         where.append(k)
         last, before = k, before + d
+    return where
+
+
+def _matched(lines, page_texts, prop):
+    """Each line on the slide whose words it shares most, keeping reading order.
+
+    A line that shares no words with any slide stays near its place in the reading."""
+    n, m = len(page_texts), len(lines)
+    pages = [_words(t) for t in page_texts]
+    score = []
+    for j, line in enumerate(lines):
+        lw = _words(line)
+        score.append([(len(lw & pw) / len(lw) if lw else 0.0) - 0.05 * abs(k - prop[j]) for k, pw in enumerate(pages)])
+    best = [[float("-inf")] * n for _ in range(m)]
+    back = [[0] * n for _ in range(m)]
+    for k in range(n):
+        best[0][k] = score[0][k]
+    for j in range(1, m):
+        run, arg = float("-inf"), 0
+        for k in range(n):
+            if best[j - 1][k] > run:
+                run, arg = best[j - 1][k], k
+            best[j][k], back[j][k] = run + score[j][k], arg
+    k = max(range(n), key=lambda i: best[m - 1][i])
+    where = [0] * m
+    for j in range(m - 1, -1, -1):
+        where[j] = k
+        k = back[j][k]
+    return where
+
+
+def group_lines(durations, n, lines=None, page_texts=None):
+    """Place spoken lines on n slides in reading order. With the lines and each slide's
+    words, a line goes on the slide that shows it (a point read over its own page);
+    otherwise, or for lines no slide shows, in proportion to where it falls in the
+    reading. Returns (groups, where): groups[k] lists the seconds of the lines on
+    slide k, where[j] is the slide of line j."""
+    prop = _proportional(durations, n)
+    where = prop
+    if lines and page_texts and len(lines) == len(durations) and len(page_texts) == n:
+        where = _matched(lines, page_texts, prop)
+    groups = [[] for _ in range(n)]
+    for d, k in zip(durations, where):
+        groups[k].append(d)
     return groups, where
 
 
@@ -574,7 +624,7 @@ class SlideVideo:
         return [self.starts[k] / self.fps + off for k, off in self.t.get("lines", [])]
 
     def _caption(self, img, t):
-        """The caption showing at t: light text on a dark rounded panel above the marker."""
+        """The caption showing at t: light text on a dark rounded panel above the page footer."""
         text = next((c for a, b, c in self.caps if a <= t < b), None)
         if not text:
             return
@@ -582,7 +632,9 @@ class SlideVideo:
             self._cap_cache[text] = self._caption_panel(text)
         panel = self._cap_cache[text]
         w, h = self.size
-        y = h - 20 - MARKER_H - 18 - panel.size[1]
+        # Sit above the footer rule (96 px from the bottom on every layout), so the
+        # caption never covers the author line or the progress marker.
+        y = min(h - 20 - MARKER_H - 18, h - FOOTER_RULE - 16) - panel.size[1]
         img.paste(panel, ((w - panel.size[0]) // 2, y), panel)
 
     def _caption_panel(self, text):
@@ -658,7 +710,7 @@ def make_slides(pages, out, pace="steady", seconds=None, fps=None, margin=88, li
             raise MotionError("a voiced slide video runs as long as its reading; leave out --seconds")
         if len(voice["lines"]) != len(voice["clips"]) or not voice["lines"]:
             raise MotionError("the voiceover needs one sound clip per line")
-        groups, _ = group_lines([d for _, d in voice["clips"]], len(pages))
+        groups, _ = group_lines([d for _, d in voice["clips"]], len(pages), voice["lines"], voice.get("page_texts"))
         video = SlideVideo(pages, fps, pace, None, margin, lim, plan=voiced_plan(groups, pace, lim))
         starts = video.line_starts()
         caps = captions([(t, d, line) for t, (_, d), line in zip(starts, voice["clips"], voice["lines"])])

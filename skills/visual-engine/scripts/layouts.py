@@ -235,8 +235,9 @@ def close(spec, pg, n=None):
     p.place(icon(pg.get("icon", "chat"), INK, TINTS["sand"]), M - 10, 200 + th + 70, 300, 300, (64, 64))
     if pg.get("prompt"):
         p.para(M, H - 96 - 230, pg["prompt"], W - 2 * M - 300, "sans_m", 32, p.c["INK"], kind="body", leading=1.3)
-    if pg.get("stamp"):
-        stamp(p, W - M - 110, H - 96 - 170, 92, *pg["stamp"])
+    st = pg.get("stamp", True)     # the brand stamp unless the spec gives lines or false
+    if st:
+        stamp(p, W - M - 110, H - 96 - 170, 92, *(st if isinstance(st, (list, tuple)) else ()))
     return p
 
 

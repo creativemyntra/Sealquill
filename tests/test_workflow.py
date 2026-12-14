@@ -1194,6 +1194,30 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(self.profile("analyze").returncode, 0)
         self.assertNotIn("body", self.style_profile().get("type", {}))
 
+    def test_d2_a_colour_set_by_eye_must_be_in_the_pictures_and_survives_a_new_analysis(self):
+        self.need_pil()
+        dark = self.add_ref(self.picture("dark-post.png", (1080, 1350), "#15171A",
+                                         [((96, 200, 900, 320), "#FCFAF5"), ((96, 400, 700, 480), "#FCFAF5"),
+                                          ((96, 1200, 500, 1206), "#D6442B")]), "look", "own")
+        self.assertEqual(self.profile("analyze").returncode, 0)
+        prof = self.style_profile()
+        self.assertEqual(prof["palette"]["ink"]["hex"], "#FCFAF5")    # light text on a dark page is measured
+        for bad in (("colour", "--role", "accent", "--hex", "#0A84FF", "--refs", dark),   # not in the picture
+                    ("colour", "--role", "glow", "--hex", "#D6442B", "--refs", dark),
+                    ("colour", "--role", "accent", "--hex", "red", "--refs", dark),
+                    ("colour", "--role", "accent", "--hex", "#D6442B", "--refs", "")):
+            out = self.profile(*bad)
+            self.assertEqual(out.returncode, 2, bad)
+        self.assertIn("isn't in the cited pictures", self.profile("colour", "--role", "accent", "--hex", "#0A84FF",
+                                                              "--refs", dark).stdout
+                      + self.profile("colour", "--role", "accent", "--hex", "#0A84FF", "--refs", dark).stderr)
+        ok = self.profile("colour", "--role", "accent", "--hex", "#D6442B", "--refs", dark)
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+        self.assertEqual(self.profile("analyze").returncode, 0)        # a new analysis keeps it
+        accent = self.style_profile()["palette"]["accent"]
+        self.assertEqual((accent["hex"], accent["from"], accent["refs"]), ("#D6442B", "analyst", [dark]))
+        self.assertIn("set by eye", self.profile("show").stdout)
+
     def test_d2_broken_or_missing_references_stop_the_analysis(self):
         self.need_pil()
         out = self.profile("analyze")
@@ -2860,6 +2884,109 @@ print(json.dumps(made))
         statuses = {p["kind"]: p["status"] for p in self.proposals()}
         self.assertEqual(statuses, {"kit": "replaced", "look": "confirmed"})
         self.assertIn("brand guide", self.learn("versions").stdout)
+
+    # ---------------------------------------------------------- PR 11: dry-run fixes and the full first run
+    def test_pr11_spoken_lines_go_on_the_slide_that_shows_them(self):
+        m = self.motion_mod()
+        lines = ["Most teams don't have a tooling problem.", "They have a playbook problem.",
+                 "Trace each claim to its source.", "Mark every assumption.", "Which check do you skip?"]
+        pages = ["A playbook problem", "Trace each claim to its source", "Mark every assumption",
+                 "Which check do you skip"]
+        durations = [2.0, 1.5, 2.0, 1.5, 1.5]
+        _, where = m.group_lines(durations, 4, lines, pages)
+        self.assertEqual(where, [0, 0, 1, 2, 3])
+        self.assertEqual(where, sorted(where))
+        # without the slide words (or when they don't line up) placement stays in proportion
+        self.assertEqual(m.group_lines(durations, 4)[1], m.group_lines(durations, 4, lines, pages[:3])[1])
+        _, where = m.group_lines([1.0] * 6, 3, ["Alpha one.", "Beta two.", "Gamma three.", "Delta four.",
+                                               "Epsilon five.", "Zeta six."], ["x", "y", "z"])
+        self.assertEqual(where, sorted(where))
+        self.assertEqual(set(where), {0, 1, 2})
+
+    def test_pr11_dark_on_a_dark_brand_keeps_the_dark_page(self):
+        self.need_image_libs()
+        from PIL import Image
+        env = {**self.env, "LINKEDIN_BRAND_PRESET": "agent"}
+        spec = self.one_image()
+        out, out_dir = self.render(spec, env=env)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        plain = Image.open(out_dir / "t.png").convert("RGB").getpixel((4, 4))
+        spec["pages"][0]["dark"] = True
+        out, out_dir = self.render(spec, env=env)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(Image.open(out_dir / "t.png").convert("RGB").getpixel((4, 4)), plain)
+
+    def test_pr11_close_page_has_the_brand_stamp_unless_turned_off(self):
+        self.need_image_libs()
+        def close_signal(stamp=None):
+            spec = json.loads(json.dumps(self.CAROUSEL))
+            if stamp is not None:
+                spec["pages"][-1]["stamp"] = stamp
+            out, out_dir = self.render(spec)
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            return json.loads((out_dir / "deck-qa.json").read_text(encoding="utf-8"))[-1]["signal_uses"]
+        self.assertEqual(close_signal(), 1)
+        self.assertEqual(close_signal(False), 0)
+
+    def test_pr11_brand_guide_notes_stay_in_their_box(self):
+        self.need_pil()
+        sys.path.insert(0, str(PLUGIN / "skills" / "visual-engine" / "scripts"))
+        import kit
+        from PIL import Image, ImageDraw, ImageFont
+        d = ImageDraw.Draw(Image.new("RGB", (1200, 900), "white"))
+        make = lambda size: ImageFont.load_default(size=size)
+        notes = ["Calm, precise headlines with one emphasised phrase on each card and plenty of space."] * 30
+        end = kit._fit_wrap(d, 40, 100, 500, notes, make, "black", 400)
+        self.assertLessEqual(end, 400)
+        short = kit._fit_wrap(d, 40, 100, 500, notes[:1], make, "black", 400)
+        self.assertLess(short, 400)
+
+    def test_pr11_doctor_shows_learned_design_rules(self):
+        self.assertRegex(self.wizard("doctor").stdout, r"PASS\s+learned design rules\s+\(none yet")
+        a, b = self.new_item(), self.new_item(slot="pillar")
+        for item in (a, b):
+            self.learn("note", "--item", item, "--kind", "edit", "--text", "Faster", "--want", "motion.pace=lively")
+        self.learn("propose")
+        waiting = self.waiting()
+        doctor = self.wizard("doctor").stdout
+        self.assertRegex(doctor, r"WARN\s+learned design rules")
+        self.assertIn(f"approve design-rule {waiting[0]['id']}", doctor)
+
+    def test_pr11_first_run_from_references_to_review_stops_before_scheduling(self):
+        self.need_image_libs()
+        self.need_ffmpeg()
+        _, guide, _ = self.guide_ready(third_party=False)              # references, style profile, kit, guide
+        self.assertTrue((self.root / "brand" / "guide" / "brand-guide.png").is_file())
+        self.assertIn("Recorded", self.prompt(f"approve brand {guide['id']}"))
+        self.assertTrue((self.root / "design-skill" / "brand.json").is_file())
+        item = self.voiced_carousel()
+        out, out_dir = self.render(self.one_image(), "--motion", "--item", item)     # first visual and its loop
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertTrue(self.check_json(out_dir)["pass"])
+        self.assertTrue((out_dir / "t.mp4").is_file())
+        loop = json.loads((out_dir / "t-motion.json").read_text(encoding="utf-8"))
+        self.assertTrue(loop["pass"], loop)
+        out, _ = self.render(self.CAROUSEL, "--motion", "--item", item)            # narrated slide video
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        report = json.loads((out_dir / "deck-slides.json").read_text(encoding="utf-8"))
+        self.assertTrue(report["pass"], report)
+        self.assertTrue(report["facts"]["audio"])
+        self.assertTrue((out_dir / "deck-slides.srt").is_file())
+        # review, and nothing goes out without the owner's typed approval
+        self.write_plan()
+        self.assertIn("Recorded", self.prompt(f"approve plan {WEEK}"))
+        path = self.item_path(item)
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            "## Visual spec\n", f"## Visual spec\n\nmetaphor, {out_dir / 't.png'}\n", 1), encoding="utf-8")
+        for step in (("set-status", item, "drafted"), ("set-video", item, str(out_dir / "deck-slides.mp4")),
+                     ("write-review", item, "--verdict", "pass", "--note", "ok"), ("set-status", item, "reviewed")):
+            res = self.cli(*step)
+            self.assertEqual(res.returncode, 0, res.stderr)
+        pack = self.cli("review-pack", "--week", WEEK).stdout
+        self.assertIn("Checks: t passed all automatic checks", pack)
+        schedule = {"content": CLEAN_POST, "platforms": ["x"], "scheduledTime": "2030-01-08T03:00:00Z",
+                    "firstComment": {"text": CLEAN_COMMENT}}
+        self.assertEqual(self.guard("mcp__claude_ai_Publora__create_post", schedule)[0], "deny")
 
 if __name__ == "__main__":
     unittest.main()

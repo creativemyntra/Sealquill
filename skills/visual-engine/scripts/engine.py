@@ -126,7 +126,10 @@ class Page:
     def __init__(self, w=1080, h=1350, dark=False, bg=None, name="page"):
         self.w, self.h, self.name = w, h, name
         self.c = {"PAPER": PAPER, "INK": INK, "GRAPHITE": GRAPHITE, "HAIR": HAIR, "SIGNAL": SIGNAL}
-        if dark:
+        # "dark" asks for the dark version of the page. A dark brand's page already
+        # is that version; swapping it would put a light page under scenes drawn
+        # for a dark one.
+        if dark and not DARK_BRAND:
             self.c.update(DARK)
         self.bg = bg or self.c["PAPER"]
         self.svg = []

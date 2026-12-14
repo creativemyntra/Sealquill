@@ -5,7 +5,10 @@ plays which role (background, ink, accent, support), contrast, light or dark
 theme, margins, alignment, columns and how full the page is. What needs a
 designer's eye (image style, icon style, motion, logo rules, the type's
 category) is added by the design-analyst agent with `design_profile.py note`
-and `design_profile.py font`, each citing the references it came from.
+and `design_profile.py font`, each citing the references it came from. When
+the measurement misses a colour the analyst can see (a thin accent ring, light
+text on a busy dark page), `design_profile.py colour` sets that role, and only
+to a colour that is really in one of the cited pictures.
 
 The profile is a proposal (status "proposed"). Nothing here changes brand.json;
 the owner approves the brand guide first.
@@ -20,14 +23,17 @@ import colorsys
 import datetime
 import json
 import pathlib
+import re
 
 from PIL import Image, ImageOps
 
 import refs as refs_mod
 
 MEASURABLE = ("png", "jpg", "webp", "gif")
-SAMPLE = 240          # analyse a copy no wider or taller than this
-COLOURS = 8           # palette size before merging near colours
+SAMPLE = 480          # analyse a copy no wider or taller than this
+COLOURS = 24          # palette size before merging near colours
+COLOUR_ROLES = ("background", "ink", "accent")
+SEEN_MIN = 20         # pixels a colour set by the analyst must cover in a cited picture
 NEAR = 28             # RGB distance under which two colours count as one
 CONTENT_DIFF = 48     # RGB distance from the background that counts as content
 PROFILE_NAME = "style-profile.json"
@@ -306,6 +312,13 @@ def build(root: pathlib.Path) -> dict:
     if accents:
         roles["accent"] = {"hex": accents[0]["hex"], "refs": accents[0]["refs"],
                            "from": "logo" if logo_accents else "references"}
+    known_ids = {r["id"] for r in data["refs"]}
+    for role, item in (old.get("palette") or {}).items():
+        # a colour the analyst set by eye stays while a reference still backs it
+        if role in COLOUR_ROLES and isinstance(item, dict) and item.get("from") == "analyst":
+            backed = [r for r in item.get("refs", []) if r in known_ids]
+            if backed:
+                roles[role] = dict(item, refs=backed)
     taken = [rgbof(r["hex"]) for r in roles.values()]
     support = [g for g in _cluster([(s, weight(m), m["ref"]) for m in measured for s in m["roles"]["support"]])
                if all(dist(g["rgb"], t) >= NEAR * 1.5 for t in taken)][:3]
@@ -388,6 +401,57 @@ def note(root: pathlib.Path, field: str, text: str, ref_ids: list[str]) -> dict:
     if not profile:
         raise AnalyzeError("Measure the references first: design_profile.py analyze.")
     profile.setdefault("notes", {})[field] = {"text": text, "refs": _check_refs(root, ref_ids)}
+    profile["status"] = "proposed"
+    save_profile(root, profile)
+    return profile
+
+
+def _seen_in(root: pathlib.Path, ref_ids: list[str], hexstr: str) -> list[str]:
+    """The cited picture references that really contain this colour."""
+    want = rgbof(hexstr)
+    by_id = {r["id"]: r for r in refs_mod.load(root)["refs"]}
+    found = []
+    for rid in ref_ids:
+        pic, _ = picture_of(by_id[rid], root)
+        if pic is None:
+            continue
+        with Image.open(pic) as im:
+            img = ImageOps.exif_transpose(im).convert("RGB")
+        img.thumbnail((SAMPLE, SAMPLE))
+        pixels = img.get_flattened_data() if hasattr(img, "get_flattened_data") else img.getdata()
+        hits = sum(1 for px in pixels if dist(px, want) < NEAR)
+        if hits >= SEEN_MIN:
+            found.append(rid)
+    return found
+
+
+def set_colour(root: pathlib.Path, role: str, hexstr: str, ref_ids: list[str]) -> dict:
+    """Set a palette role the measurement missed, to a colour seen in a cited picture."""
+    if role not in COLOUR_ROLES:
+        raise AnalyzeError(f"Role must be one of: {', '.join(COLOUR_ROLES)}.")
+    hexstr = (hexstr or "").strip().upper()
+    if not re.fullmatch(r"#[0-9A-F]{6}", hexstr):
+        raise AnalyzeError("Give the colour as a hex value like #D9452B.")
+    if not ref_ids:
+        raise AnalyzeError("Say which references this colour is in (--refs ref-a,ref-b).")
+    profile = load_profile(root)
+    if not profile:
+        raise AnalyzeError("Measure the references first: design_profile.py analyze.")
+    _check_refs(root, ref_ids)
+    seen = _seen_in(root, ref_ids, hexstr)
+    if not seen:
+        raise AnalyzeError(f"{hexstr} isn't in the cited pictures (or covers too little of them to count). "
+                           "Set only colours the references really use.")
+    pal = profile.setdefault("palette", {})
+    pal[role] = {"hex": hexstr, "refs": seen, "from": "analyst"}
+    bg, ink, acc = (pal.get(k, {}).get("hex") for k in COLOUR_ROLES)
+    c = dict(profile.get("contrast") or {})
+    if bg and ink:
+        v = contrast(rgbof(ink), rgbof(bg))
+        c.update(ink_on_background=v, passes_aa=v >= 4.5)
+    if bg and acc:
+        c["accent_on_background"] = contrast(rgbof(acc), rgbof(bg))
+    profile["contrast"] = c
     profile["status"] = "proposed"
     save_profile(root, profile)
     return profile

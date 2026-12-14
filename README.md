@@ -22,7 +22,7 @@ audience, approval stops, publishing mode and look in `/setup`.
 | Plan | `content-strategist` | Builds the week's slots and stops for `approve plan <monday>` |
 | Write | `post-writer`, `longform-writer` | Drafts posts, polls, articles and ebook chapters in your voice |
 | Learn style | `design-analyst` | Turns your design references into a proposed style profile, citing each source, then a brand guide you approve with `approve brand <ID>` |
-| Design | `visual-designer` | Renders a picture-led visual for each item |
+| Design | `visual-designer` | Draws picture-led versions of each visual in your brand, checks them, shows the best, and adds a motion loop or a slide video (narrated if you turn voiceover on) |
 | Review | `compliance-reviewer` | Checks rules and facts, builds the review pack, stops for `approve <ITEM-ID>` |
 | Publish | `publisher` | Schedules approved posts in Publora, or hands them to you to post by hand |
 
@@ -36,6 +36,10 @@ What the hooks guarantee:
   names. You choose which rule groups apply; your blocked names always do.
 - Agents can't write the approval ledger, your settings file or the plugin's
   own files.
+- No picture is made with an image tool, and no paid voice reads a video,
+  unless you approved that request; scheduled runs never make either.
+- Your look changes only when you approve it: a brand guide, your own design
+  skill, or a design rule learned from your feedback.
 - Each session starts with a short memory of recent topics, what performed,
   agreed learnings and what waits on you.
 
@@ -44,6 +48,10 @@ What the hooks guarantee:
 - Claude Code with plugin support (validated on 2.1.346).
 - Python 3.9 or later on your PATH as `python3`. The workflow uses the standard
   library only; rendered visuals also need `python3 -m pip install cairosvg pillow`.
+- ffmpeg for motion loops and slide videos (optional; stills work without it).
+  `/setup motion --check` says how to install it on your system.
+- For voiceover (optional, off by default): the free voice is downloaded once
+  into your state folder by `/setup narration --install` (about 350 MB).
 - Optional connectors: Publora (scheduling) and Apify (pulling your posts and
   engagement). The weekly results review reads your own post analytics through
   Claude in Chrome if you set it up, or takes numbers you paste. Everything else works without them; see
@@ -67,8 +75,9 @@ One step on Claude Code 2.1.275 or later:
 ```
 
 `/setup` walks you through your profile, connectors, voice, story bank,
-blocked names, pillars, workflow plan and optional routines, then runs a
-health check. Full steps, including local installs: [docs/INSTALL.md](docs/INSTALL.md).
+blocked names, pillars, workflow plan, your design references and brand,
+image tool, motion, voiceover and optional routines, then runs a health
+check. Full steps, including local installs: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Daily use
 
@@ -81,10 +90,15 @@ health check. Full steps, including local installs: [docs/INSTALL.md](docs/INSTA
 | `approve plan <monday>` | Approves the week's plan |
 | `approve <ITEM-ID>` | Approves one item's exact final text |
 | `approve brand <ID>` | Puts the brand guide into use and writes your design skill |
-| `revoke <ITEM-ID>` | Withdraws an approval |
+| `approve design-skill <ID>` | Uses a design skill you already had, once staged |
+| `approve images <REQ-ID>` | Allows one request's pictures from your image tool |
+| `approve voice <REQ-ID>` | Allows one video read by a paid voice |
+| `approve design-rule <ID>` | Confirms a design rule learned from your feedback or results |
+| `rollback design <VERSION>` | Puts back an earlier set of learned design rules |
+| `revoke <ITEM-ID>` | Withdraws an approval (`revoke brand`, `revoke images`, `revoke voice`, `revoke design-skill`, `revoke design-rule` work the same way) |
 | `rule <name> on\|off`, `gate plan\|learnings on\|off`, `hashtags <min> <max>` | Changes your settings |
 
-How each stage works: [docs/USAGE.md](docs/USAGE.md).
+How each stage works: [docs/USAGE.md](docs/USAGE.md). Visuals, motion and voiceover: [docs/VISUALS.md](docs/VISUALS.md).
 
 ## Your data
 
@@ -97,6 +111,7 @@ itself contains no names, voice or settings of any one person.
 
 - [INSTALL.md](docs/INSTALL.md): install, update, uninstall
 - [USAGE.md](docs/USAGE.md): stages, gates and the rule check
+- [VISUALS.md](docs/VISUALS.md): design references, brand guide, visuals, motion, voiceover and design learning
 - [CONFIGURATION.md](docs/CONFIGURATION.md): every setting and file
 - [ROUTINES.md](docs/ROUTINES.md): optional scheduled runs
 - [DESIGN.md](docs/DESIGN.md): architecture and design choices
