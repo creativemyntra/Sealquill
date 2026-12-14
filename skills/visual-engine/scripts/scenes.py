@@ -47,16 +47,36 @@ def road(p, x, y, w, h, steps, start=("report", "DRAFT"), end=("person", "READER
     ys0, ys1 = y + 80, y + h - 170
     row_gap = (ys1 - ys0) / (rows - 1)
     ys = [ys0 + i * row_gap for i in range(rows)]
-    turn = row_gap / 2
+    # The bends are half ellipses: as tall as the gap between rows, but only as wide as the
+    # page allows once every checkpoint on the busiest row has room for its label.
+    per_row = [0] * rows
+    for i in range(n):
+        per_row[min(i * rows // n, rows - 1)] += 1
+    pitch = 250
+    last_dir_right = (rows - 1) % 2 == 0
+
+    def room(r):
+        """(left, right) room kept clear on row r: the start icon on the first row, and on the
+        last row the end icon and its stamp, on whichever side the road ends."""
+        lo, hi = (110 if r == 0 else 40), 40
+        if r == rows - 1:
+            if last_dir_right:
+                hi = 300
+            else:
+                lo = max(lo, 300)
+        return lo, hi
+
+    need = max(sum(room(r)) + k * pitch for r, k in enumerate(per_row))
+    turn_y = row_gap / 2
+    turn = max(60, min(turn_y, (w - 48 - need) / 2))
     left, right = x + turn + 24, x + w - turn - 24
     # road path
     d = f"M{left} {ys[0]}"
     for i in range(rows - 1):
         if i % 2 == 0:
-            d += f" L{right} {ys[i]} A{turn} {turn} 0 0 1 {right} {ys[i + 1]}"
+            d += f" L{right} {ys[i]} A{turn} {turn_y} 0 0 1 {right} {ys[i + 1]}"
         else:
-            d += f" L{left} {ys[i]} A{turn} {turn} 0 0 0 {left} {ys[i + 1]}"
-    last_dir_right = (rows - 1) % 2 == 0
+            d += f" L{left} {ys[i]} A{turn} {turn_y} 0 0 0 {left} {ys[i + 1]}"
     chevrons = []
     for i in range(rows - 1):
         ax = right + turn if i % 2 == 0 else left - turn
@@ -71,14 +91,11 @@ def road(p, x, y, w, h, steps, start=("report", "DRAFT"), end=("person", "READER
           f'stroke-linecap="round"/>' + "".join(chevrons), picture=True)
     # checkpoint positions: spread along rows (first row starts after the start icon, last row ends before the end icon)
     slots = []
-    per_row = [0] * rows
-    for i in range(n):
-        per_row[min(i * rows // n, rows - 1)] += 1
     idx = 0
     for r in range(rows):
         k = per_row[r]
-        lo = left + (110 if r == 0 else 40)
-        hi = right - (170 if r == rows - 1 else 40)
+        lo_room, hi_room = room(r)
+        lo, hi = left + lo_room, right - hi_room
         xs = [lo + (hi - lo) * (j + 0.5) / k for j in range(k)] if k else []
         if r % 2 == 1:
             xs = xs[::-1]

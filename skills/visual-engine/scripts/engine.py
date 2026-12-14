@@ -18,6 +18,7 @@ setup wizard saved, or a neutral preset when there is none.
 Every text call is logged in page.manifest so qa.py can run the glance test
 (word counts, sizes, contrast, accent use, picture present, content rules).
 """
+import math
 import base64
 import hashlib
 import io
@@ -427,6 +428,10 @@ def stamp(p, cx, cy, r=86, line1=None, line2=None, rot=-12):
         line1 = STAMP[0]
         line2 = STAMP[1] if len(STAMP) > 1 else ""
     line2 = line2 or ""
+    # A word that can't split (like REVIEWED) widens the seal instead of spilling past its ring.
+    words = [line1.strip(), line2.strip()] if line2 else line1.strip().split(" ")
+    longest_word = max((len(wd) for wd in words), default=0)
+    r = max(r, math.ceil(longest_word * 0.72 * 20 / 1.45) + 2)
     p.add(f'<g transform="rotate({rot} {cx} {cy})">'
           f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{p.bg}" stroke="{SIGNAL}" stroke-width="{max(3, r / 17):.1f}"/>'
           f'<circle cx="{cx}" cy="{cy}" r="{r * 0.86:.1f}" fill="none" stroke="{SIGNAL}" stroke-width="2"/>'
