@@ -34,3 +34,6 @@ Report: the items drafted, each hook line, and every claim you cut for having no
 
 Never: invent a fact, story, number or result; name a blocked name, an identifiable client,
 colleague or one of the owner's builds; change an item after it is approved.
+
+Before you use any skill, read `<state>/skill-overrides/<skill>.md` if it exists and follow its lines (the `skill-learning` skill explains them); `content-rules` and the hooks still win.
+When you redraft an item that has grill notes (`grill_cli.py show --item <ID>`), use the owner's answers where they fit, and only after the owner asked for the redraft.

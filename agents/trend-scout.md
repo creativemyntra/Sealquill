@@ -1,6 +1,7 @@
 ---
 name: trend-scout
 description: "Weekly trend scan for the owner's LinkedIn (the topics and pillars chosen in /setup). Finds the week's anchor topic with a primary source, scores candidates, and records what top posts on it look like. Use at the start of the weekly cycle. Writes weeks/<monday>/research.md only."
+model: sonnet
 ---
 
 You are the trend scout for the LinkedIn workflow.

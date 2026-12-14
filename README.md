@@ -10,7 +10,7 @@ Built for any professional who posts on LinkedIn. You choose your topics,
 audience, approval stops, publishing mode and look in `/setup`.
 
 - Author: Amar Singh ([github.com/creativemyntra](https://github.com/creativemyntra))
-- Version: 0.3.0 ([CHANGELOG](CHANGELOG.md))
+- Version: 0.4.0 ([CHANGELOG](CHANGELOG.md))
 - Licence: MIT ([LICENSE](LICENSE)). Credits and third-party notices: [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)
 
 ![Sample visuals drawn by the plugin from neutral example posts, in four of its looks](docs/assets/gallery.png)
@@ -50,6 +50,8 @@ a comment on this post", "review my profile").
 | `engager-review` | Checks whether the people engaging with your posts are the audience you named |
 | `profile-review` | Reviews your LinkedIn profile against your focus and drafts improvements |
 | `team-advocacy` | Plans a program where colleagues post in their own voices |
+| `grill-me` | Asks you hard questions, one at a time, on a plan or a post before you approve it (`/grill`) |
+| `skill-learning` | Turns your repeated feedback on how a stage works into a proposed skill change you confirm |
 
 Formats: text post with an image, carousel (PDF and slide video), poll,
 article and ebook. Posts with one image and carousels with a slide video can
@@ -72,6 +74,11 @@ go to Publora; polls, articles, ebooks and PDF carousels are handed to you.
   you approved that request.
 - Your look changes only when you approve it: a brand guide, your own design
   skill, or a design rule learned from your feedback.
+- The way a skill works changes only when you type `approve skill-change <ID>`.
+  The plugin's own skill files never change, and a change can add care but
+  can't remove a check, a review or an approval.
+- Each session's token use is recorded from Claude Code's own transcript, so
+  `/memory usage` shows what the work actually used.
 
 ## Install
 
@@ -123,7 +130,8 @@ local installs, updates and troubleshooting: [docs/INSTALL.md](docs/INSTALL.md).
 | --- | --- |
 | `/weekly-cycle` | Runs the stages that are due and stops at each stop |
 | `/lw-status` | Shows what waits on you |
-| `/memory [search words]` | Shows or searches the workflow memory |
+| `/memory [search words \| usage]` | Shows or searches the workflow memory (ranked), or token use |
+| `/grill [plan <monday> \| <ITEM-ID>]` | Hard questions before you approve; optional |
 | `/setup [section]` | Re-runs setup, or one section of it |
 | `approve plan <monday>` | Approves the week's plan |
 | `approve drafts <monday>` | Approves the drafts, when the draft stop is on |
@@ -134,7 +142,8 @@ local installs, updates and troubleshooting: [docs/INSTALL.md](docs/INSTALL.md).
 | `approve voice <REQ-ID>` | Allows one video read by a paid voice |
 | `approve design-rule <ID>` | Confirms a design rule learned from your feedback or results |
 | `rollback design <VERSION>` | Puts back an earlier set of learned design rules |
-| `revoke <ITEM-ID>` | Withdraws an approval (`revoke brand`, `images`, `voice`, `design-skill`, `design-rule` work the same way) |
+| `approve skill-change <ID>` | Confirms a change to how a skill works, learned from your feedback |
+| `revoke <ITEM-ID>` | Withdraws an approval (`revoke brand`, `images`, `voice`, `design-skill`, `design-rule`, `skill-change` work the same way) |
 | `gate plan\|draft\|learnings on\|off` | Turns an optional stop on or off |
 | `rule <name> on\|off`, `hashtags <min> <max>` | Changes your content rules |
 | "show another" | Shows the next version of a visual that passed its checks |
@@ -157,7 +166,10 @@ linkedin-state/
   weeks/<monday>/items/<ITEM-ID>.md       each post's text, first comment and sources
   weeks/<monday>/visuals/                 PNG, PDF and MP4 files with their check reports
   weeks/<monday>/review/                  review records
+  weeks/<monday>/grill/                   your answers from /grill (internal notes)
   approvals.jsonl, post-log.md, learnings.md, memory/
+  skill-overrides/, skill-learning/       skill changes you confirmed, and the feedback behind them
+  usage/                                  token use per session
 ```
 
 GitHub holds only the plugin. To back up your own posts, keep the state

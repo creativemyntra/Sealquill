@@ -12,7 +12,8 @@ already decided. Details stay out of the context until they're needed.
 ```bash
 M="${CLAUDE_PLUGIN_ROOT}/scripts/memory_cli.py"
 python3 -I "$M" inject             # the digest, as plain text
-python3 -I "$M" search agents gate # past items, notes and learnings matching all words
+python3 -I "$M" search agents gate # ranked: items, notes, learnings, grill answers, skill changes
+python3 -I "$M" search approvals --limit 5 --json
 python3 -I "$M" show W2026-12-14-01     # one past item in full
 python3 -I "$M" note "Owner prefers Tuesday anchors"   # save a note on purpose
 python3 -I "$M" build              # rebuild (the Stop hook does this after each turn)
@@ -29,7 +30,14 @@ python3 -I "$M" build              # rebuild (the Stop hook does this after each
 - Re-inject: the SessionStart hook prints the digest. Routines, which don't
   load hooks, read `memory/digest.md` at the start of their prompt.
 - Retrieve on demand: `search` and `show` give details without loading
-  everything.
+  everything. `search` ranks results (BM25 over word stems, widened with the
+  word groups in `config/search_synonyms.json`, and tolerant of small
+  misspellings), so "approval" finds "sign-off" and "approved". It is
+  keyword search, not meaning search: a word with no stem, synonym or
+  spelling link to the text won't match, so try a second wording before
+  saying something isn't there.
+- Stay short: the digest is capped (`DIGEST_MAX_CHARS`) because it is
+  loaded into every session; details come from `search`.
 
 ## Rules
 

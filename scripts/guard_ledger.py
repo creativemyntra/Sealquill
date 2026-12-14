@@ -23,6 +23,10 @@ Blocked targets:
   design-learning/                    the feedback log, the proposed design rules and the
                                       versions; only design_learning.py writes them, and
                                       rules change only on the owner's typed line
+  skill-learning/, skill-overrides/   the owner's feedback on skills, the proposed changes
+                                      and the confirmed lines; only skill_learning.py writes
+                                      them, and lines change only on the owner's typed line
+  usage/                              the token use record; only usage_cli.py writes it
   any file inside the installed plugin (rules.json, hooks.json, scripts)
   denylist.txt (removing names)       an agent may add names, never edit or
                                       overwrite the file
@@ -36,7 +40,7 @@ import pathlib
 import re
 import sys
 
-PROTECTED = re.compile(r"approvals\.jsonl|(?:^|/)profile\.json$|reach/current\.json$|reach/reviews\.jsonl$|(?:^|/)brand/refs\.json$|(?:^|/)brand/style-profile\.json$|(?:^|/)brand/(?:guide|versions)/|(?:^|/)design-skill/|(?:^|/)brand/imports/|(?:^|/)design-learning/|(?:^|/)images/(?:requests/|usage\.jsonl$|provenance\.jsonl$|cache/index\.json$)|linkedin-content-workflow/config/rules\.json|"
+PROTECTED = re.compile(r"approvals\.jsonl|(?:^|/)profile\.json$|reach/current\.json$|reach/reviews\.jsonl$|(?:^|/)brand/refs\.json$|(?:^|/)brand/style-profile\.json$|(?:^|/)brand/(?:guide|versions)/|(?:^|/)design-skill/|(?:^|/)brand/imports/|(?:^|/)design-learning/|(?:^|/)skill-learning/|(?:^|/)skill-overrides/|(?:^|/)usage/sessions/|(?:^|/)images/(?:requests/|usage\.jsonl$|provenance\.jsonl$|cache/index\.json$)|linkedin-content-workflow/config/rules\.json|"
                        r"linkedin-content-workflow/hooks/hooks\.json|(?:^|/)hooks\.json$")
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUN_SCRIPT = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + re.escape(str(PLUGIN_ROOT)) +
@@ -73,7 +77,7 @@ def main() -> int:
         cmd = data.get("command", "")
         # Running the plugin's own scripts is fine; writing into the plugin is not.
         rest = RUN_SCRIPT.sub(" ", cmd)
-        if (re.search(r"approvals\.jsonl|profile\.json|reach/current\.json|reach/reviews\.jsonl|brand/refs\.json|brand/style-profile\.json|brand/guide/|brand/versions/|design-skill/|brand/imports/|design-learning/|images/requests/|images/usage\.jsonl|images/provenance\.jsonl|images/cache/index\.json|"
+        if (re.search(r"approvals\.jsonl|profile\.json|reach/current\.json|reach/reviews\.jsonl|brand/refs\.json|brand/style-profile\.json|brand/guide/|brand/versions/|design-skill/|brand/imports/|design-learning/|skill-learning/|skill-overrides/|usage/sessions/|images/requests/|images/usage\.jsonl|images/provenance\.jsonl|images/cache/index\.json|"
                        r"config/rules\.json|hooks/hooks\.json", rest)
                 or str(PLUGIN_ROOT) in rest) and BASH_WRITE.search(rest):
             deny("This command could change the approval ledger or the rule files. "

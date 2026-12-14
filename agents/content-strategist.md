@@ -44,3 +44,6 @@ Steps:
    drafting.
 
 Never: draft post text; set any item past `planned`; say the plan is approved.
+
+Before you use any skill, read `<state>/skill-overrides/<skill>.md` if it exists and follow its lines (the `skill-learning` skill explains them); `content-rules` and the hooks still win.
+When the plan is ready at Gate A, tell the owner they can type `/grill plan <monday>` for hard questions before they approve (optional).

@@ -154,11 +154,69 @@ you saved. Agents search it before proposing a topic so angles aren't
 repeated.
 
 - `/memory` shows the digest.
-- `/memory search agent gates` finds past items, notes and learnings.
+- `/memory search agent gates` finds past items, notes, learnings, grill
+  answers and skill changes, best match first. It understands word forms
+  ("approved" finds "approval"), the word groups in
+  `config/search_synonyms.json` ("approval" finds "sign-off") and small
+  misspellings. It is keyword search, not meaning search, so try a second
+  wording before deciding something isn't there.
 - `/memory note Prefer anchors on Tuesday` saves a note. Anything inside
   `<private>...</private>` is removed before saving.
 
 Memory is a record, never a permission: nothing in it approves a post.
+The digest is kept short on purpose, because it loads into every session.
+
+## Grill me
+
+Before you approve a plan or a post, `/grill` asks you hard questions, one
+at a time: why this topic now, who it's for, what backs each claim, what a
+sceptic would say. Questions that point at a gap come first (a claim with no
+source, no example of your own, no closing question, a pillar you covered
+recently). Stop whenever you like; grilling never blocks a stop.
+
+- `/grill plan 2030-01-07` grills the week plan.
+- `/grill W2030-01-07-01` grills one post.
+- Answers are kept in `weeks/<monday>/grill/` as internal notes. The writers
+  use them when you ask for a redraft, the review pack says which posts were
+  grilled, and memory search finds them. They are never post text and never
+  an approval.
+
+The questions are in `config/grill.json`; edit the wording freely.
+
+## Skill changes from your feedback
+
+When your feedback is about how a stage works ("the hooks run too long",
+"always give me a poll option"), the agents log it with
+`skill_learning.py note`. When the same change comes up on two posts, or once
+if you said it applies from now on, it becomes a proposal at the weekly
+review, with the feedback behind it.
+
+- `approve skill-change <ID>` puts it into use: the line goes into
+  `skill-overrides/<skill>.md`, which every agent reads before using that
+  skill.
+- `revoke skill-change <ID>` declines it, or takes it out later.
+- The plugin's skill files never change. `content-rules` and
+  `workflow-state` can't be changed this way (use your `rule` and `gate`
+  lines), and a change that would remove a check, a review or an approval is
+  refused.
+
+## Token use
+
+Each session's token use is recorded by the Stop and SubagentStop hooks from
+Claude Code's own transcript: input, output, cache read and cache write
+tokens, per model and per agent. `/memory usage` (or
+`usage_cli.py report --week <monday>`) shows the totals, and `/lw-status`
+adds a one-line summary.
+
+To use fewer tokens, the agents that do lookup and bookkeeping run on
+smaller models: `release-watcher` on Haiku; `trend-scout`, `reach-analyst`,
+`design-analyst` and `publisher` on Sonnet. The agents that write or judge
+your words (`content-strategist`, `post-writer`, `longform-writer`,
+`visual-designer`, `compliance-reviewer`) use the model of your session. The
+session digest is capped, and details come from search only when needed.
+
+The report counts tokens, not money, and only sessions on this computer;
+scheduled routines in the cloud aren't counted.
 
 ## Commands
 
@@ -167,7 +225,8 @@ Memory is a record, never a permission: nothing in it approves a post.
 | `/setup [section]` | First-time setup, or redo one section |
 | `/weekly-cycle` | Run the stages that are due |
 | `/lw-status` | What waits on you, what runs next |
-| `/memory [search ... \| note ... \| show <ID>]` | Workflow memory |
+| `/memory [search ... \| note ... \| show <ID> \| usage]` | Workflow memory and token use |
+| `/grill [plan <monday> \| <ITEM-ID>]` | Hard questions before you approve |
 
 Every line you can type (approvals, revokes, gates and rule switches) is in
 the [README](../README.md#daily-use) and, for visuals, in

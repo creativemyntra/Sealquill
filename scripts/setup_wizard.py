@@ -82,6 +82,7 @@ import refs as refs_mod  # noqa: E402
 import brand_kit  # noqa: E402
 import design_import  # noqa: E402
 import design_learning  # noqa: E402
+import skill_learning  # noqa: E402
 import motion as motion_mod  # noqa: E402
 
 SECTIONS = ["profile", "connectors", "voice", "story", "names", "pillars", "workflow", "choices", "chrome",
@@ -903,6 +904,7 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
         add(False, "design references intact", str(exc))
     add(*design_import_check(root), warn=True)
     add(*design_learning_check(root), warn=True)
+    add(*skill_learning_check(root), warn=True)
     for ok, check, detail, *warn in images_rows(profile):
         add(ok, check, detail, warn=bool(warn and warn[0]))
     add(*motion_row(profile), warn=True)
@@ -966,6 +968,19 @@ def design_learning_check(root: pathlib.Path) -> tuple:
     if in_use:
         return (True, "learned design rules", f"{len(in_use)} in use (design_learning.py status)")
     return (True, "learned design rules", "none yet; they come from your notes on visuals and post results")
+
+
+def skill_learning_check(root: pathlib.Path) -> tuple:
+    """Doctor row for skill changes learned from the owner's feedback (read only)."""
+    items = skill_learning.proposals(root)
+    waiting = [p for p in items if p.get("status") == "proposed"]
+    in_use = [p for p in items if p.get("status") == "confirmed"]
+    if waiting:
+        ids = ", ".join(p["id"] for p in waiting[:3]) + (" and more" if len(waiting) > 3 else "")
+        return (False, "skill changes", f"waiting for the owner: approve skill-change {ids} (or revoke)")
+    if in_use:
+        return (True, "skill changes", f"{len(in_use)} in use (skill_learning.py status)")
+    return (True, "skill changes", "none yet; they come from your feedback on how a stage works")
 
 
 def brand_guide_check(root: pathlib.Path) -> tuple:

@@ -1,0 +1,21 @@
+{
+  "_note": "Question bank for /grill (scripts/grill_cli.py). Each question has an id, the stage it is for (plan or post) and a 'when' the script checks before asking it: always, no_sources (a claim without a link), no_own (no first-person example in the post), no_question (the post doesn't end on a question or a first step), long (the post is near the length limit), repeat (a recent item used the same pillar). max_questions caps one grilling. Edit the wording freely; keep it neutral and free of company or client names.",
+  "max_questions": 6,
+  "plan": [
+    {"id": "p-why-now", "when": "always", "q": "Why does the anchor topic matter to your readers this week, and not some other week?"},
+    {"id": "p-reader", "when": "always", "q": "Who exactly is the anchor post for, and what will they do differently after reading it?"},
+    {"id": "p-repeat", "when": "repeat", "q": "You covered this pillar recently. What is new in this angle, or should one slot change?"},
+    {"id": "p-proof", "when": "always", "q": "What did you see yourself that backs the anchor's main point?"},
+    {"id": "p-cut", "when": "always", "q": "If you could keep only one slot this week, which one, and why?"},
+    {"id": "p-risk", "when": "always", "q": "Which slot could be read as a company or client story, or as a promise you can't keep?"}
+  ],
+  "post": [
+    {"id": "q-one-idea", "when": "always", "q": "Say the one idea of this post in a single sentence. Does the first line say it?"},
+    {"id": "q-sceptic", "when": "always", "q": "What would a sceptical reader in your field say back, and does the post answer it?"},
+    {"id": "q-source", "when": "no_sources", "q": "Which source backs each claim that has no link yet? Anything without one will be cut."},
+    {"id": "q-own", "when": "no_own", "q": "Where have you seen this yourself? One real moment, with names and numbers left out, makes it yours."},
+    {"id": "q-close", "when": "no_question", "q": "What should the reader do or answer at the end? The post doesn't close on a question or a first step."},
+    {"id": "q-length", "when": "long", "q": "The post is near the length limit. Which line could go without losing the point?"},
+    {"id": "q-stand", "when": "always", "q": "Would you say this out loud to your manager or a client? If not, which line would you change?"}
+  ]
+}

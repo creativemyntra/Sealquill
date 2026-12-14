@@ -555,6 +555,11 @@ def cmd_review_pack(root, args) -> int:
         warns = [f for f in rep["findings"] if f["severity"] == "warn"]
         if warns:
             out += ["Warnings: " + "; ".join(f"{w['rule']} ({w['match']})" for w in warns), ""]
+        grilled = path.parent.parent / "grill" / f"{path.stem}.md"
+        n = grilled.read_text(encoding="utf-8").count("\nA: ") if grilled.is_file() else 0
+        out += [f"Grill: {n} answer(s) on file (weeks/{week}/grill/{path.stem}.md)." if n else
+                f"Grill: not grilled. Type `/grill {path.stem}` for hard questions before you approve "
+                "(optional).", ""]
     print("\n".join(out))
     return 0
 

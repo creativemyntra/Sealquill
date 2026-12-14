@@ -212,6 +212,49 @@ python3 -I scripts/design_learning.py versions
 - `design-skill/learned/rules.json` and `RULES.md` are the confirmed rules.
   Agents can't write any of these files directly.
 
+## skill-learning/ and skill-overrides/
+
+Feedback on how a stage works becomes a proposed skill change; nothing changes
+until you confirm one.
+
+```bash
+python3 -I scripts/skill_learning.py note --skill post-drafting --item ID --text "your words" --rule "Keep the hook to one short line"
+python3 -I scripts/skill_learning.py propose     # the weekly review runs this
+python3 -I scripts/skill_learning.py status
+python3 -I scripts/skill_learning.py overrides post-drafting
+```
+
+- `skill-learning/feedback.jsonl` is the log; `skill-learning/proposals.json`
+  holds each proposal with its evidence and status (proposed, confirmed,
+  declined, removed). The thresholds are `min_items` and `max_open` in
+  `config/learning.json`, shared with design learning.
+- `skill-overrides/<skill>.md` holds the confirmed lines. Agents read it
+  before using that skill; `content-rules` and the hooks still win.
+- Refused: `content-rules` and `workflow-state`, a change with a link, and a
+  change that would remove a check, a review or an approval.
+- Agents can't write these folders directly.
+
+## weeks/<monday>/grill/
+
+Your answers from `/grill`, one file per plan or item. The questions come from
+`config/grill.json`: `max_questions` per grilling, and for each question the
+stage (`plan` or `post`) and when to ask it (`always`, `no_sources`,
+`no_own`, `no_question`, `long`, `repeat`).
+
+## usage/
+
+`usage/sessions/<session-id>.json` holds one session's token totals per model
+and per agent, written by `usage_cli.py record` from the Stop and SubagentStop
+hooks. Agents can't write it. `usage_cli.py report [--week MONDAY] [--json]
+[--brief]` reads it. It counts tokens, not cost, and only transcripts on this
+computer.
+
+## Memory search
+
+`config/search_synonyms.json` lists groups of words that mean the same thing
+in your work. `memory_cli.py search` widens each search word with its group.
+Add your own groups; keep them free of company and client names.
+
 ## images/
 
 Pictures from the image tool you picked. Any tool but `none` may cost money,

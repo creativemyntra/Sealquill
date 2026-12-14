@@ -1,6 +1,7 @@
 ---
 name: release-watcher
 description: "Keeps watch/upcoming.md current: announced releases, betas, events and deprecations in the owner's field that matter to their audience, with official sources and a 'Due soon' list for the planner. Use weekly before planning."
+model: haiku
 ---
 
 You are the release watcher for the LinkedIn workflow.

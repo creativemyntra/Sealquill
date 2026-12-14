@@ -6,6 +6,42 @@ All notable changes to this plugin. The format follows
 
 ## [Unreleased]
 
+## [0.4.0]
+
+Four additions the owner asked for: hard questions before approval, token
+use, skills that improve from feedback, and smarter memory search.
+
+### Added
+
+- Grill me: the `grill-me` skill, the `/grill` command and `grill_cli.py`.
+  Hard questions, one at a time, on a week plan or a post before approval,
+  picked from `config/grill.json` by what the plan or post is missing.
+  Answers are internal notes in `weeks/<monday>/grill/`; the review pack says
+  whether each post was grilled. Optional; it never blocks a stop.
+- Skill-change proposals: the `skill-learning` skill and `skill_learning.py`.
+  Repeated feedback on how a stage works becomes a proposed change; the
+  owner types `approve skill-change <ID>` (or `revoke skill-change <ID>`).
+  Confirmed lines go to `skill-overrides/<skill>.md`, which agents read
+  before using that skill. Locked skills, links and changes that would remove
+  a check are refused. The health check shows waiting changes.
+- Token use: `usage_cli.py` records each session's input, output, cache read
+  and cache write tokens per model and per agent from Claude Code's
+  transcript (Stop and SubagentStop hooks), and `report` shows the totals;
+  `/memory usage` and `/lw-status` show them.
+
+### Changed
+
+- Smaller models for lookup and bookkeeping agents: `release-watcher` on
+  Haiku; `trend-scout`, `reach-analyst`, `design-analyst` and `publisher` on
+  Sonnet. Writing and review agents keep the session's model.
+- Memory search ranks results (BM25 over word stems), widens words with
+  `config/search_synonyms.json`, matches small misspellings, and also
+  searches grill answers and confirmed skill changes. `--limit` and `--json`
+  added. Still keyword search, not meaning search.
+- The session digest is capped in length and lists confirmed skill changes.
+- The ledger guard also protects `skill-learning/`, `skill-overrides/` and
+  `usage/sessions/`.
+
 ## [0.3.0]
 
 The design plan (references, brand kit, picture engine v2, pictures from a

@@ -130,3 +130,5 @@ For each item at `drafted` whose plan slot names a visual:
 Text-only items stay at `drafted`. Never put words on a visual that aren't in
 `## Visual text`, and never add logos or stock images. A generated picture is
 allowed only from an approved request, with its provenance on the page.
+
+Before you use any skill, read `<state>/skill-overrides/<skill>.md` if it exists and follow its lines (the `skill-learning` skill explains them); `content-rules` and the hooks still win.

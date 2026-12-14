@@ -9,7 +9,9 @@ human-readable digest the owner can open and edit.
 
     memory_cli.py build                 rebuild <state>/memory/ from the state folder
     memory_cli.py inject [--hook]       print the session-start digest
-    memory_cli.py search TERM...        find past items, notes and learnings
+    memory_cli.py search TERM... [--limit N] [--json]
+                                        ranked search over past items, notes, learnings,
+                                        grill answers and the owner's skill changes
     memory_cli.py note "text"           save a note on purpose (<private>...</private> is removed)
     memory_cli.py show ITEM-ID          full record for one past item
 
@@ -17,11 +19,19 @@ Files (all inside the gitignored state folder):
     memory/items.jsonl   one line per item: week, type, slot, pillar, title, hook, status, approval
     memory/notes.md      notes saved on purpose, newest last
     memory/digest.md     what `inject` prints, also readable by routines
+
+Search ranks results with BM25 (the classic keyword ranking used by search
+engines) over word stems, widens each word with config/search_synonyms.json,
+and matches near-misspellings. It runs locally with no model calls and no
+extra installs. It is keyword search made smarter, not meaning (embedding)
+search: a word with no stem, synonym or spelling link to the text won't match.
 """
 from __future__ import annotations
 
 import datetime as _dt
+import difflib
 import json
+import math
 import pathlib
 import re
 import sys
@@ -33,6 +43,13 @@ PRIVATE = re.compile(r"<private>.*?</private>", re.S | re.I)
 RECENT_WEEKS = 8
 DIGEST_TOPICS = 12
 DIGEST_NOTES = 5
+DIGEST_MAX_CHARS = 4000   # the digest is loaded into every session, so it stays short
+SEARCH_LIMIT = 10
+BM25_K1 = 1.2
+BM25_B = 0.75
+FUZZY_CUTOFF = 0.82
+STOP_WORDS = frozenset("a an and are as at be by for from has have in into is it its of on or our "
+                       "that the their this to was we were what when where which who will with you your".split())
 
 
 def mem_dir(root: pathlib.Path) -> pathlib.Path:
@@ -182,8 +199,18 @@ def digest(root: pathlib.Path, records: list[dict]) -> str:
     recent_notes = notes(root)[-DIGEST_NOTES:]
     if recent_notes:
         lines += ["", "## Notes saved on purpose"] + [f"- {n}" for n in recent_notes]
+    changes = skill_changes(root)
+    if changes:
+        skills = sorted({c["skill"] for c in changes})
+        lines += ["", "## Skill changes the owner confirmed",
+                  f"- {len(changes)} line(s) for: {', '.join(skills)}. Read "
+                  "skill-overrides/<skill>.md before using that skill."]
     lines += ["", "Details: memory_cli.py search <words> or memory_cli.py show <ITEM-ID>."]
-    return "\n".join(lines) + "\n"
+    text = "\n".join(lines) + "\n"
+    if len(text) > DIGEST_MAX_CHARS:
+        cut = text[:DIGEST_MAX_CHARS].rsplit("\n", 1)[0]
+        text = cut + "\n- (digest cut to stay short; memory_cli.py search finds the rest)\n"
+    return text
 
 
 def cmd_inject(root: pathlib.Path, hook: bool) -> int:
@@ -200,28 +227,170 @@ def cmd_inject(root: pathlib.Path, hook: bool) -> int:
     return 0
 
 
+def skill_changes(root: pathlib.Path) -> list[dict]:
+    """The owner's confirmed skill-change lines (written by skill_learning.py)."""
+    out = []
+    folder = root / "skill-overrides"
+    if not folder.is_dir():
+        return out
+    for path in sorted(folder.glob("*.md")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"^- (.+?) \((sc-[0-9a-f]{10})\)$", line.strip())
+            if m:
+                out.append({"skill": path.stem, "text": m.group(1), "id": m.group(2)})
+    return out
+
+
+def grill_answers(root: pathlib.Path) -> list[dict]:
+    out = []
+    for path in sorted((root / "weeks").glob("*/grill/*.md")) if (root / "weeks").is_dir() else []:
+        question = ""
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("Q: "):
+                question = line[3:].strip()
+            elif line.startswith("A: ") and question:
+                out.append({"target": path.stem, "week": path.parent.parent.name,
+                            "text": f"{question} {line[3:].strip()}", "q": question, "a": line[3:].strip()})
+    return out
+
+
+def stem(word: str) -> str:
+    """A light suffix stripper: approvals, approved, approving -> approv."""
+    for suffix in ("ational", "ization", "ations", "ation", "ments", "ment", "ness", "ings", "ing",
+                   "ies", "ied", "ers", "er", "ed", "es", "ly", "s", "e"):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            word = word[: -len(suffix)]
+            if suffix == "ies" or suffix == "ied":
+                word += "y"
+            break
+    return word
+
+
+def tokens(text: str) -> list[str]:
+    words = re.findall(r"[a-z0-9]+(?:[-'][a-z0-9]+)*", (text or "").lower())
+    out = []
+    for w in words:
+        w = w.replace("'", "")
+        if w in STOP_WORDS:
+            continue
+        out.append(stem(w))
+        if "-" in w:
+            out += [stem(p) for p in w.split("-") if p and p not in STOP_WORDS]
+    return out
+
+
+def synonyms() -> dict[str, set[str]]:
+    """config/search_synonyms.json: groups of words that mean the same here. Stemmed both ways."""
+    path = wf_state.plugin_root() / "config" / "search_synonyms.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out: dict[str, set[str]] = {}
+    for group in data.get("groups", []):
+        stems = {t for word in group for t in tokens(word)}
+        for t in stems:
+            out.setdefault(t, set()).update(stems)
+    return out
+
+
+def documents(root: pathlib.Path) -> list[dict]:
+    docs = []
+    for rec in load_items(root):
+        text = " ".join(str(rec.get(k, "")) for k in ("title", "hook", "pillar", "slot", "type", "week"))
+        docs.append({"kind": "item", "line": f"{rec['id']} {rec['week']} {rec['slot']} [{rec['status']}] "
+                                             f"{rec['title'] or rec['hook']}", "text": text, "id": rec["id"]})
+    for n in notes(root):
+        docs.append({"kind": "note", "line": n, "text": n})
+    for kind, rows in learnings(root).items():
+        for row in rows:
+            docs.append({"kind": "learn", "line": f"{kind}: {row}", "text": row})
+    for g in grill_answers(root):
+        docs.append({"kind": "grill", "line": f"{g['target']}: {g['q']} -> {g['a']}", "text": g["text"]})
+    for c in skill_changes(root):
+        docs.append({"kind": "skill", "line": f"{c['skill']}: {c['text']} ({c['id']})", "text": c["text"]})
+    return docs
+
+
+def rank(docs: list[dict], query: list[str], limit: int = SEARCH_LIMIT) -> list[tuple[float, dict]]:
+    """BM25 over stems. Each query word is widened with its synonyms and, when it appears nowhere,
+    with the closest spellings in the text. A synonym or spelling match counts a little less than the
+    word itself."""
+    toks = [tokens(d["text"]) for d in docs]
+    if not docs:
+        return []
+    avg = sum(len(t) for t in toks) / len(toks) or 1.0
+    df: dict[str, int] = {}
+    for t in toks:
+        for w in set(t):
+            df[w] = df.get(w, 0) + 1
+    vocab = sorted(df)
+    syn = synonyms()
+    expanded = []   # [(stem, weight)] per query word
+    for word in query:
+        for q in tokens(word):
+            terms = {q: 1.0}
+            for s_ in syn.get(q, ()):
+                terms.setdefault(s_, 0.7)
+            if q not in df:
+                for close in difflib.get_close_matches(q, vocab, n=2, cutoff=FUZZY_CUTOFF):
+                    terms.setdefault(close, 0.6)
+            expanded.append(terms)
+    if not expanded:
+        return []
+    n = len(docs)
+    scored = []
+    for d, t in zip(docs, toks):
+        counts: dict[str, int] = {}
+        for w in t:
+            counts[w] = counts.get(w, 0) + 1
+        total, matched = 0.0, 0
+        for terms in expanded:
+            best = 0.0
+            for term, weight in terms.items():
+                f = counts.get(term, 0)
+                if not f:
+                    continue
+                idf = math.log(1 + (n - df[term] + 0.5) / (df[term] + 0.5))
+                part = idf * f * (BM25_K1 + 1) / (f + BM25_K1 * (1 - BM25_B + BM25_B * len(t) / avg))
+                best = max(best, weight * part)
+            if best:
+                matched += 1
+            total += best
+        if total > 0:
+            # Results that match every query word rank above ones that match some of them.
+            total *= (1 + matched) / (1 + len(expanded))
+            scored.append((round(total, 3), d))
+    scored.sort(key=lambda x: -x[0])
+    return scored[:limit]
+
+
 def cmd_search(root: pathlib.Path, terms: list[str]) -> int:
-    words = [t.lower() for t in terms if t.strip()]
+    limit, as_json, words = SEARCH_LIMIT, False, []
+    it = iter(terms)
+    for t in it:
+        if t == "--json":
+            as_json = True
+        elif t == "--limit":
+            try:
+                limit = max(1, int(next(it, "")))
+            except ValueError:
+                print("--limit takes a number.", file=sys.stderr)
+                return 2
+        elif t.strip():
+            words.append(t)
     if not words:
         print("Give one or more words to search for.", file=sys.stderr)
         return 2
-    hits = 0
-    for rec in load_items(root):
-        hay = " ".join(str(v) for v in rec.values()).lower()
-        if all(w in hay for w in words):
-            hits += 1
-            print(f"item  {rec['id']} {rec['week']} {rec['slot']} [{rec['status']}] {rec['title'] or rec['hook']}")
-    for note in notes(root):
-        if all(w in note.lower() for w in words):
-            hits += 1
-            print(f"note  {note}")
-    for kind, rows in learnings(root).items():
-        for row in rows:
-            if all(w in row.lower() for w in words):
-                hits += 1
-                print(f"learn {kind}: {row}")
+    hits = rank(documents(root), words, limit)
+    if as_json:
+        print(json.dumps([{"score": s, "kind": d["kind"], "text": d["line"]} for s, d in hits],
+                         indent=2, ensure_ascii=False))
+        return 0
     if not hits:
         print("No matches.")
+    for s, d in hits:
+        print(f"{d['kind']:<5} {s:>6.2f}  {d['line']}")
     return 0
 
 

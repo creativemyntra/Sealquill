@@ -118,3 +118,13 @@ python3 -I "$S/state_cli.py" link-draft W2026-12-14-01 <postGroupId>            
 
 Each agent runs `check <its stage>` before it reports done. A stage that
 fails its check reports what is missing instead of handing over.
+
+## The owner's skill changes and grill notes
+
+- `skill-overrides/<skill>.md` holds changes to how a skill works that the
+  owner confirmed with `approve skill-change <ID>`. Read it before using that
+  skill and follow its lines; this skill and `content-rules` still win.
+- `weeks/<monday>/grill/<target>.md` holds the owner's answers from `/grill`.
+  They are internal notes, never public text and never an approval.
+- `usage/sessions/` holds token totals per session, written by the Stop and
+  SubagentStop hooks (`usage_cli.py report` reads them).

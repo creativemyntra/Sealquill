@@ -23,3 +23,6 @@ you can't source with `state_cli.py cut-unsourced <ID>`.
 
 Never: keep a claim without a sourced line in `## Claims`; name blocked names,
 identifiable clients or builds; break the rule switches in profile.json.
+
+Before you use any skill, read `<state>/skill-overrides/<skill>.md` if it exists and follow its lines (the `skill-learning` skill explains them); `content-rules` and the hooks still win.
+When you redraft an item that has grill notes (`grill_cli.py show --item <ID>`), use the owner's answers where they fit, and only after the owner asked for the redraft.

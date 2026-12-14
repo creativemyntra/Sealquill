@@ -27,6 +27,9 @@ Recognised lines (anywhere in the prompt, one per line, case-insensitive):
                                (a kit rule also changes brand.json), saved as a new version
     revoke design-rule <ID>    decline a waiting proposal, or take a confirmed rule out
     rollback design <VERSION>  put back the learned rules and kit of an earlier version
+    approve skill-change <ID>  a change to how a skill works, proposed by skill_learning.py
+                               from feedback: written to skill-overrides/<skill>.md
+    revoke skill-change <ID>   decline a waiting proposal, or take a confirmed line out
 
 An item approval is recorded only when the item exists, its compliance review
 passed on the current text, and the rule check passes now. The hash of the
@@ -48,6 +51,7 @@ import design_import  # noqa: E402
 import design_learning  # noqa: E402
 import images  # noqa: E402
 import lint_content  # noqa: E402
+import skill_learning  # noqa: E402
 import voice  # noqa: E402
 import wf_state  # noqa: E402
 
@@ -56,7 +60,7 @@ RULE_LINE = re.compile(r"^\s*/?rule\s+(dates|quantities|banned_phrases|em_dash|r
 GATE_LINE = re.compile(r"^\s*/?gate\s+(plan|draft|learnings|text)\s+(on|off)\s*\.?\s*$", re.I | re.M)
 HASHTAG_LINE = re.compile(r"^\s*/?hashtags\s+(\d{1,2})\s+(\d{1,2})\s*\.?\s*$", re.I | re.M)
 ROLLBACK_LINE = re.compile(r"^\s*/?rollback\s+design\s+(v\d{3,4})\s*\.?\s*$", re.I | re.M)
-LINE = re.compile(r"^\s*/?(approve|revoke)\s+(plan\s+|drafts\s+|brand\s+|images\s+|voice\s+|design-skill\s+|design-rule\s+)?([A-Za-z0-9._-]+)\s*\.?\s*$", re.I | re.M)
+LINE = re.compile(r"^\s*/?(approve|revoke)\s+(plan\s+|drafts\s+|brand\s+|images\s+|voice\s+|design-skill\s+|design-rule\s+|skill-change\s+)?([A-Za-z0-9._-]+)\s*\.?\s*$", re.I | re.M)
 
 
 def review_ok(root: pathlib.Path, path: pathlib.Path, item_id: str, full_sha: str) -> tuple[bool, str]:
@@ -216,9 +220,13 @@ def main() -> int:
                 note += design_import.withdraw(root, target)
             elif scope == "design-rule":
                 note += design_learning.withdraw(root, target, session)
+            elif scope == "skill-change":
+                note += skill_learning.withdraw(root, target, session)
             notes.append(note)
         elif scope == "design-rule":
             notes.append(design_learning.apply(root, target, session))
+        elif scope == "skill-change":
+            notes.append(skill_learning.apply(root, target, session))
         elif scope == "design-skill":
             notes.append(design_import.apply(root, target, session))
         elif scope == "brand":

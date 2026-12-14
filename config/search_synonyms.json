@@ -1,0 +1,19 @@
+{
+  "_note": "Groups of words that mean the same thing in this workflow. memory_cli.py search widens each search word with the other words in its group (matched by stem, so 'approve' also covers 'approval' and 'approved'). Add your own groups; keep them neutral and free of company or client names.",
+  "groups": [
+    ["ai", "genai", "llm", "model", "agent", "agentic", "copilot"],
+    ["approve", "approval", "signoff", "sign-off", "sign", "gate"],
+    ["automate", "automation", "workflow", "pipeline", "routine"],
+    ["risk", "raid", "issue", "blocker", "dependency"],
+    ["review", "audit", "check", "verify", "validation"],
+    ["post", "draft", "carousel", "poll", "article"],
+    ["result", "performance", "reach", "reaction", "engagement"],
+    ["plan", "planning", "roadmap", "schedule"],
+    ["team", "people", "colleague", "stakeholder"],
+    ["skill", "playbook", "template", "prompt"],
+    ["meeting", "standup", "retro", "sync"],
+    ["requirement", "spec", "acceptance", "story"],
+    ["memory", "context", "history", "notes"],
+    ["token", "cost", "usage", "spend"]
+  ]
+}

@@ -1,6 +1,6 @@
 # LinkedIn content workflow: design
 
-Author: Amar Singh. Version 0.3.0.
+Author: Amar Singh. Version 0.4.0.
 
 ## Why this exists
 
@@ -80,14 +80,15 @@ metaphor image, explainer, carousel, ebook designer) ship inside this plugin.
 
 | Event | Script | What it enforces |
 | --- | --- | --- |
-| UserPromptSubmit | `record_approval.py` | Records an approval only from the owner's own typed line (`approve <ID>`, `approve plan <monday>`, `approve brand <ID>`, `approve images <REQ-ID>`, `approve voice <REQ-ID>`, `approve design-skill <ID>`, `approve design-rule <ID>`, `revoke ...`, `rollback design <VERSION>`), and settings changes only from typed `rule`, `gate` and `hashtags` lines. An item approval needs a passing review of the current text and a clean rule check; the text hash is stored. |
+| UserPromptSubmit | `record_approval.py` | Records an approval only from the owner's own typed line (`approve <ID>`, `approve plan <monday>`, `approve brand <ID>`, `approve images <REQ-ID>`, `approve voice <REQ-ID>`, `approve design-skill <ID>`, `approve design-rule <ID>`, `approve skill-change <ID>`, `revoke ...`, `rollback design <VERSION>`), and settings changes only from typed `rule`, `gate` and `hashtags` lines. An item approval needs a passing review of the current text and a clean rule check; the text hash is stored. |
 | PreToolUse (Publora, LinkedIn tools, Bash) | `guard_publish.py` | Scheduling, publishing, comments and reshares pass only when the exact text and first comment match an active approval. Plain drafts pass if the rule check is clean. Every other write (reactions, deletes, company tools) is blocked. Shell posting scripts and direct API calls are blocked. Fails closed, including when the denylist is missing. |
-| PreToolUse (Write, Edit, Bash) | `guard_ledger.py` | Agents can't write the approval ledger, `profile.json`, the results review's state (`reach/`), the design learning (`design-learning/`, `design-skill/`) or any file inside the installed plugin, and can only append names to the denylist. Running the plugin's own scripts is allowed. |
+| PreToolUse (Write, Edit, Bash) | `guard_ledger.py` | Agents can't write the approval ledger, `profile.json`, the results review's state (`reach/`), the design learning (`design-learning/`, `design-skill/`), the skill learning (`skill-learning/`, `skill-overrides/`), the token record (`usage/sessions/`) or any file inside the installed plugin, and can only append names to the denylist. Running the plugin's own scripts is allowed. |
 | PreToolUse (Claude in Chrome) | `guard_chrome.py` | Only while a Chrome results review is open: pages opened must be the owner's own analytics, activity list or posts on linkedin.com, within the review's page-load cap; sign-in pages, typing, forms, scripts and uploads are blocked. Outside a review it does nothing. |
 | PreToolUse (image and voice generate tools, Bash) | `guard_images.py` | A connector's generate-image tool runs only if it is the image tool picked at setup and an owner-approved picture request (`approve images <REQ-ID>`) has a picture left; each call is counted, then goes to the normal permission prompt. Never in scheduled runs. Direct calls to image endpoints from the shell are blocked; the plugin's `images.py` checks the approval itself. Connector voice tools and direct calls to speech APIs are blocked too; the plugin's `voice.py` runs a paid voice only on an approved request. Fails closed. |
 | PostToolUse (Write, Edit) | `lint_hook.py` | Every item an agent writes is rule-checked; errors go back to the agent. Drafting before Gate A is flagged. Editing an approved item voids the approval and resets it to `drafted`. |
 | SessionStart | `state_cli.py summary`, `memory_cli.py inject` | Shows what waits at each gate and loads the workflow memory digest. |
-| Stop | `memory_cli.py build` | Rebuilds the memory index and digest from the state folder. |
+| Stop | `memory_cli.py build`, `usage_cli.py record` | Rebuilds the memory index and digest from the state folder, and records the session's token use from its transcript. |
+| SubagentStop | `usage_cli.py record` | Records token use again when a subagent finishes, so each agent's share is counted. |
 
 ### The rule check
 
@@ -151,6 +152,38 @@ Chosen: plain files plus Claude Code hooks. Not chosen: a database, vector
 search or a background worker. The data is small (a few items a week), the
 files stay readable and editable by the owner, nothing needs installing, and
 routines that can't load hooks can still read `digest.md`.
+
+Search (0.4.0) ranks with BM25 over light word stems, widens each word with
+`config/search_synonyms.json`, and matches near-misspellings with Python's
+difflib. Chosen over embedding search because it needs no model download, no
+extra package and no network, and it explains itself. Its limit is stated in
+the docs: a word with no stem, synonym or spelling link to the text won't
+match.
+
+## Learning and grilling
+
+- Skill changes follow the design-learning pattern: feedback is logged,
+  repeated feedback becomes a proposal with its evidence, and only the
+  owner's typed `approve skill-change <ID>` puts it into use. The plugin's
+  skill files never change; confirmed lines sit in `skill-overrides/` in the
+  state folder, so an update of the plugin keeps them and the owner can read
+  every one. The locked skills and anything that would remove a check are
+  refused in code, not only in instructions.
+- Grill me asks questions and keeps answers; it never edits a post and never
+  approves. The questions come from a file the owner can edit, ordered so the
+  ones pointing at a real gap come first.
+
+## Token use
+
+- Agents that look things up or keep records run on smaller models
+  (`model:` in their front matter); the writers and the reviewer keep the
+  session's model, because they shape the owner's words.
+- The session digest has a length cap, and detail comes from search on
+  demand.
+- `usage_cli.py` reads the usage block Claude Code writes on every assistant
+  message, counts each message once, and splits totals by model and agent.
+  It reports tokens, not money: prices change and differ by plan, and a wrong
+  figure would mislead.
 
 ## Routines and the chat
 

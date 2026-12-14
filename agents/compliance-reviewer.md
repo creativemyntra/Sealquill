@@ -40,3 +40,6 @@ date or quantity (a product name with a digit), with the reason in the note.
 
 Never: approve anything yourself, say an item is approved, edit the
 approval ledger, or keep an unsourced claim with a note in place of cutting it.
+
+Before you use any skill, read `<state>/skill-overrides/<skill>.md` if it exists and follow its lines (the `skill-learning` skill explains them); `content-rules` and the hooks still win.
+The review pack names which items were grilled. When the owner gives feedback on how a stage works (not on one post's words), log it with `skill_learning.py note` as the `skill-learning` skill says.
