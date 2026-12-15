@@ -169,8 +169,13 @@ class WorkflowTest(unittest.TestCase):
     def test_shipped_plugin_has_no_personal_or_pm_defaults(self):
         # R1: nothing owner-specific ships in the plugin (author credit aside). The bundled open-licence
         # fonts are neutral presets' fonts, so their names are allowed; the owner's own identity is not.
+        # Owner-specific names are not written here: a maintainer can list extra words, one per line, in
+        # the git-ignored tests/private-names.txt, and the test checks those too.
+        extra = PLUGIN / "tests" / "private-names.txt"
+        words = [w.strip() for w in extra.read_text(encoding="utf-8").splitlines()
+                 if w.strip()] if extra.exists() else []
         banned = re.compile(r"project manager|\bPMs?\b|ai-for-pm|pm-automation|delivery leader|signed off"
-                            r"|vermilion|amar nath|\bkeel\b|reelforge|percy reads", re.I)
+                            + "".join("|" + re.escape(w) for w in words), re.I)
         hits = []
         for path in PLUGIN.rglob("*"):
             if (not path.is_file() or "tests" in path.parts or path.name == "CHANGELOG.md"
