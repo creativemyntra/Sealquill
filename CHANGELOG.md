@@ -6,8 +6,9 @@ All notable changes to this plugin. The format follows
 
 ## [0.7.1]
 
-Go-live checks: the plugin is ready to submit to the Claude plugin directory
-and to install from a zip in the Claude apps.
+Go-live checks: the plugin installs from its GitHub marketplace and from a zip
+in the Claude apps. The Claude plugin directory is on hold (see
+`docs/SUBMISSION.md`).
 
 ### Added
 
@@ -17,8 +18,9 @@ and to install from a zip in the Claude apps.
   script call against the script's own commands, and one version number
   across the manifest, marketplace, README, guide and changelog.
 - `plugin.json`: `icon`, `documentationUrl`, `supportUrl` and `network.hosts`.
-- `docs/SUBMISSION.md`: submission steps, private-repository requirements and
-  draft data-handling answers.
+- `docs/SUBMISSION.md`: how Sealquill ships through GitHub, why the Claude
+  plugin directory is on hold (it accepts hooks, scripts and fonts only from
+  Verified organizations), and what a future submission would need.
 - Setup warns in one line before the owner turns on the scraper, Publora or
   Chrome review.
 
