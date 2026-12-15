@@ -1,7 +1,7 @@
 """Tests for grill me, token use, skill-change proposals and ranked memory search.
 
 Run from the repo root:
-    python3 -m unittest discover -s linkedin-content-workflow/tests -v
+    python3 -m unittest discover -s tests -v
 
 Same approach as test_workflow.py: a temporary state folder, sample text
 written for the tests, hooks run as subprocesses with Claude Code's JSON.

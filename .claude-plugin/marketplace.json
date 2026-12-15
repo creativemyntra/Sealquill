@@ -1,0 +1,37 @@
+{
+  "name": "creativemyntra-linkedin",
+  "owner": {
+    "name": "Amar Singh",
+    "url": "https://github.com/creativemyntra"
+  },
+  "metadata": {
+    "description": "LinkedIn Content Workflow by Amar Singh: one Claude Code plugin that researches, plans, writes, designs and reviews your LinkedIn posts, with your typed approval before anything goes live.",
+    "version": "0.5.1"
+  },
+  "plugins": [
+    {
+      "name": "linkedin-content-workflow",
+      "source": "./",
+      "description": "A LinkedIn content workflow for any professional: research, planning, writing in your voice, a humanizer, branded visuals and video, comment and reply drafting, a /setup wizard, workflow memory, and hooks that enforce your rules and your typed approval before anything is scheduled.",
+      "version": "0.5.1",
+      "author": {
+        "name": "Amar Singh",
+        "url": "https://github.com/creativemyntra"
+      },
+      "homepage": "https://github.com/creativemyntra/linkedin-content-workflow",
+      "repository": "https://github.com/creativemyntra/linkedin-content-workflow",
+      "license": "MIT",
+      "keywords": [
+        "linkedin",
+        "content-workflow",
+        "agents",
+        "hooks",
+        "approval-gate",
+        "personal-branding",
+        "content-planning",
+        "humanizer"
+      ],
+      "category": "productivity"
+    }
+  ]
+}
