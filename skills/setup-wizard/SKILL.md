@@ -53,6 +53,16 @@ each one adds and what works without it:
   impressions) for the results review if they choose it.
   Without it, the owner pastes posts or numbers in.
 
+Before they choose, give each warning in one line, then record only what they
+pick. Both stay off unless they turn them on:
+
+- Apify: a service that may charge per run. LinkedIn's terms restrict
+  automated collection of data from its site, so a scraper may breach them
+  and can put the LinkedIn account at risk. The choice and the risk are the owner's.
+- Publora: a third-party service that gets posting access to their LinkedIn
+  account through its own connection. The approval gate still decides what it
+  may schedule.
+
 ```bash
 python3 -I "$W" connectors --scheduler publora|none --scraper apify|none
 ```
@@ -194,6 +204,10 @@ their signed-in browser with Claude in Chrome.
 ```bash
 python3 -I "$W" chrome --result ready --analytics chrome
 ```
+
+Before they pick `chrome`, warn in one line: LinkedIn limits automated access
+to its site, so even reading their own analytics this way carries a small
+risk to the account; `paste` carries none.
 
 Chrome only ever reads the owner's own analytics, started by the owner, at a
 low volume, and never from a scheduled run. Chrome must be open when the

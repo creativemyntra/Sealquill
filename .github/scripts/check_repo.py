@@ -5,6 +5,12 @@
 2. Every skill, agent and command file has front matter with a name or
    description, and every skill's name matches its folder.
 3. Every relative link in a Markdown file points at a file that exists.
+4. The plugin folder meets the Claude plugin directory's file rules
+   (README length, licence, file count and sizes, file types and names).
+5. Every `script.py subcommand` that a command, skill or agent tells Claude
+   to run names a script and a subcommand that exist.
+6. The version is the same in plugin.json, marketplace.json, the README,
+   the guide and the newest CHANGELOG entry.
 
 Run from the repository root: python3 .github/scripts/check_repo.py
 Exits 1 and lists every problem when a check fails.
@@ -107,12 +113,113 @@ def check_links(files) -> list[str]:
     return problems
 
 
+IMAGE_OR_FONT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ttf", ".otf", ".woff", ".woff2"}
+NOT_SHIPPED = re.compile(r"^(\.github/|tests/|\.gitignore$|\.gitattributes$)")
+WINDOWS_NAMES = {"con", "prn", "aux", "nul"} | {f"com{i}" for i in range(1, 10)} | {f"lpt{i}" for i in range(1, 10)}
+
+
+def readme_words(text: str) -> int:
+    text = re.sub(r"```.*?```", " ", text, flags=re.S)
+    return len(re.findall(r"[A-Za-z0-9][A-Za-z0-9'-]*", text))
+
+
+def check_directory_rules(files) -> list[str]:
+    """The developer portal's file checks (claude.com/docs/plugins/pre-submission-checklist)."""
+    problems = []
+    readme = PLUGIN / "README.md"
+    if not readme.exists() or readme_words(readme.read_text(encoding="utf-8")) < 40:
+        problems.append("README.md: missing or under 40 words outside code blocks (blocks submission)")
+    if not (PLUGIN / "LICENSE").exists():
+        problems.append("LICENSE: missing (blocks submission)")
+    shipped = [f for f in files if not NOT_SHIPPED.search(f.relative_to(PLUGIN).as_posix())]
+    if len(shipped) > 512:
+        problems.append(f"{len(shipped)} files ship in the plugin; over 512 holds it for a reviewer")
+    seen = {}
+    for f in files:
+        rel = f.relative_to(PLUGIN).as_posix()
+        size = f.stat().st_size
+        if size > 5 * 1024 * 1024:
+            problems.append(f"{rel}: over 5 MiB (validation stops)")
+        for part in rel.split("/"):
+            stem = part.split(".")[0].lower()
+            if ":" in part or part.endswith((".", " ")) or stem in WINDOWS_NAMES:
+                problems.append(f"{rel}: name not valid on Windows (validation stops)")
+            if part in {".DS_Store", "Thumbs.db", "desktop.ini", "__MACOSX"}:
+                problems.append(f"{rel}: system file (blocks submission)")
+        low = rel.lower()
+        if low in seen and seen[low] != rel:
+            problems.append(f"{rel}: differs from {seen[low]} only by capitals (validation stops)")
+        seen[low] = rel
+        if NOT_SHIPPED.search(rel):
+            continue
+        if f.suffix.lower() not in IMAGE_OR_FONT:
+            if size > 256 * 1024:
+                problems.append(f"{rel}: over 256 KiB (held for a reviewer)")
+            try:
+                f.read_bytes().decode("utf-8")
+            except UnicodeDecodeError:
+                problems.append(f"{rel}: binary file that isn't an image or font (held for a reviewer)")
+    if (PLUGIN / "bin").exists():
+        problems.append("bin/: a top-level bin folder stops claude.ai and Cowork from installing the plugin")
+    return problems
+
+
+SCRIPT_CALL = re.compile(r"([a-z_]+\.py)\s+([a-z][a-z-]*)")
+CODE = re.compile(r"```[a-z]*\n(.*?)```|`([^`\n]+)`", re.S)
+PROSE_WORDS = {"only"}  # words that follow a script name in a file tree, not subcommands
+
+
+def check_script_calls() -> list[str]:
+    scripts = {p.name: p for p in PLUGIN.glob("skills/*/scripts/*.py")}
+    docs = [*PLUGIN.glob("commands/*.md"), *PLUGIN.glob("agents/*.md"), *PLUGIN.glob("skills/**/*.md")]
+    helps: dict[str, str] = {}
+    problems = []
+    for md in sorted(docs):
+        text = md.read_text(encoding="utf-8")
+        for m in CODE.finditer(text):
+            for s, sub in SCRIPT_CALL.findall(m.group(1) or m.group(2)):
+                rel = md.relative_to(PLUGIN)
+                if s not in scripts:
+                    problems.append(f"{rel}: names {s}, which isn't in any skills/*/scripts folder")
+                    continue
+                if sub in PROSE_WORDS:
+                    continue
+                if s not in helps:
+                    r = subprocess.run([sys.executable, "-I", str(scripts[s]), "--help"], capture_output=True,
+                                       text=True, timeout=60, env={"LINKEDIN_STATE_DIR": "/nonexistent-state",
+                                                                   "PATH": "/usr/bin:/bin"})
+                    helps[s] = r.stdout + r.stderr
+                choices = re.search(r"\{([a-z0-9_,-]+)\}", helps[s])
+                if choices and sub not in choices.group(1).split(","):
+                    problems.append(f"{rel}: `{s} {sub}`, but {s} has no subcommand {sub}")
+    return sorted(set(problems))
+
+
+def check_versions() -> list[str]:
+    import json
+    found = {}
+    found["plugin.json"] = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())["version"]
+    market = json.loads((PLUGIN / ".claude-plugin/marketplace.json").read_text())
+    found["marketplace.json metadata"] = market.get("metadata", {}).get("version")
+    found["marketplace.json entry"] = market["plugins"][0].get("version")
+    for name, pattern in (("README.md", r"[Vv]ersion:?\s*\**\s*(\d+\.\d+\.\d+)"),
+                          ("docs/GUIDE.md", r"\(version (\d+\.\d+\.\d+)\)"),
+                          ("CHANGELOG.md", r"^## \[(\d+\.\d+\.\d+)\]")):
+        m = re.search(pattern, (PLUGIN / name).read_text(encoding="utf-8"), re.M)
+        found[name] = m.group(1) if m else None
+    want = found["plugin.json"]
+    return [f"{k}: version {v}, plugin.json says {want}" for k, v in found.items() if v != want]
+
+
 def main() -> int:
     files = [f for f in tracked_files() if f.exists()]
     checks = {
         "no credentials or private files": check_secrets(files),
         "skill, agent and command front matter": check_front_matter(),
         "relative Markdown links": check_links(files),
+        "plugin directory file rules": check_directory_rules(files),
+        "script calls in commands, skills and agents": check_script_calls(),
+        "one version everywhere": check_versions(),
     }
     failed = False
     for name, problems in checks.items():

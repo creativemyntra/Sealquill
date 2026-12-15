@@ -74,9 +74,17 @@ def zone(name: str):
         delta = dt.timedelta(hours=int(m.group(2)), minutes=int(m.group(3)))
         return dt.timezone(-delta if m.group(1) == "-" else delta)
     try:
-        from zoneinfo import ZoneInfo
+        from zoneinfo import ZoneInfo, available_timezones
         return ZoneInfo(name)
     except Exception as exc:  # unknown name, or no time zone data on this computer
+        try:
+            no_data = not available_timezones()
+        except Exception:
+            no_data = True
+        if no_data:  # Windows Python ships without the time zone database
+            raise ValueError(f"this computer's Python has no time zone data, so {name!r} can't be read. "
+                             "Install it once with `python3 -m pip install tzdata`, or use an offset "
+                             "like +05:30 instead") from exc
         raise ValueError(f"unknown time zone {name!r} (use a name like Asia/Kolkata, or an offset like +05:30)") \
             from exc
 

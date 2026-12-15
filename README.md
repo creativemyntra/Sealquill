@@ -1,28 +1,129 @@
 # Sealquill
 
-A Claude Code plugin that runs your LinkedIn posting as a weekly workflow:
-research, plan, write, design, check, and schedule only after you approve.
-One agent per stage, skills that hold the method, a setup wizard, a small
-memory across sessions, and hooks that enforce your rules and your typed
-approval. A prompt can't skip the approval, because the hooks check it.
+**Your LinkedIn week, researched, written and designed for you. Nothing goes out until you seal it.**
 
-Sealquill was called LinkedIn Content Workflow up to version 0.5.1. The name
-says what it does: a quill that writes, and a seal that nothing goes out
-without. Moving from the old name: [docs/INSTALL.md](docs/INSTALL.md#moving-from-linkedin-content-workflow).
+Sealquill is a Claude plugin that turns LinkedIn posting into a governed
+weekly workflow. It researches what matters in your field, plans the week,
+drafts posts in your voice, designs picture-led visuals in your brand, checks
+everything against your rules, and schedules a post only after you type your
+approval for that exact text. The approval is enforced by hooks, not by a
+prompt, so no instruction can skip it.
 
-Built for any professional who posts on LinkedIn. You choose your topics,
-audience, approval stops, publishing mode and look in `/setup`.
-
-- Author: Amar Singh ([github.com/creativemyntra](https://github.com/creativemyntra))
-- Version: 0.6.0 ([CHANGELOG](CHANGELOG.md))
-- Licence: MIT ([LICENSE](LICENSE)). Credits and third-party notices: [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)
+**Version:** 0.7.1 ([CHANGELOG](CHANGELOG.md)) ·
+**Licence:** MIT ([LICENSE](LICENSE)) ·
+**Author:** Amar Singh ([github.com/creativemyntra](https://github.com/creativemyntra)) ·
+**Support:** [GitHub Issues](https://github.com/creativemyntra/sealquill/issues)
 
 ![Sample visuals drawn by the plugin from neutral example posts, in four of its looks](docs/assets/gallery.png)
 
 *Sample visuals from the example specs that ship with the plugin, in the
 `clean`, `calm`, `bold` and `agent` looks. Your own visuals use your brand.*
 
-## What you get each week
+---
+
+## Contents
+
+- [Why Sealquill](#why-sealquill)
+- [Use cases](#use-cases)
+- [Quick start](#quick-start)
+- [How it works](#how-it-works)
+- [Install](#install)
+- [Set up once](#set-up-once)
+- [Daily use](#daily-use)
+- [What the hooks guarantee](#what-the-hooks-guarantee)
+- [Data and privacy: what Sealquill sends](#data-and-privacy-what-sealquill-sends)
+- [Where it runs](#where-it-runs)
+- [Where your files are kept](#where-your-files-are-kept)
+- [FAQ](#faq)
+- [Documentation](#documentation)
+- [Status and limits](#status-and-limits)
+- [Licence and credits](#licence-and-credits)
+
+## Why Sealquill
+
+Posting well on LinkedIn every week takes research, writing, design and
+review. Most AI tools speed up one of those and leave the judgment to luck.
+Sealquill runs all of them as one workflow, with stops where you decide.
+
+- **A full pipeline, not a prompt.** Ten agents, one per stage: look back,
+  watch, scan, plan, write, learn your style, design, review and publish.
+- **Your approval is a hard gate.** Hooks block scheduling, publishing,
+  comments and reshares unless you typed `approve <ITEM-ID>` for that exact
+  final text, first comment, visual and video. Any edit voids it.
+- **Your voice, your brand.** Setup learns your writing voice from your past
+  posts and a short interview, and builds a brand kit and a one-page brand
+  guide from your own references.
+- **Picture-led visuals, with motion.** Single-image posts, carousels as PDF
+  and slide video, short motion loops, and optional voiceover with a free
+  local voice.
+- **Your rules, checked three times.** Blocked names, AI-sounding phrasing
+  and unsourced claims are caught when a draft is saved, at review and before
+  publishing. Stricter rules (no dates, no quantities, no em dashes) are one
+  switch away.
+- **It learns, but only with your yes.** Results and feedback become proposed
+  learnings, design rules and skill changes. Nothing changes until you confirm.
+- **Free by default.** Research uses Claude's own web search. Scheduling
+  (Publora), deeper LinkedIn data (Apify), picture tools and paid voices are
+  optional and stay off until you choose them.
+
+## Use cases
+
+These are illustrations of how the plugin can be set up, not customer stories.
+
+1. **A data scientist building authority.** Sets three posts a week on
+   applied machine learning. The weekly plan arrives with sourced angles;
+   they approve it, review the drafts with their visuals, approve two and
+   ask for another opening line on the third.
+2. **A consultant who wants to stay visible without a ghostwriter.** Turns
+   the draft stop off and keeps the plan stop on, so the plan is the only
+   decision until the final review pack.
+3. **A founder sharing a product journey.** Puts company and customer names
+   on the blocked list, so a draft that mentions one fails the check before
+   review, and uses the upcoming-releases watch to plan launch posts.
+4. **A job seeker or career changer.** Uses `profile-review` and
+   `story-interview` to turn experience into a profile rewrite and a bank of
+   real stories, then posts by hand from ready-to-post packs.
+5. **A team lead running employee advocacy.** Uses `team-advocacy` to plan a
+   program where colleagues post in their own voices, each with their own
+   approval gate.
+6. **A professional on the move.** Drafts and reviews in chat in the Claude
+   mobile app, where Sealquill never schedules, and finishes scheduling later
+   in Claude Code or Cowork on a computer.
+
+## Quick start
+
+```text
+/plugin marketplace add creativemyntra/sealquill
+/plugin install sealquill@sealquill
+```
+
+Start a new session so the hooks load, then:
+
+```text
+/setup            # one section at a time, ends with a health check
+/weekly-cycle     # runs the stages that are due and stops at each stop
+/lw-status        # shows what waits on you
+```
+
+The repository is private for now, so the install lines work only for GitHub
+accounts with access until it is made public.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Look back<br/>reach-analyst] --> B[Scan and watch<br/>trend-scout, release-watcher]
+  B --> C[Plan<br/>content-strategist]
+  C -->|approve plan| D[Write<br/>post-writer, longform-writer]
+  D -->|approve drafts, optional| E[Design<br/>design-analyst, visual-designer]
+  E --> F[Review pack<br/>compliance-reviewer]
+  F -->|approve ITEM-ID, always on| G{Publish}
+  G -->|auto| H[Publora schedule]
+  G -->|manual| I[Ready-to-post pack]
+  H --> J[Calendar and post log]
+  I --> J
+  J --> A
+```
 
 | Stage | Agent | Result |
 | --- | --- | --- |
@@ -34,12 +135,12 @@ audience, approval stops, publishing mode and look in `/setup`.
 | Learn your style | `design-analyst` | Turns your design references into a style profile and a one-page brand guide you approve with `approve brand <ID>` |
 | Design | `visual-designer` | Draws picture-led visuals in your brand, checks several versions, shows the best, and adds a motion loop or a slide video (with voiceover if you turn it on) |
 | Review | `compliance-reviewer` | Checks rules, names and sources, builds the review pack, then stops for `approve <ITEM-ID>` |
-| Publish | `publisher` | Schedules approved posts in Publora, or hands you the final text and files to post yourself |
+| Publish | `publisher` | Schedules approved posts in Publora, or writes a dated ready-to-post pack for you to post or schedule in LinkedIn yourself |
 
-## Writing skills inside the plugin
+Every approved post lands in `calendar.md` by day and time, with its route
+(Publora, LinkedIn's own scheduler, or by hand) and its status.
 
-The agents use these skills, and you can ask for any of them directly ("draft
-a comment on this post", "review my profile").
+### Skills you can call directly
 
 | Skill | What it does |
 | --- | --- |
@@ -61,53 +162,49 @@ Formats: text post with an image, carousel (PDF and slide video), poll,
 article and ebook. Posts with one image and carousels with a slide video can
 go to Publora; polls, articles, ebooks and PDF carousels are handed to you.
 
-## What the hooks guarantee
-
-- Nothing is scheduled, published, commented on or reshared unless you
-  typed `approve <ITEM-ID>` for that exact text, first comment and the words
-  on its visual (and the video file, when there is one). Any edit afterwards voids the approval. This
-  stop can't be turned off.
-- Scheduled runs never schedule or publish anything.
-- Every draft is checked as soon as it's saved, again at review and again
-  before publishing: your blocked names and AI-signature phrasing always;
-  dates, quantities, em dashes and "AI replaces people" claims when you switch
-  those rules on. Every claim needs a source or is cut.
-- Agents can't write the approval ledger, your settings, your references or
-  the plugin's own files.
-- No picture is made by an image tool and no paid voice reads a video unless
-  you approved that request.
-- Your look changes only when you approve it: a brand guide, your own design
-  skill, or a design rule learned from your feedback.
-- The way a skill works changes only when you type `approve skill-change <ID>`.
-  The plugin's own skill files never change, and a change can add care but
-  can't remove a check, a review or an approval.
-- Each session's token use is recorded from Claude Code's own transcript, so
-  `/memory usage` shows what the work actually used.
-
 ## Install
 
-The repository is private for now, so these lines work only for GitHub
-accounts with access to it until it is made public.
+Pick one route. Full details, updates and troubleshooting:
+[docs/INSTALL.md](docs/INSTALL.md).
+
+### Claude Code (terminal or IDE)
+
+From the plugin's own marketplace:
 
 ```text
 /plugin marketplace add creativemyntra/sealquill
 /plugin install sealquill@sealquill
 ```
 
-Start a new session so the hooks load, then type `/setup`. Requirements,
-local installs, updates and troubleshooting: [docs/INSTALL.md](docs/INSTALL.md).
+Or from the author's marketplace:
 
-In the Claude desktop app, on the web or on mobile, add it under
-Customize > Plugins instead (no CLI or IDE needed). It works in Cowork and in
-chat; chat makes drafts only and never schedules. What runs where:
-[docs/SURFACES.md](docs/SURFACES.md).
+```text
+/plugin marketplace add creativemyntra/linkedin-automation
+/plugin install sealquill@creativemyntra
+```
+
+### Claude desktop, web and mobile apps
+
+No terminal or IDE needed. In the app, open **Customize > Plugins > Add**,
+then either add the marketplace `creativemyntra/sealquill`, or choose
+**Upload plugin** and pick the zip built by:
+
+```bash
+python3 .github/scripts/build_zip.py   # writes dist/sealquill-<version>.zip
+```
+
+The zip holds one top-level `sealquill/` folder with
+`.claude-plugin/plugin.json` inside, as the upload expects. Step-by-step app
+checks: [docs/APP-TEST.md](docs/APP-TEST.md).
 
 ### Requirements
 
-- Claude Code with plugin support (checked on 2.1.346).
-- Python 3.9 or later as `python3`. The workflow uses the standard library;
-  visuals need `python3 -m pip install cairosvg pillow` (and the Cairo
-  library on your system).
+- Claude Code with plugin support (checked on 2.1.347), or a Claude app with
+  plugins.
+- Python 3.9 or later, reachable as `python3`. The workflow uses only the
+  standard library. On Windows, check that `python3 --version` works in the
+  shell Claude Code uses; the hooks can't run without it.
+- Visuals: `python3 -m pip install cairosvg pillow` (and the Cairo library).
 - Optional: ffmpeg for motion loops and slide videos; the free Kokoro voice
   for voiceover (`/setup narration --install`, about 350 MB, off by default).
 - Optional connectors: Publora (scheduling), Apify (your posts and
@@ -132,6 +229,10 @@ chat; chat makes drafts only and never schedules. What runs where:
 | `images`, `motion`, `narration` | Picture tool, motion loops, voiceover |
 | `routines` | Which optional scheduled runs you want |
 | `health` | The health check |
+
+Choices that carry a risk (a scraper, reading LinkedIn pages in Chrome, a
+paid image or voice API) come with a one-line warning in setup and stay off
+until you pick them.
 
 ## Daily use
 
@@ -161,12 +262,75 @@ chat; chat makes drafts only and never schedules. What runs where:
 How each stage works: [docs/USAGE.md](docs/USAGE.md). Visuals, motion and
 voiceover: [docs/VISUALS.md](docs/VISUALS.md).
 
-## Where your posts, pictures and videos are kept
+## What the hooks guarantee
+
+- Nothing is scheduled, published, commented on or reshared unless you
+  typed `approve <ITEM-ID>` for that exact text, first comment and the words
+  on its visual (and the video file, when there is one). Any edit afterwards
+  voids the approval. This stop can't be turned off.
+- Scheduled runs never schedule or publish anything.
+- Every draft is checked as soon as it's saved, again at review and again
+  before publishing: your blocked names and AI-signature phrasing always;
+  dates, quantities, em dashes and "AI replaces people" claims when you switch
+  those rules on. Every claim needs a source or is cut.
+- Agents can't write the approval ledger, your settings, your references or
+  the plugin's own files.
+- No picture is made by an image tool and no paid voice reads a video unless
+  you approved that request.
+- Your look changes only when you approve it: a brand guide, your own design
+  skill, or a design rule learned from your feedback.
+- The way a skill works changes only when you type `approve skill-change <ID>`.
+  The plugin's own skill files never change, and a change can add care but
+  can't remove a check, a review or an approval.
+- Each session's token use is recorded from Claude Code's own transcript, so
+  `/memory usage` shows what the work actually used.
+
+Hooks run in Claude Code and in Cowork. Chat in the Claude apps doesn't run
+hooks or agents, so there Sealquill drafts and never schedules
+([docs/SURFACES.md](docs/SURFACES.md)).
+
+## Data and privacy: what Sealquill sends
+
+Sealquill has no server of its own and collects nothing. Its scripts reach
+the network only for the optional features below, and only after you turn
+them on.
+
+| What | Sent where | When |
+| --- | --- | --- |
+| Research queries | Claude's own web search | Every research run (no extra service) |
+| Post text, media and schedule time | Publora, through its connector | Only if you connect Publora and approve the post |
+| Requests for your public posts and engagement | Apify, through its connector | Only if you turn the scraper on in setup |
+| Nothing (your analytics are read on screen) | Your own Chrome, on linkedin.com | Only if you choose Chrome review and start it |
+| Picture prompts | The image API you name in setup (Canva and Figma optional) | Only for a request you approved with `approve images` |
+| Narration text | The speech API you name in setup | Only for a video you approved with `approve voice` |
+| A model download request | github.com and pypi.org (Kokoro voice files) | Only when you run `/setup narration --install` |
+
+- Keys for picture and voice APIs are read from an environment variable you
+  name. Sealquill never stores, logs or prints a key.
+- Your profile, voice, stories, blocked names, drafts, visuals, approvals and
+  memory stay in your local state folder.
+- Connectors are separate services with their own terms and pricing.
+  LinkedIn limits automated access to its site; setup warns you before you
+  turn on the scraper or Chrome review.
+
+## Where it runs
+
+| Place | Drafts and visuals | Hooks and approval gate | Scheduling |
+| --- | --- | --- | --- |
+| Claude Code (terminal, IDE) | Yes | Yes | Yes, after `approve <ITEM-ID>` |
+| Cowork in the desktop app | Yes | Yes | Yes, after `approve <ITEM-ID>` |
+| Chat on web, desktop or mobile | Yes (skills only) | No | Never |
+| Scheduled routines | Drafts only | Prompt rules only | Never |
+
+Details, including Cowork started from web or mobile:
+[docs/SURFACES.md](docs/SURFACES.md).
+
+## Where your files are kept
 
 Everything personal stays in one folder on your computer, `./linkedin-state`
 (or wherever `LINKEDIN_STATE_DIR` points). It is never meant to be
-committed: the repository's `.gitignore` excludes it, and the health check
-fails if it could be committed from your working folder.
+committed: the health check fails if it could be committed from your working
+folder.
 
 ```text
 linkedin-state/
@@ -187,10 +351,41 @@ linkedin-state/
 GitHub holds only the plugin. To back up your own posts, keep the state
 folder in a separate private repository or a synced folder.
 
+## FAQ
+
+**Can Sealquill post without me?**
+No. Publishing needs your typed `approve <ITEM-ID>` for the exact final
+content, and scheduled runs never publish.
+
+**Do I need Publora or Apify?**
+No. Without Publora you get dated ready-to-post packs to post by hand or in
+LinkedIn's own scheduler. Without Apify, research uses free web search, and
+results can be pasted in or read in Chrome.
+
+**Does it cost anything to run?**
+The plugin is free. Optional services (Publora, Apify, picture and speech
+APIs) have their own pricing, and Sealquill never spends on them without a
+request you approved.
+
+**Will it sound like me or like a bot?**
+Drafts start from your own voice profile and stories, and the `humanizer`
+check flags AI-sounding phrasing before review.
+
+**Can I use it in the Claude mobile app?**
+Yes, for drafting and reviewing in chat. Scheduling waits for Claude Code or
+Cowork, where the hooks run.
+
+**I used LinkedIn Content Workflow before. What changes?**
+Only the name and the install line. Your state folder carries over:
+[docs/INSTALL.md](docs/INSTALL.md#moving-from-linkedin-content-workflow).
+
+**Is it made by LinkedIn?**
+No. Sealquill isn't made by, endorsed by or connected with LinkedIn.
+
 ## Documentation
 
 - [GUIDE.md](docs/GUIDE.md): the full how-to guide for every place it runs (PC, desktop app, web, mobile)
-- [INSTALL.md](docs/INSTALL.md): requirements, install, update, uninstall, troubleshooting
+- [INSTALL.md](docs/INSTALL.md): requirements, install routes, update, uninstall, troubleshooting
 - [SURFACES.md](docs/SURFACES.md): what works in Claude Code, Cowork and chat on web, desktop and mobile
 - [APP-TEST.md](docs/APP-TEST.md): installing and testing in the Claude apps
 - [USAGE.md](docs/USAGE.md): the weekly loop, stops, rule check and publishing
@@ -198,13 +393,15 @@ folder in a separate private repository or a synced folder.
 - [CONFIGURATION.md](docs/CONFIGURATION.md): every setting, file and environment variable
 - [ROUTINES.md](docs/ROUTINES.md): optional scheduled runs
 - [DESIGN.md](docs/DESIGN.md): architecture and design choices
+- [SUBMISSION.md](docs/SUBMISSION.md): submitting to the Claude plugin directory
 - [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)
 
-## Tests
+### Tests
 
 ```bash
 python3 -m pip install pytest cairosvg pillow
 python3 -m pytest -q tests
+python3 .github/scripts/check_repo.py    # directory rules, script calls, versions
 ```
 
 The tests use sample text in a temporary folder, never real posts. One test
@@ -213,20 +410,19 @@ scheduler call. Picture tests skip when CairoSVG is missing.
 
 ## Status and limits
 
-- Checked: a clean install from the marketplace, the plugin validator, the
-  full test suite, and the health check on a fresh state folder.
+- Checked: install from both marketplaces in Claude Code, the zip format, the
+  plugin validator, the directory file rules, the full test suite, and the
+  health check on a fresh state folder.
 - Not yet run live: a full agent cycle on a real week, a real Publora
-  schedule, and the Chrome analytics review. These need the owner's accounts.
-- Hooks run in Claude Code and in Cowork on your computer. Chat on
-  claude.ai loads the skills but no hooks or agents, so it makes drafts and
-  never schedules; Cowork started from web or mobile is not confirmed to run
-  hooks, so scheduling there waits on the guard check
-  ([SURFACES.md](docs/SURFACES.md)). Scheduled routines rely on the prompts
-  in [ROUTINES.md](docs/ROUTINES.md).
-- Not yet tried by the author in the Claude desktop, web or mobile app; use
-  [APP-TEST.md](docs/APP-TEST.md).
+  schedule, the Chrome analytics review, and installs in the Claude desktop,
+  web and mobile apps ([APP-TEST.md](docs/APP-TEST.md)).
 - The rule check is lexical. It can't judge tone or whether a claim is true;
   the compliance reviewer and you still do that.
-- LinkedIn limits automated access to its site. The Chrome review reads only
-  your own analytics, only when you start it, and only a few pages.
-- This plugin isn't made by, endorsed by or connected with LinkedIn.
+
+## Licence and credits
+
+MIT, see [LICENSE](LICENSE). Sealquill's writing skills were rewritten from
+the MIT-licensed linkedin-skills project; its notice, the font licences (SIL
+Open Font License) and other credits are in
+[ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md). LinkedIn is a trademark of its
+owner; Sealquill isn't affiliated with it.

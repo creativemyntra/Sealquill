@@ -2,13 +2,16 @@
   "name": "sealquill",
   "displayName": "Sealquill",
   "description": "A LinkedIn content workflow for any professional: trend scout, release watcher, strategist, writers, design analyst, visual designer, compliance reviewer, publisher and reach analyst agents; writing skills for drafting, humanizing, planning, interviews, comments and replies; a /setup wizard, a small workflow memory, and hooks that enforce your content rules and your typed approval before anything goes live.",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "author": {
     "name": "Amar Singh",
     "url": "https://github.com/creativemyntra"
   },
   "homepage": "https://github.com/creativemyntra/sealquill",
   "repository": "https://github.com/creativemyntra/sealquill",
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/creativemyntra/sealquill/blob/master/docs/GUIDE.md",
+  "supportUrl": "https://github.com/creativemyntra/sealquill/issues",
   "license": "MIT",
   "keywords": [
     "linkedin",
@@ -19,5 +22,14 @@
     "personal-branding",
     "content-planning",
     "humanizer"
-  ]
+  ],
+  "network": {
+    "hosts": [
+      "github.com",
+      "objects.githubusercontent.com",
+      "release-assets.githubusercontent.com",
+      "pypi.org",
+      "files.pythonhosted.org"
+    ]
+  }
 }
