@@ -955,7 +955,7 @@ class WorkflowTest(unittest.TestCase):
         img = Image.open(out_dir / "h.png").convert("RGB")
         self.assertLess(sum(img.getpixel((4, 4))), 200)  # dark page
         # a one-line stamp too wide for its ring splits and stays readable
-        (self.root / "brand.json").write_text(json.dumps({"preset": "clean", "stamp": ["SIGNED OFF"]}),
+        (self.root / "brand.json").write_text(json.dumps({"preset": "clean", "stamp": ["READY TO SHIP"]}),
                                               encoding="utf-8")
         road = {"slug": "r", "pages": [{"layout": "metaphor", "kicker": "Review", "headline": "Every *draft*",
                                         "scene": {"type": "road", "steps": [["source", "Sources"], ["signoff", "Sign"]]},

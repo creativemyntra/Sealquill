@@ -23,6 +23,8 @@ in the Claude apps. The Claude plugin directory is on hold (see
   Verified organizations), and what a future submission would need.
 - Setup warns in one line before the owner turns on the scraper, Publora or
   Chrome review.
+- Issue templates, a pull request template, `CODE_OF_CONDUCT.md`, README
+  badges and `docs/assets/social-preview.png` for the repository page.
 
 ### Changed
 

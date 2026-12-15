@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest something Sealquill should do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The job you want done, in a sentence or two.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Approval rule
+      options:
+        - label: I understand Sealquill never publishes without the owner's typed approval of the final text, and requests that remove that won't be accepted.
+          required: true

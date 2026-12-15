@@ -1,5 +1,10 @@
 # Sealquill
 
+[![Verify plugin](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml/badge.svg)](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml)
+![Version 0.7.1](https://img.shields.io/badge/version-0.7.1-22D3EE)
+![Licence MIT](https://img.shields.io/badge/licence-MIT-22D3EE)
+![Claude plugin](https://img.shields.io/badge/Claude-plugin-0B1020)
+
 **Your LinkedIn week, researched, written and designed for you. Nothing goes out until you seal it.**
 
 Sealquill is a Claude plugin that turns LinkedIn posting into a governed
@@ -394,7 +399,7 @@ No. Sealquill isn't made by, endorsed by or connected with LinkedIn.
 - [ROUTINES.md](docs/ROUTINES.md): optional scheduled runs
 - [DESIGN.md](docs/DESIGN.md): architecture and design choices
 - [SUBMISSION.md](docs/SUBMISSION.md): how Sealquill ships (GitHub marketplace) and why the Claude plugin directory is on hold
-- [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)
+- [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)
 
 ### Tests
 
