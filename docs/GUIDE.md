@@ -2,7 +2,7 @@
 
 ## Overview
 
-Sealquill is a Claude plugin by Amar Singh (version 0.8.0). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
+Sealquill is a Claude plugin by Amar Singh (version 0.9.0). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
 
 It is built for any professional who posts on LinkedIn. Your topics, voice, brand and rules come from a setup wizard, not from the plugin, so nothing personal ships with it.
 
@@ -226,6 +226,24 @@ By default a week has three slots: an `anchor` post on the main trend, a `pillar
 | Poll | poll-builder | By hand (Publora does not take polls) |
 | Article | longform-writer | By hand |
 | Ebook | longform-writer and ebook-designer | By hand (PDF) |
+
+### Reach defaults
+
+New setups start with defaults aimed at reach. Your own settings always win.
+
+| Default | What it means | Change it |
+| --- | --- | --- |
+| Three posts a week | Two to five is the suggested range | `/setup workflow` |
+| Tue, Wed and Thu, afternoon (14:00) | The days and time new setups get when you give none | `/setup workflow` |
+| One story, one framework, one opinion post | The planner gives each post a kind and checks the mix | `/setup reach --mix story,framework,opinion` |
+| A poll at most once a month | Polls are posted by hand | `/setup reach --polls-per-month N` |
+| No links in the post body | A link in the post gets a warning; put it in the first comment | `/setup reach --links-in-body on` |
+| Two or three hashtags | Fewer or more gets a warning | Type `hashtags <min> <max>` |
+| Reply to early comments | The posting checklist reminds you to be around for the first hour or so | None needed |
+
+Before you see the plan, `reach_plan.py check <monday>` warns on too many posts, a missing kind, a week without the full mix, too many polls in a month and two posts on one day. The plan either fixes each warning or says why it stays.
+
+**Posting-time test (optional).** Setup offers it once. It alternates whole weeks between a morning and an afternoon time, four weeks by default, so every posting day is tried at both times. The weekly review compares the two once there are at least two logged posts at each time, and only proposes a change: you switch with `/setup workflow`. A few weeks of posts is a small sample, so read the result as a hint. Start or stop it yourself with `reach_plan.py time-test start` or `time-test stop`; scheduled runs can't.
 
 ### When chat has no agents
 

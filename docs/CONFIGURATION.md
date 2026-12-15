@@ -59,6 +59,8 @@ linkedin-state/
 | `narration.tool`, `voice`, `speed`, `captions` | `/setup narration` | `kokoro` (free, on your computer) or `api`; the voice name; speed 0.5 to 2.0; captions on the picture |
 | `narration.api.base_url`, `model`, `voice`, `key_env` | `/setup narration --tool api` | An OpenAI-compatible speech endpoint (https), the model, its voice and the NAME of the environment variable that holds the key. The key itself is never saved |
 | `narration.cost_note` | `/setup narration --cost-note` | What the paid voice charges, in your words; shown on every voice request |
+| `reach.mix`, `reach.polls_per_month`, `reach.links_in_body` | `/setup reach` | The weekly mix of kinds the planner checks, polls allowed a month, and whether a link in the post body is fine (off: it gets a warning) |
+| `reach.time_test` | `reach_plan.py time-test start\|stop` | The optional morning-versus-afternoon test: the two times, how many weeks, and the Monday it starts |
 | `routines` | `/setup routines` | Which scheduled runs you chose |
 | `rules.<group>` | you type `rule <group> on\|off` | `dates`, `quantities`, `banned_phrases`, `em_dash`, `replace_people` |
 | `rules.hashtags` | you type `hashtags <min> <max>` | Allowed hashtag range |

@@ -1,7 +1,7 @@
 # Sealquill
 
 [![Verify plugin](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml/badge.svg)](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml)
-![Version 0.8.0](https://img.shields.io/badge/version-0.8.0-22D3EE)
+![Version 0.9.0](https://img.shields.io/badge/version-0.9.0-22D3EE)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-22D3EE)
 ![Claude plugin](https://img.shields.io/badge/Claude-plugin-0B1020)
 
@@ -234,6 +234,13 @@ checks: [docs/APP-TEST.md](docs/APP-TEST.md).
 | `images`, `motion`, `narration` | Picture tool, motion loops, voiceover |
 | `routines` | Which optional scheduled runs you want |
 | `health` | The health check |
+
+New setups start with reach defaults: three posts a week on Tue, Wed and Thu
+in the afternoon, one story, one framework and one opinion post, a poll at
+most once a month, links in the first comment, and two or three hashtags. An
+optional four-week test compares a morning and an afternoon time and only
+proposes a change. Your own settings always win
+([guide](docs/GUIDE.md#reach-defaults)).
 
 Choices that carry a risk (a scraper, reading LinkedIn pages in Chrome, a
 paid image or voice API) come with a one-line warning in setup and stay off

@@ -43,6 +43,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import lint_content  # noqa: E402
+import reach_plan  # noqa: E402
 import wf_state  # noqa: E402
 
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -287,9 +288,11 @@ def assign_week(root: pathlib.Path, week: str) -> tuple[list[str], list[str]]:
     if not days or not times:
         return [], [p.stem for p in todo]
     taken = {str(m.get("at")) for _, m in items if m.get("at")}
+    # A running morning-versus-afternoon test sets one time for the whole week.
+    test_time = reach_plan.test_clock(profile, monday)
     slots = []
     for i, day in enumerate(days):
-        clock = times[min(i, len(times) - 1)] if len(times) > 1 else times[0]
+        clock = test_time or (times[min(i, len(times) - 1)] if len(times) > 1 else times[0])
         slots.append((monday + dt.timedelta(days=DAYS.index(day)), clock))
     slots.sort()
     assigned, left = [], []
@@ -368,7 +371,9 @@ CHECKLIST = {
               "To post later, tap the clock icon at the top, pick the date and time above, "
               "tap Next, then Schedule. To post now, tap Post."],
     "after": ["If there is a first comment, add first-comment.txt as the first comment right after it goes live "
-              "(LinkedIn's scheduler doesn't hold first comments)."],
+              "(LinkedIn's scheduler doesn't hold first comments).",
+              "Be around for the first hour or so to reply to early comments; ask Claude for reply drafts "
+              "if that helps."],
 }
 
 
