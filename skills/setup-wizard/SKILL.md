@@ -32,6 +32,44 @@ python3 -I "$W" status                                        # which sections a
 
 ## Sections
 
+### 0. mode and software
+
+Start here when `status` shows no mode. Offer the two modes in one short
+message, with Lite as the default the owner accepts with "yes":
+
+- **Lite** (default for new users): two posts a week, text posts with one
+  still card, final approval only, a ready-to-post pack for each post, results
+  pasted in. Works in any Claude app (phone, desktop, web) and needs only
+  Python, CairoSVG and Pillow.
+- **Full**: three to five posts a week, carousels, polls and articles,
+  plan, draft and final stops, motion loops and slide videos, Publora when
+  connected, design and skill-change proposals, optional routines. Best in
+  Claude Code or Cowork on the owner's own computer.
+
+```bash
+python3 -I "$W" mode lite        # or: mode full; no value shows both
+```
+
+The script prints any `gate ...` lines that match the mode. Setup never flips a
+gate: show the lines and let the owner type them. Final approval is on in both
+modes. The owner can switch later with `/setup mode full` or `/setup mode lite`;
+their voice, brand, names and rules stay as they are.
+
+Then check the software in one pass:
+
+```bash
+python3 -I "$W" install          # check only; prints a line to run for anything missing
+```
+
+- If CairoSVG and Pillow are missing, ask once: "Should I install CairoSVG and
+  Pillow? They go into a private Python inside your state folder (about 40 MB,
+  free), nothing system-wide." Only on the owner's yes, run
+  `python3 -I "$W" install --yes`. Never in a scheduled run (it refuses).
+- Cairo, ffmpeg and Python itself are system software. Show the owner the
+  exact line the check printed, let them run it, then run `install` again.
+  Don't run `sudo`, `brew` or `winget` yourself.
+- ffmpeg shows as OPTIONAL in Lite, which makes still cards only.
+
 ### 1. profile
 
 Ask for the name to show as owner, the LinkedIn profile URL (optional) and

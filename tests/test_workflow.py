@@ -1693,22 +1693,18 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("Gone.ttf", rows)
 
     def test_r16_missing_image_libraries_get_the_install_line(self):
-        import importlib.util
+        from unittest import mock
         sys.path.insert(0, str(SCRIPTS))
         os.environ["LINKEDIN_STATE_DIR"] = str(self.root)
         try:
             import setup_wizard
-            real = importlib.util.find_spec
-            setup_wizard.importlib.util.find_spec = lambda name, *a: None if name in ("cairosvg", "PIL") else real(name, *a)
-            try:
+            with mock.patch.object(setup_wizard.tools_env, "picture_python", return_value=None):
                 rows = setup_wizard.doctor(self.root)
-            finally:
-                setup_wizard.importlib.util.find_spec = real
         finally:
             os.environ.pop("LINKEDIN_STATE_DIR", None)
         row = next(r for r in rows if r[1] == "image libraries for visuals")
         self.assertEqual(row[0], "WARN")
-        self.assertIn("python3 -m pip install cairosvg pillow", row[2])
+        self.assertIn("/setup install", row[2])
 
 
     # ---------------------------------------------------------- R13 results review

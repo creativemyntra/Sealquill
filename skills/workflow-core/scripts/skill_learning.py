@@ -303,6 +303,9 @@ def main(argv=None) -> int:
               + ". It becomes a proposal when `propose` runs and the evidence is there.")
         return 0
     if args.cmd == "propose":
+        if not (wf_state.load_profile(root).get("learning") or {}).get("proposals", True):
+            print("Lite mode keeps your feedback notes but makes no proposals. `/setup mode full` turns them on.")
+            return 0
         result = propose(root)
         if not result["open"]:
             print("No skill changes to propose: not enough repeated feedback yet.")

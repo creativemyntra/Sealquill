@@ -865,4 +865,11 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    try:  # run on the state folder's private Python if this one lacks the picture libraries
+        import core_path  # noqa: E402
+        sys.path.insert(0, str(core_path.scripts_dir()))
+        import tools_env  # noqa: E402
+        tools_env.reexec_if_needed()
+    except ImportError:
+        pass
     sys.exit(main(sys.argv[1:]))

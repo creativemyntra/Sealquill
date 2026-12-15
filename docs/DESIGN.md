@@ -1,6 +1,6 @@
 # Sealquill: design
 
-Author: Amar Singh. Version 0.10.0. (Called LinkedIn Content Workflow up to 0.5.1.)
+Author: Amar Singh. Version 0.11.0. (Called LinkedIn Content Workflow up to 0.5.1.)
 
 ## Why this exists
 

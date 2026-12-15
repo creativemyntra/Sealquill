@@ -103,7 +103,7 @@ at the start of the next chat.
 
 `state_cli.py` (items, approvals, summary, guard-check), `setup_wizard.py`
 (setup and doctor), `lint_content.py` (content checks), `memory_cli.py`,
-`grill_cli.py`, `skill_learning.py`, `reach_cli.py`, `reach_plan.py`,
+`grill_cli.py`, `skill_learning.py`, `reach_cli.py`, `reach_plan.py`, `tools_env.py`,
 `publish_preflight.py`, `post_calendar.py`, `brand_kit.py`,
 `design_profile.py`, `design_import.py`, `design_learning.py`, `images.py`,
 `voice.py`, `tts_kokoro.py`, `usage_cli.py`, and the hook scripts

@@ -5,6 +5,10 @@ Every command writes only to the local state folder (LINKEDIN_STATE_DIR, else
 ./linkedin-state). Nothing here posts, schedules or commits anything.
 
     setup_wizard.py status                      which setup sections are done
+    setup_wizard.py mode [lite|full]            pick Lite (default for new users) or Full; no value shows both
+    setup_wizard.py install [--check | --yes]   check the software in one pass and print what to run;
+                                                --yes (after the owner's yes) installs CairoSVG and Pillow
+                                                into a private Python in <state>/tools/venv
     setup_wizard.py profile --owner NAME [--linkedin-url URL] [--timezone TZ]
     setup_wizard.py connectors --scheduler publora|none --scraper apify|none
     setup_wizard.py voice --posts N --source pasted|search|scraper
@@ -63,7 +67,6 @@ typing `rule <name> on|off`, `gate plan|learnings on|off` or
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import os
 import pathlib
@@ -86,8 +89,9 @@ import design_import  # noqa: E402
 import design_learning  # noqa: E402
 import skill_learning  # noqa: E402
 import motion as motion_mod  # noqa: E402
+import tools_env  # noqa: E402
 
-SECTIONS = ["profile", "connectors", "voice", "story", "names", "pillars", "workflow", "choices", "chrome",
+SECTIONS = ["mode", "profile", "connectors", "voice", "story", "names", "pillars", "workflow", "choices", "chrome",
             "refs", "brand", "images", "routines", "health"]
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 ROUTINES = {
@@ -153,6 +157,7 @@ def section_state(root: pathlib.Path) -> dict:
     profile = wf_state.load_profile(root)
     done = profile.get("setup", {})
     return {
+        "mode": profile.get("mode") in MODES,
         "profile": bool(profile["owner_name"]),
         "connectors": bool(profile["connectors"].get("scheduler") and profile["connectors"].get("scraper")),
         "voice": not voice_problem(root),
@@ -175,10 +180,132 @@ def cmd_status(root, _args) -> int:
     state = section_state(root)
     nxt = next((s for s in SECTIONS if not state[s]), None)
     print(f"Setup for {wf_state.owner_name(root)} in {root}")
+    mode = wf_state.load_profile(root).get("mode")
+    print(f"Mode: {mode.title()}" if mode in MODES else "Mode: not picked yet (Lite is the default: /setup mode lite)")
     for name in SECTIONS:
         print(f"  [{'x' if state[name] else ' '}] {name}")
     print(f"Next section: {nxt}" if nxt else "All sections done.")
     return 0
+
+
+MODES = {
+    "lite": {
+        "summary": "Lite: two posts a week, text posts with one still card, final approval only, a "
+                   "ready-to-post pack for each post, results pasted in. Works in any Claude app and needs "
+                   "only Python, CairoSVG and Pillow.",
+        "posts_per_week": 2, "stops": ["final"], "formats": ["post"], "motion": False, "narration": False,
+        "proposals": False, "routines": [],
+    },
+    "full": {
+        "summary": "Full: three to five posts a week, carousels, polls and articles too, plan, draft and final "
+                   "stops, motion loops and slide videos, Publora when connected, design and skill-change "
+                   "proposals, optional routines. Best in Claude Code or Cowork on your own computer.",
+        "posts_per_week": 3, "stops": ["plan", "draft", "final"], "formats": list(wf_state.FORMATS),
+        "motion": True, "narration": None, "proposals": True, "routines": None,
+    },
+}
+
+
+def cmd_mode(root, args) -> int:
+    ensure_state(root)
+    if not args.mode:
+        current = wf_state.load_profile(root).get("mode")
+        print("Mode: " + (current.title() if current in MODES else "not picked yet (Lite is the default)"))
+        for name, preset in MODES.items():
+            print(f"- {preset['summary']}")
+        print("Switch with `/setup mode lite` or `/setup mode full`. Your voice, brand, names and rules stay as "
+              "they are either way.")
+        return 0
+    preset = MODES[args.mode]
+    notes = []
+
+    def up(p):
+        old_mode = p.get("mode")
+        p["mode"] = args.mode
+        wf = p["workflow"]
+        if args.mode == "lite":
+            wf["posts_per_week"] = preset["posts_per_week"]
+        elif not 3 <= int(wf.get("posts_per_week") or 0) <= 5:
+            wf["posts_per_week"] = preset["posts_per_week"]
+        wf["requested_stops"] = list(preset["stops"])
+        p["formats"] = list(preset["formats"])
+        p.setdefault("learning", {})["proposals"] = preset["proposals"]
+        if args.mode == "lite":
+            wf["publish_channel"] = "manual"
+            p["research"] = {"depth": "free"}
+            p["images"] = {**(p.get("images") or {}), "tool": "none"}
+            if (p.get("analytics") or {}).get("source") != "paste":
+                p["analytics"] = {**(p.get("analytics") or {}), "source": "paste"}
+                notes.append("Results review: back to pasting your numbers.")
+            p["motion"] = {**(p.get("motion") or {}), "on": False}
+            p.setdefault("narration", {})["on"] = False
+            if p.get("routines"):
+                notes.append("Routines: turned off here. If you already set one up in your Claude app, "
+                             "pause or delete it there too.")
+            p["routines"] = []
+        else:
+            if p["connectors"].get("scheduler") == "publora":
+                wf["publish_channel"] = "publora"
+            elif not wf.get("publish_channel"):
+                wf["publish_channel"] = "manual"
+            p["motion"] = {**(p.get("motion") or {}), "on": wf_state.local_tools_ok()}
+            if not wf_state.local_tools_ok():
+                notes.append("Motion: stays off here, because ffmpeg runs only on your own computer. "
+                             "Turn it on there with `/setup motion --on`.")
+        if old_mode and old_mode != args.mode:
+            notes.insert(0, f"Switched from {old_mode.title()} to {args.mode.title()}.")
+        mark(p, "mode")
+    profile = save(root, up)
+    print(preset["summary"])
+    for line in notes:
+        print(line)
+    gates = profile["workflow"]["gates"]
+    stops = profile["workflow"]["requested_stops"]
+    to_type = [f"gate {g} {'on' if g in stops else 'off'}" for g in ("plan", "draft")
+               if bool(gates.get(g)) != (g in stops)]
+    if to_type:
+        print("Only you can change approval stops. To match this mode, type these lines yourself in the chat: "
+              + " / ".join(to_type))
+    print("Final approval stays on in both modes. Next: `/setup install` checks the software this mode needs.")
+    return 0
+
+
+def cmd_install(root, args) -> int:
+    ensure_state(root)
+    mode = wf_state.load_profile(root).get("mode") or "lite"
+    if args.yes:
+        if wf_state.scheduled_run():
+            print("Installing needs the owner's yes, so it never runs in a scheduled run.", file=sys.stderr)
+            return 3
+        if tools_env.picture_python(root):
+            print("CairoSVG and Pillow are already there; nothing to install.")
+        else:
+            ok, result = tools_env.install(root)
+            if not ok:
+                print(f"Install stopped: {result}", file=sys.stderr)
+                return 1
+            print(f"Installed CairoSVG and Pillow into {tools_env.venv_dir(root)}. The drawing scripts use it "
+                  "by themselves; hooks and the workflow stay on your normal Python.")
+            save(root, lambda p: p.setdefault("tools", {}).update({"python": result}))
+    rows = tools_env.check(root, mode)
+    print(f"Software check for {mode.title()} on {tools_env.platform_note()}:")
+    for level, name, detail, line in rows:
+        print(f"{level:8} {name}" + (f"  ({detail})" if detail else ""))
+        if line:
+            print(f"         run: {line}")
+    missing = [r for r in rows if r[0] == "MISSING"]
+    if not missing:
+        print("Everything this mode needs is here.")
+        save(root, lambda p: mark(p, "install"))
+        return 0
+    if any(r[1].startswith("CairoSVG") for r in missing) and not args.yes:
+        print("Should I install CairoSVG and Pillow? Say yes and I'll run `/setup install --yes`: it makes a "
+              "private Python inside your state folder and installs both there (about 40 MB, free), "
+              "nothing system-wide.")
+    if any(r[1].startswith(("Cairo library", "ffmpeg", "Python")) for r in missing):
+        print("The other lines are system software, so you run them yourself; then run `/setup install` again "
+              "and it checks once more.")
+    return 1
 
 
 def cmd_profile(root, args) -> int:
@@ -934,6 +1061,10 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
         add(False, "profile.json present and valid", str(exc))
     profile = wf_state.load_profile(root)
     state = section_state(root)
+    add(state["mode"], "mode picked", (profile.get("mode") or "").title() if state["mode"]
+        else "Lite is the default: /setup mode lite (or full)", warn=True)
+    fmts = [f for f in profile.get("formats") or [] if f in wf_state.FORMATS]
+    add(bool(fmts), "post formats set", ", ".join(fmts) if fmts else "no known format: run /setup mode", warn=True)
     add(state["profile"], "owner name set", profile["owner_name"])
     add((root / "denylist.txt").is_file(), "blocked-names list exists",
         "publishing stays blocked until it does")
@@ -967,10 +1098,10 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
         ("missing " + ", ".join(gone) + ": reinstall the plugin") if gone else "")
     renderer = VISUAL_ENGINE / "scripts" / "render.py"
     add(renderer.is_file(), "visual renderer present", str(renderer))
-    libs = [name for name in ("cairosvg", "PIL") if importlib.util.find_spec(name) is None]
-    add(not libs, "image libraries for visuals",
-        ("missing " + ", ".join("pillow" if n == "PIL" else n for n in libs) +
-         ": python3 -m pip install cairosvg pillow") if libs else "", warn=True)
+    pic_py = tools_env.picture_python(root)
+    add(bool(pic_py), "image libraries for visuals",
+        ("in the private Python in the state folder" if pic_py and pic_py != sys.executable else "")
+        if pic_py else "missing CairoSVG or Pillow: run /setup install", warn=True)
     bpath = brand_file(root)
     try:
         brand = brand_mod.load(bpath if bpath.is_file() else None)
@@ -1106,6 +1237,12 @@ def main(argv) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status")
+    mo_ = sub.add_parser("mode")
+    mo_.add_argument("mode", nargs="?", choices=list(MODES))
+    ins = sub.add_parser("install")
+    ig = ins.add_mutually_exclusive_group()
+    ig.add_argument("--check", action="store_true")
+    ig.add_argument("--yes", action="store_true")
     a = sub.add_parser("profile")
     a.add_argument("--owner", required=True)
     a.add_argument("--linkedin-url")
@@ -1208,7 +1345,7 @@ def main(argv) -> int:
     sub.add_parser("doctor")
     args = p.parse_args(argv)
     root = wf_state.state_dir()
-    handlers = {"status": cmd_status, "profile": cmd_profile, "connectors": cmd_connectors,
+    handlers = {"status": cmd_status, "mode": cmd_mode, "install": cmd_install, "profile": cmd_profile, "connectors": cmd_connectors,
                 "voice": cmd_voice, "story": cmd_check_file("story-bank.md"),
                 "names": cmd_names, "pillars": cmd_pillars, "phrases": cmd_phrases,
                 "workflow": cmd_workflow, "reach": cmd_reach, "choices": cmd_choices,

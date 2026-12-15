@@ -61,6 +61,7 @@ TRANSITIONS = {
 
 ITEM_TYPES = {"post", "poll", "article", "carousel", "ebook", "comment"}
 # What a post does for the weekly mix (profile reach.mix): set by the planner on new-item.
+FORMATS = ("post", "carousel", "poll", "article")
 POST_KINDS = ("story", "framework", "opinion", "other")
 # Types Publora cannot carry; the publisher hands these to the owner. A carousel with a
 # checked slide video (state_cli.py set-video) is the exception: the video can be scheduled.
@@ -188,6 +189,9 @@ def guards_alive(root: pathlib.Path) -> bool:
 
 
 PROFILE_DEFAULTS = {
+    # lite or full, picked with `/setup mode` (Lite is the default for new users).
+    # Empty until picked; existing profiles keep working as they were.
+    "mode": "",
     "owner_name": "",
     "linkedin_url": "",
     "timezone": "",
@@ -242,6 +246,10 @@ PROFILE_DEFAULTS = {
     "narration": {"on": False, "tool": "kokoro", "voice": "af_heart", "speed": 1.0, "lang": "en-us",
                   "captions": True, "python": "", "model_dir": "", "cost_note": "",
                   "api": {"base_url": "", "model": "", "voice": "", "key_env": "LINKEDIN_VOICE_API_KEY"}},
+    # Post formats the planner may use (Lite keeps to text posts with one still card).
+    "formats": ["post", "carousel", "poll", "article"],
+    # Design-rule and skill-change proposals from feedback (Lite keeps the notes only).
+    "learning": {"proposals": True},
     "routines": [],
     "setup": {},
     "rules": {

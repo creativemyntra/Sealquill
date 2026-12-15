@@ -4,6 +4,38 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.11.0]
+
+Lite and Full modes, a one-pass software check that can install the picture
+libraries into a private Python, and packs that work on a phone.
+
+### Added
+
+- `/setup mode lite|full`. Lite, the default for new users: two posts a
+  week, text posts with one still card, final approval only, ready-to-post
+  packs, pasted results, no proposals and no routines. Full: three to five
+  posts, every format, plan, draft and final stops, motion, Publora when
+  connected, proposals. Setup prints the `gate` lines to type and never flips
+  a gate; final approval stays on in both.
+- `/setup install`: checks Python, CairoSVG and Pillow, the Cairo library,
+  ffmpeg and the voice in one pass and prints the exact line for this
+  computer. On the owner's yes (`--yes`, refused in scheduled runs) it makes
+  `linkedin-state/tools/venv` and installs CairoSVG and Pillow there. The
+  drawing scripts re-run on it when the normal Python lacks them; hooks
+  never use it.
+- `post_calendar.py show <ID>` (approved text inline, files to attach) and
+  `post_calendar.py week-zip <monday>` (one zip of the week's packs and the
+  calendar).
+- Profile keys `mode`, `formats`, `learning.proposals` and `tools.python`;
+  doctor rows for the mode and formats; a `format` plan check.
+
+### Changed
+
+- The doctor's picture-library row accepts the private Python and points to
+  `/setup install` instead of a system-wide `pip install`.
+- Existing profiles are unchanged: no mode picked, every format allowed,
+  proposals on.
+
 ## [0.10.0]
 
 Risk controls: the scraper can't sign in to LinkedIn as the owner, LinkedIn

@@ -689,7 +689,14 @@ def cmd_collect(root, _args) -> int:
     return 0
 
 
+def proposals_on(root) -> bool:
+    return bool((wf_state.load_profile(root).get("learning") or {}).get("proposals", True))
+
+
 def cmd_propose(root, _args) -> int:
+    if not proposals_on(root):
+        print("Lite mode keeps your feedback notes but makes no proposals. `/setup mode full` turns them on.")
+        return 0
     result = propose(root)
     if not result["open"]:
         print("No design rules to propose: not enough repeated feedback or clear post results yet.")
