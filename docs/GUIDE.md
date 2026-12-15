@@ -62,19 +62,19 @@ This covers Claude Code in a terminal, in VS Code or JetBrains, and in the Code 
 ### Install steps
 
 1. Open the project folder you want to work in and start Claude Code there.
-2. Add the marketplace: `/plugin marketplace add creativemyntra/linkedin-automation`
+2. Add the marketplace: `/plugin marketplace add creativemyntra/linkedin-content-workflow`
 3. Install the plugin: `/plugin install linkedin-content-workflow@creativemyntra-linkedin`
-4. Or do both in one step (2.1.275 or later): `/plugin install linkedin-content-workflow --marketplace creativemyntra/linkedin-automation`
+4. Or do both in one step (2.1.275 or later): `/plugin install linkedin-content-workflow --marketplace creativemyntra/linkedin-content-workflow`
 5. Start a new session so the commands, agents and hooks load.
 6. Add `linkedin-state/` to the project's `.gitignore`. That folder holds your profile, voice, brand and approvals and must never be committed.
 7. Check it: run `claude plugin list` in a terminal, then `/setup health` inside Claude Code.
 
-From a terminal instead of inside Claude Code: `claude plugin marketplace add creativemyntra/linkedin-automation` then `claude plugin install linkedin-content-workflow@creativemyntra-linkedin`.
+From a terminal instead of inside Claude Code: `claude plugin marketplace add creativemyntra/linkedin-content-workflow` then `claude plugin install linkedin-content-workflow@creativemyntra-linkedin`.
 
 ### Other ways to install
 
-- **Local clone:** `git clone` the repo, then `/plugin marketplace add ./linkedin-automation` and install as above.
-- **One session only, for testing:** `claude --plugin-dir ./linkedin-automation/linkedin-content-workflow`
+- **Local clone:** `git clone` the repo, then `/plugin marketplace add ./linkedin-content-workflow` and install as above.
+- **One session only, for testing:** `claude --plugin-dir ./linkedin-content-workflow`
 
 ### Update and remove
 
@@ -100,7 +100,7 @@ You do not need the Claude Code CLI or an IDE. Plugins are added in the Claude a
 ### Option A: add the marketplace
 
 1. Open Customize > Plugins.
-2. Choose Add marketplace and enter `creativemyntra/linkedin-automation`.
+2. Choose Add marketplace and enter `creativemyntra/linkedin-content-workflow`.
 3. Install `linkedin-content-workflow` from the list.
 4. Open a new chat or Cowork task and type `/` to check that the commands are listed.
 
@@ -111,8 +111,8 @@ The repo is private for now. Anthropic's pages do not say whether a private repo
 1. On a computer with the repo, make the zip:
 
 ```bash
-cd linkedin-automation
-zip -r linkedin-content-workflow.zip linkedin-content-workflow -x '*/__pycache__/*' '*/.pytest_cache/*'
+cd linkedin-content-workflow
+zip -r ../linkedin-content-workflow.zip . -x '.git/*' '.github/*' '*/__pycache__/*' '*/.pytest_cache/*'
 ```
 
 2. Open Customize > Plugins and choose Upload, then pick the zip. Limits: 200 MB and 5,000 files (the plugin is far below both).

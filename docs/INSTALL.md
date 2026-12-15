@@ -28,20 +28,20 @@ For a full walk-through of every feature in each place the plugin runs, see
 In Claude Code:
 
 ```text
-/plugin marketplace add creativemyntra/linkedin-automation
+/plugin marketplace add creativemyntra/linkedin-content-workflow
 /plugin install linkedin-content-workflow@creativemyntra-linkedin
 ```
 
 Or in one step:
 
 ```text
-/plugin install linkedin-content-workflow --marketplace creativemyntra/linkedin-automation
+/plugin install linkedin-content-workflow --marketplace creativemyntra/linkedin-content-workflow
 ```
 
 From a terminal, the same with the CLI:
 
 ```bash
-claude plugin marketplace add creativemyntra/linkedin-automation
+claude plugin marketplace add creativemyntra/linkedin-content-workflow
 claude plugin install linkedin-content-workflow@creativemyntra-linkedin
 ```
 
@@ -54,7 +54,7 @@ Restart Claude Code, or start a new session, so the hooks load.
 
 You don't need the Claude Code CLI or an IDE. In the Claude desktop app or on
 claude.ai, open Customize > Plugins and either add the marketplace
-`creativemyntra/linkedin-automation` or upload the plugin as a zip. The
+`creativemyntra/linkedin-content-workflow` or upload the plugin as a zip. The
 plugin then works in Cowork and in chat, with limits: chat runs no hooks or
 agents, so it makes drafts and never schedules. See
 [Where the plugin works](SURFACES.md) for what runs where, and
@@ -64,12 +64,12 @@ list.
 ## Install from a local copy
 
 ```bash
-git clone https://github.com/creativemyntra/linkedin-automation.git
-claude plugin marketplace add ./linkedin-automation
+git clone https://github.com/creativemyntra/linkedin-content-workflow.git
+claude plugin marketplace add ./linkedin-content-workflow
 claude plugin install linkedin-content-workflow@creativemyntra-linkedin
 ```
 
-For a quick try without installing: `claude --plugin-dir ./linkedin-automation/linkedin-content-workflow`.
+For a quick try without installing: `claude --plugin-dir ./linkedin-content-workflow`.
 
 ## First step after install: run /setup
 
@@ -105,8 +105,8 @@ warnings for sections you haven't done yet.
 To check a copy of the plugin before you share it:
 
 ```bash
-claude plugin validate ./linkedin-automation/linkedin-content-workflow
-python3 -m pytest -q ./linkedin-automation/linkedin-content-workflow/tests
+claude plugin validate ./linkedin-content-workflow
+python3 -m pytest -q tests
 ```
 
 ## Update

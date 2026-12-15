@@ -1,7 +1,7 @@
 # Contributing
 
 Thanks for helping. Issues and pull requests are welcome on
-[creativemyntra/linkedin-automation](https://github.com/creativemyntra/linkedin-automation).
+[creativemyntra/linkedin-content-workflow](https://github.com/creativemyntra/linkedin-content-workflow).
 
 ## Ground rules
 
@@ -19,7 +19,7 @@ Thanks for helping. Issues and pull requests are welcome on
 
 ```bash
 claude --plugin-dir ./linkedin-content-workflow          # try your changes
-python3 -m unittest discover -s linkedin-content-workflow/tests
+python3 -m unittest discover -s tests
 claude plugin validate linkedin-content-workflow
 claude plugin validate .claude-plugin/marketplace.json
 ```

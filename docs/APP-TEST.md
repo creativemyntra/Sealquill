@@ -8,7 +8,7 @@ mobile. Use sample text, not a real post. Nothing here schedules or posts.
 Plugins are added in the Claude app under Customize > Plugins. There are two
 ways:
 
-- **Add marketplace:** enter `creativemyntra/linkedin-automation`, then
+- **Add marketplace:** enter `creativemyntra/linkedin-content-workflow`, then
   install `linkedin-content-workflow`. The repository is private for now;
   the Anthropic pages don't say whether a private repository works here. If
   it is refused, use the zip.
@@ -18,8 +18,8 @@ ways:
   (`.claude-plugin/`, `skills/`, `commands/`...) instead of the folder.
 
 ```bash
-cd linkedin-automation
-zip -r linkedin-content-workflow.zip linkedin-content-workflow -x '*/__pycache__/*' '*/.pytest_cache/*'
+cd linkedin-content-workflow
+zip -r ../linkedin-content-workflow.zip . -x '.git/*' '.github/*' '*/__pycache__/*' '*/.pytest_cache/*'
 ```
 
 Record which way worked.

@@ -1,0 +1,20 @@
+name: Verify plugin
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Repository checks (credentials, front matter, links)
+        run: python3 .github/scripts/check_repo.py
+      - name: Plugin tests
+        run: python3 -m unittest discover -s tests -v

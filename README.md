@@ -86,7 +86,7 @@ The repository is private for now, so these lines work only for GitHub
 accounts with access to it until it is made public.
 
 ```text
-/plugin marketplace add creativemyntra/linkedin-automation
+/plugin marketplace add creativemyntra/linkedin-content-workflow
 /plugin install linkedin-content-workflow@creativemyntra-linkedin
 ```
 
@@ -197,7 +197,7 @@ folder in a separate private repository or a synced folder.
 
 ```bash
 python3 -m pip install pytest cairosvg pillow
-python3 -m pytest -q linkedin-content-workflow/tests
+python3 -m pytest -q tests
 ```
 
 The tests use sample text in a temporary folder, never real posts. One test

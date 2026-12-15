@@ -4,7 +4,19 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.5.1]
+
+The plugin now lives in its own repository, creativemyntra/linkedin-content-workflow,
+with the plugin at the repository root. Nothing in the plugin's behaviour changes.
+
+### Changed
+
+- Install from `creativemyntra/linkedin-content-workflow`. The marketplace name
+  stays `creativemyntra-linkedin`, so the plugin is still
+  `linkedin-content-workflow@creativemyntra-linkedin`.
+- The marketplace file sits beside the plugin manifest and points at `./`.
+- README, guide, install and app test docs, CI workflows and test commands use
+  the new paths (run tests with `python3 -m unittest discover -s tests`).
 
 ### Added
 

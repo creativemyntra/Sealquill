@@ -1,7 +1,7 @@
 """End-to-end tests for the LinkedIn content workflow hooks and handoffs.
 
 Run from the repo root:
-    python3 -m unittest discover -s linkedin-content-workflow/tests -v
+    python3 -m unittest discover -s tests -v
 
 Every test uses a temporary state folder and sample text written for the
 tests (no real posts). Hooks are run as subprocesses with the same JSON
