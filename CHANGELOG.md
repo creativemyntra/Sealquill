@@ -6,8 +6,9 @@ All notable changes to this plugin. The format follows
 
 ## [0.7.1]
 
-Go-live checks: the plugin is ready to submit to the Claude plugin directory
-and to install from a zip in the Claude apps.
+Go-live checks: the plugin installs from its GitHub marketplace and from a zip
+in the Claude apps. The Claude plugin directory is on hold (see
+`docs/SUBMISSION.md`).
 
 ### Added
 
@@ -17,10 +18,13 @@ and to install from a zip in the Claude apps.
   script call against the script's own commands, and one version number
   across the manifest, marketplace, README, guide and changelog.
 - `plugin.json`: `icon`, `documentationUrl`, `supportUrl` and `network.hosts`.
-- `docs/SUBMISSION.md`: submission steps, private-repository requirements and
-  draft data-handling answers.
+- `docs/SUBMISSION.md`: how Sealquill ships through GitHub, why the Claude
+  plugin directory is on hold (it accepts hooks, scripts and fonts only from
+  Verified organizations), and what a future submission would need.
 - Setup warns in one line before the owner turns on the scraper, Publora or
   Chrome review.
+- Issue templates, a pull request template, `CODE_OF_CONDUCT.md`, README
+  badges and `docs/assets/social-preview.png` for the repository page.
 
 ### Changed
 
@@ -32,6 +36,15 @@ and to install from a zip in the Claude apps.
 - `SECURITY.md`: lists what the scripts send when a feature is on.
 - A missing time zone database now says how to fix it instead of
   "unknown time zone".
+
+### Fixed
+
+- Approval and setting lines count only in a short message the owner types.
+  A line inside a longer pasted email or document, or in quoted text, is not
+  recorded, so text someone else wrote can't approve a post.
+- The ledger and picture guards now block the call when their input can't be
+  read, as the publishing guard already did.
+- Owner-specific words no longer appear in the shipped tests.
 
 ## [0.7.0]
 

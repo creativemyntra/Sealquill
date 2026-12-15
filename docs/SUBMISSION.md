@@ -1,79 +1,69 @@
-# Submitting to the Claude plugin directory
+# Distribution: GitHub marketplace, Claude plugin directory on hold
 
-How to submit Sealquill to Anthropic's plugin directory, what the repository
-already meets, and what only the owner can do. Anthropic's own pages are the
-reference: "Plugin pre-submission checklist" and "Submit a plugin" in the
-Claude docs. Check them again before submitting, as the rules can change.
+Sealquill ships through GitHub. A listing in Anthropic's Claude plugin
+directory is on hold. This page explains why, which installs work today, and
+what would have to change before a directory submission.
 
-## What the repository already meets
+## How Sealquill ships today
 
-`python3 .github/scripts/check_repo.py` checks these on every pull request:
+Install from GitHub in Claude Code or Cowork, as [INSTALL.md](INSTALL.md)
+describes. The plugin's own repository is a marketplace:
 
-- A README of more than 40 words outside code blocks, saying what the plugin
-  does, how to use it, and what data it sends ("Data and privacy").
-- A `LICENSE` file (MIT) and a `license` field in `plugin.json`.
-- Shipped files: 512 or fewer, each under 5 MiB, text under 256 KiB, only
-  text, images and fonts, names that are safe on every operating system, no
-  `.DS_Store` or similar, no `bin/` folder (it stops claude.ai and Cowork from
-  installing a plugin).
-- Hook commands written from `${CLAUDE_PLUGIN_ROOT}`.
-- One version number in `plugin.json`, the marketplace, the README, the guide
-  and the changelog.
-- `claude plugin validate .` passes.
+```text
+/plugin marketplace add creativemyntra/sealquill
+/plugin install sealquill@sealquill
+```
 
-`plugin.json` also carries the listing fields: `icon`, `documentationUrl`,
-`supportUrl`, and `network.hosts` for the free voice download (github.com,
-objects.githubusercontent.com, release-assets.githubusercontent.com,
-pypi.org, files.pythonhosted.org). The image and speech APIs are left out of
-`network.hosts` because each owner names their own.
+The `creativemyntra` marketplace (`sealquill@creativemyntra`) lists the same
+plugin. Use one route, not both. In the Claude desktop and web apps you can
+upload the zip that `.github/scripts/build_zip.py` builds (Customize >
+Plugins > Add > Upload plugin). Users get an update when the version number
+is raised.
 
-## Steps (owner only)
+## Why the directory is on hold
 
-1. Make sure your GitHub account is connected to Claude and can push to
-   `creativemyntra/sealquill`.
-2. While the repository is private: install the Claude GitHub App on it
-   (github.com/apps/claude, choose the repository), and agree to upload the
-   source for scanning when the portal asks. Without both, Validate shows
-   "Couldn't find that repository, branch, tag, or commit". This is the most
-   likely cause of the earlier failed validation.
-3. In the submission portal choose Submit new, then Plugin bundle.
-4. Repository: `creativemyntra/sealquill`. Plugin path: leave empty (the
-   plugin is at the repository root). Branch: `master`.
-5. Press Validate. If it fails, copy the exact message into a GitHub issue.
-6. Fill in the data-handling answers (drafts below), then submit.
-7. Before the listing goes live, the repository has to be public. Making it
-   public is the owner's decision and step.
+The directory's validation (December 2026) accepts the following only from
+organizations that Anthropic marks as Verified:
 
-## Draft data-handling answers
+- hooks of any type, including Sealquill's command hooks;
+- scripts and programs, including every Python file under `skills/`;
+- font files;
+- code that downloads other code (the free voice model);
+- `plugin.json` fields outside the directory's allowed lists.
 
-Edit these to match your own words before submitting.
+Sealquill's approval gate, content checks, picture and voice guards, workflow
+memory, visual engine and voiceover all depend on hooks and Python scripts.
+Without them the approval gate would be only an instruction to Claude, not an
+enforced check, so a directory listing would not deliver the plugin as
+designed.
 
-- **What data does the plugin access?** The user's own LinkedIn drafts,
-  settings, brand references and approvals in a local folder on their
-  computer. Optionally the user's own post analytics, read on screen in their
-  signed-in Chrome when they start a review.
-- **Does it send data anywhere?** Not by itself. Optional features send data
-  only after the user turns them on: post text and media to Publora through
-  its connector, requests to Apify through its connector, picture prompts to
-  an image API the user names, narration text to a speech API the user names,
-  and a one-time download of a free voice model from GitHub and PyPI.
-- **Credentials:** API keys for the image and speech APIs are read from an
-  environment variable the user names. The plugin never asks for, stores,
-  logs or prints a key.
-- **Does it act on the user's behalf?** It can schedule a LinkedIn post
-  through Publora only after the user types `approve <ITEM-ID>` for that exact
-  content. Hooks enforce this; scheduled runs never publish.
+When this page was written, Anthropic's published pages did not describe how
+an organization becomes Verified, and the developer portal had no step to
+apply for it. Check the portal and Anthropic's "Plugin pre-submission
+checklist" again before planning a submission, as the rules can change.
 
-## What a reviewer may look at
+## Before any future directory submission
 
-These are expected and documented, not defects:
+None of these is needed for the GitHub marketplace.
 
-- Scripts read an API key from the user's environment and send it to the API
-  the user named (images and voice). The directory may hold a plugin that
-  does this for a human review. Moving the keys to `userConfig` with
-  `sensitive: true` would not reach the scripts, which run through the Bash
-  tool, so environment variables stay.
-- Hooks run Python (`python3 -I`) from the plugin folder.
-- The plugin drives a third-party scheduler (Publora) and optionally a
-  scraper (Apify). Setup warns the user before they turn on the scraper or
-  Chrome review, because LinkedIn restricts automated access to its site.
+1. **Verified status:** confirm how the owning organization can become
+   Verified, or decide to ship a separate skills-only edition without hooks,
+   scripts or fonts, submitted from a subfolder with its own `plugin.json`.
+2. **Credentials:** the directory asks for API keys through a `userConfig`
+   option with `sensitive: true`, not from an environment variable. The image
+   and speech scripts currently read a variable named at setup.
+3. **Public repository:** a listing can go live only once the repository is
+   public. While it is private, the portal needs the Claude GitHub App on the
+   repository and the owner's consent to upload the source for scanning.
+4. **Data-handling answers:** the portal asks what the plugin reads, sends and
+   keeps. The README's "Data and privacy" section is the starting point.
+
+## What the repository checks on every pull request
+
+`python3 .github/scripts/check_repo.py` checks the README length, the licence,
+file names and sizes, hook commands written from `${CLAUDE_PLUGIN_ROOT}`, one
+version number across the manifest, marketplace, README, guide and changelog,
+and that every script call in the docs matches the script's own commands.
+`claude plugin validate .` must pass. These checks keep the plugin installable
+from GitHub. They don't make it pass the directory's rules for organizations
+that aren't Verified.

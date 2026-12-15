@@ -1,5 +1,10 @@
 # Sealquill
 
+[![Verify plugin](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml/badge.svg)](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml)
+![Version 0.7.1](https://img.shields.io/badge/version-0.7.1-22D3EE)
+![Licence MIT](https://img.shields.io/badge/licence-MIT-22D3EE)
+![Claude plugin](https://img.shields.io/badge/Claude-plugin-0B1020)
+
 **Your LinkedIn week, researched, written and designed for you. Nothing goes out until you seal it.**
 
 Sealquill is a Claude plugin that turns LinkedIn posting into a governed
@@ -393,15 +398,15 @@ No. Sealquill isn't made by, endorsed by or connected with LinkedIn.
 - [CONFIGURATION.md](docs/CONFIGURATION.md): every setting, file and environment variable
 - [ROUTINES.md](docs/ROUTINES.md): optional scheduled runs
 - [DESIGN.md](docs/DESIGN.md): architecture and design choices
-- [SUBMISSION.md](docs/SUBMISSION.md): submitting to the Claude plugin directory
-- [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)
+- [SUBMISSION.md](docs/SUBMISSION.md): how Sealquill ships (GitHub marketplace) and why the Claude plugin directory is on hold
+- [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)
 
 ### Tests
 
 ```bash
 python3 -m pip install pytest cairosvg pillow
 python3 -m pytest -q tests
-python3 .github/scripts/check_repo.py    # directory rules, script calls, versions
+python3 .github/scripts/check_repo.py    # file rules, script calls, versions
 ```
 
 The tests use sample text in a temporary folder, never real posts. One test
@@ -411,11 +416,14 @@ scheduler call. Picture tests skip when CairoSVG is missing.
 ## Status and limits
 
 - Checked: install from both marketplaces in Claude Code, the zip format, the
-  plugin validator, the directory file rules, the full test suite, and the
+  plugin validator, the repository's file rules, the full test suite, and the
   health check on a fresh state folder.
 - Not yet run live: a full agent cycle on a real week, a real Publora
   schedule, the Chrome analytics review, and installs in the Claude desktop,
   web and mobile apps ([APP-TEST.md](docs/APP-TEST.md)).
+- Ships through GitHub only. The Claude plugin directory is on hold because it
+  accepts hooks and scripts only from Verified organizations
+  ([SUBMISSION.md](docs/SUBMISSION.md)).
 - The rule check is lexical. It can't judge tone or whether a claim is true;
   the compliance reviewer and you still do that.
 

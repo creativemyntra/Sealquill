@@ -33,3 +33,4 @@ linkedin-memory/
 # LinkedIn workflow state (personal data)
 linkedin-state/
 dist/
+tests/private-names.txt

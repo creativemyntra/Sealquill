@@ -5,7 +5,11 @@ Only a prompt the user submits reaches this hook, so a line here is the one
 mechanical proof that the owner approved something. Agents cannot write the
 ledger (guard_ledger.py blocks it).
 
-Recognised lines (anywhere in the prompt, one per line, case-insensitive):
+Recognised lines (one per line, case-insensitive). They count only in a short
+message the owner typed: up to three other lines of their own words, and no
+quoted or forwarded text (lines starting with '>', 'From:', 'Subject:', 'Sent:'
+or a '---' rule). A command line inside a longer pasted email or document is
+not recorded, so text someone else wrote can't approve anything.
     approve <ITEM-ID>          Gate B: the exact reviewed text of one item
     approve plan <YYYY-MM-DD>  Gate A: the week plan for that Monday
     revoke <ITEM-ID>           withdraw an item approval
@@ -212,12 +216,31 @@ def config_changes(root: pathlib.Path, prompt: str, session: str) -> list[str]:
     return notes
 
 
+COMMAND_LINES = (LINE, RULE_LINE, GATE_LINE, HASHTAG_LINE, ROLLBACK_LINE, post_calendar.MARK_LINE)
+QUOTED = re.compile(r"^\s*(>|from:|subject:|sent:|to:|cc:|-{3,}|_{3,}|={3,}|begin forwarded|-+\s*original message)", re.I)
+MAX_OTHER_LINES = 3
+
+
+def pasted_text(prompt: str) -> bool:
+    """True when command lines sit inside a longer message or quoted text, so they don't count."""
+    other = [ln for ln in prompt.splitlines()
+             if ln.strip() and not any(rx.fullmatch(ln) for rx in COMMAND_LINES)]
+    return len(other) > MAX_OTHER_LINES or any(QUOTED.match(ln) for ln in other)
+
+
 def main() -> int:
     try:
         event = json.load(sys.stdin)
     except json.JSONDecodeError:
         return 0
     prompt = event.get("prompt") or ""
+    if any(rx.search(prompt) for rx in COMMAND_LINES) and pasted_text(prompt):
+        out = {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+               "additionalContext": "[approval hook] NOT recorded: approval and setting lines only count "
+                                    "in a short message the owner types, not inside pasted or quoted text. "
+                                    "Ask the owner to send the line on its own if they meant it."}}
+        print(json.dumps(out))
+        return 0
     matches = LINE.findall(prompt)
     root = wf_state.state_dir(event.get("cwd"))
     session = event.get("session_id", "")

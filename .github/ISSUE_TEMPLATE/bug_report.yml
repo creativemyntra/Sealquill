@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in Sealquill doesn't work as the docs say.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please leave out your post text, names, client or company details, API keys and anything from your `linkedin-state` folder.
+  - type: input
+    id: version
+    attributes:
+      label: Sealquill version
+      description: From `/plugin` or the top of the README.
+      placeholder: 0.7.1
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where were you running it?
+      options:
+        - Claude Code (terminal)
+        - Claude Code in an IDE
+        - Claude desktop app
+        - Claude on the web
+        - Claude mobile app
+        - Scheduled run
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and Python version
+      placeholder: macOS 15, Python 3.12
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: The command you ran and the message you saw. Paste the output of `/lw-status` or `setup_wizard.py doctor` if it helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run /setup
+        2. ...

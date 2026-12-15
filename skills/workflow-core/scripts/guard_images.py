@@ -116,7 +116,11 @@ def main() -> int:
     try:
         data = json.loads(sys.stdin.read() or "{}")
     except ValueError:
-        data = {}
+        decide("deny", "The picture guard couldn't read this call, so it is blocked.")
+        return 0
+    if not isinstance(data, dict):
+        decide("deny", "The picture guard couldn't read this call, so it is blocked.")
+        return 0
     tool = str(data.get("tool_name", ""))
     tool_input = data.get("tool_input") or {}
     try:
