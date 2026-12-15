@@ -19,6 +19,22 @@
       "learnings": true
     }
   },
+  "reach": {
+    "mix": [
+      "story",
+      "framework",
+      "opinion"
+    ],
+    "polls_per_month": 1,
+    "links_in_body": false,
+    "time_test": {
+      "on": false,
+      "morning": "08:30",
+      "afternoon": "14:00",
+      "weeks": 4,
+      "start": ""
+    }
+  },
   "routines": [],
   "setup": {},
   "rules": {
@@ -28,8 +44,8 @@
     "em_dash": false,
     "replace_people": false,
     "hashtags": {
-      "min": 0,
-      "max": 5
+      "min": 2,
+      "max": 3
     },
     "extra_banned_phrases": []
   }

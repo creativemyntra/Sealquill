@@ -10,6 +10,8 @@ of their own stories. It decides topics and angles only; drafting happens
 later, after the owner approves the plan (or straight away if the plan gate
 is off in `profile.json`).
 
+Before running a script, load the workflow-core skill and set `LWC` as it says (it finds the scripts in Claude Code, Cowork and chat).
+
 ## Read first
 
 - `profile.json` (read only): focus, pillars and their weights, posting slots,
@@ -35,19 +37,28 @@ is off in `profile.json`).
    to post now; the angle must come from the story bank or a position the
    owner holds. If no story fits a trend, say so and pick another trend, or
    mark the slot `[MY TAKE: what the owner thinks of this]`.
-5. **Choose format and structure.** Use only formats switched on. Pick a
+5. **Spread the kinds.** Give each post a kind: `story`, `framework`,
+   `opinion` or `other`. The default week (profile `reach.mix`) is one story,
+   one framework and one opinion post. A poll counts as `other` and goes in at
+   most once a calendar month (`reach.polls_per_month`). One post a day.
+   Links go in the first comment, not the post body (`reach.links_in_body`).
+6. **Choose format and structure.** Use only formats switched on. Pick a
    structure from `post-drafting`'s `references/structures.md`, never the
    same structure twice in one week, and prefer ones `learnings.md` says
    worked.
-6. **Add comment targets.** If research found posts by others worth a
+7. **Add comment targets.** If research found posts by others worth a
    thoughtful comment, list up to a handful with the angle the owner could
    add. These are suggestions; `comment-drafting` writes them later.
-7. **Write the plan file** with `state_cli.py new-item` for each slot (type,
-   slot, pillar, title) and a plan table in `weeks/<monday>/plan.md`:
+8. **Write the plan file** with `state_cli.py new-item` for each slot (type,
+   slot, pillar, title, `--kind`) and a plan table in `weeks/<monday>/plan.md`:
 
-   | Item | Slot | Pillar | Goal | Format | Angle (from) | Structure | Main source |
+   | Item | Slot | Pillar | Kind | Goal | Format | Angle (from) | Structure | Main source |
 
    Then a short "why this week" paragraph and the comment targets.
+9. **Run the reach checks:** `python3 -I "$LWC/reach_plan.py" check <monday>`.
+   It warns on too many posts, a missing kind, a week without the full mix,
+   too many polls in a month and two posts on one day. Fix each warning, or
+   say in the plan why it stays (the owner decides).
 
 ## Checks before handing over
 
@@ -57,6 +68,7 @@ is off in `profile.json`).
 - No blocked name, and no date or quantity if the owner switched those rules
   on.
 - Titles are plain and describe the post, not clickbait.
+- `reach_plan.py check` shows no warning, or the plan says why each one stays.
 
 ## Never
 

@@ -4,6 +4,39 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.9.0]
+
+Reach defaults: new setups start with a posting rhythm aimed at reach, the
+planner checks each week against it, and an optional test compares a morning
+and an afternoon posting time. Saved settings are kept as they are.
+
+### Added
+
+- `reach_plan.py check <monday>`: warns on more posts than the setup's count,
+  a post without a kind, a week without one story, one framework and one
+  opinion post, more polls in a month than allowed, and two posts on one day.
+- `reach_plan.py time-test start|stop|status`: alternates whole weeks between
+  a morning and an afternoon time (four weeks by default). Started and stopped
+  only by the owner in a live session; the calendar uses the test time while
+  it runs.
+- `reach_plan.py compare`: compares the two times from logged results once
+  each side has two posts, and only proposes a change with a small-sample
+  warning. `reach_cli.py record` now keeps every result in
+  `reach/results.jsonl`.
+- `/setup reach`: change the weekly mix, polls a month and links in the body.
+- `state_cli.py new-item --kind story|framework|opinion|other`.
+- A `link-in-body` warning for a link in the post text (the first comment is
+  fine), switchable with `reach.links_in_body`.
+- The posting checklist reminds the owner to be around for early comments.
+
+### Changed
+
+- New profiles: hashtags two to three (was none to five), a `reach` block
+  with the weekly mix, polls per month and the time test.
+- `/setup workflow`: days default to Tue, Wed and Thu and time to 14:00 when
+  none are given, with a note outside two to five posts a week or when there
+  are fewer days than posts.
+
 ## [0.8.0]
 
 Publishing routes: every approved post goes to Publora or to its

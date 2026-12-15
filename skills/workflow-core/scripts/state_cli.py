@@ -2,7 +2,7 @@
 """Workflow state commands the agents call between stages.
 
     state_cli.py init
-    state_cli.py new-item --week MONDAY --type post --slot anchor --pillar PILLAR --title "..."
+    state_cli.py new-item --week MONDAY --type post --slot anchor --pillar PILLAR --title "..." [--kind story]
     state_cli.py set-status ITEM-ID STATUS [--publora-id ID]
     state_cli.py set-video ITEM-ID FILE.mp4 | --clear   attach a checked slide video or loop
     state_cli.py link-draft ITEM-ID POST-GROUP-ID      tie an approved item to its Publora draft
@@ -188,6 +188,8 @@ def cmd_new_item(root, args) -> int:
     meta = {"id": item_id, "week": args.week, "type": args.type, "slot": args.slot,
             "pillar": args.pillar, "title": args.title, "status": "planned",
             "channel": "manual" if args.type in wf_state.MANUAL_TYPES else "publora"}
+    if args.kind:
+        meta["kind"] = args.kind
     body = "\n".join(f"## {h}\n\n" for h in ITEM_TEMPLATE[args.type])
     wf_state.write_item(folder / f"{item_id}.md", meta, body)
     print(item_id)
@@ -647,6 +649,8 @@ def main(argv) -> int:
     n.add_argument("--slot", default="pillar")
     n.add_argument("--pillar", default="general")
     n.add_argument("--title", required=True)
+    n.add_argument("--kind", choices=wf_state.POST_KINDS,
+                   help="what the post does for the weekly mix: story, framework, opinion or other")
     s = sub.add_parser("set-status")
     s.add_argument("item")
     s.add_argument("status", choices=wf_state.STATUSES)

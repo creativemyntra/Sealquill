@@ -22,8 +22,10 @@ Where the numbers come from, in order:
 "Since the last review" means items that went out (scheduled, manual or
 published) and are in no finished review. With none, the review reads nothing.
 
-State: <state>/reach/current.json (the open review) and
-<state>/reach/reviews.jsonl (one line per finished review).
+State: <state>/reach/current.json (the open review),
+<state>/reach/reviews.jsonl (one line per finished review) and
+<state>/reach/results.jsonl (one line per logged result, read by
+`reach_plan.py compare` for the morning-versus-afternoon test).
 """
 from __future__ import annotations
 
@@ -321,6 +323,11 @@ def cmd_record(root, args) -> int:
     if args.notes:
         note += f"; {args.notes}"
     write_log_row(root, path.stem, meta, nums, note)
+    reach_dir(root).mkdir(parents=True, exist_ok=True)
+    with (reach_dir(root) / "results.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"item": path.stem, "at": meta.get("at", ""), "kind": meta.get("kind", ""),
+                             "type": meta.get("type", ""), "source": args.source,
+                             "read": dt.date.today().isoformat(), **nums}) + "\n")
     moved = ""
     if meta.get("status") in ("scheduled", "manual"):
         if wf_state.scheduled_run():
@@ -374,6 +381,9 @@ def cmd_finish(root, _args) -> int:
     print(f"Review closed: {len(recorded)} logged" + (f"; not logged, kept for next time: {', '.join(left)}"
                                                      if left else "") + ".")
     print("Next: compare like with like and propose Keep, Stop and Test lines in learnings.md.")
+    test = (wf_state.load_profile(root).get("reach") or {}).get("time_test") or {}
+    if test.get("on"):
+        print("A morning-versus-afternoon test is on: run `reach_plan.py compare` and add its result.")
     return 0
 
 

@@ -15,8 +15,10 @@ Every command writes only to the local state folder (LINKEDIN_STATE_DIR, else
     setup_wizard.py names --add NAME [--add NAME ...] | --none
     setup_wizard.py pillars --focus TEXT --pillar TEXT [--pillar TEXT ...]
     setup_wizard.py phrases --add PHRASE [...]  extra banned phrases (only tightens)
-    setup_wizard.py workflow --posts-per-week N --days Mon,Wed,Fri --times 08:30
+    setup_wizard.py workflow --posts-per-week N [--days Tue,Wed,Thu] [--times 14:00]
                              --channel publora|manual
+    setup_wizard.py reach [--mix story,framework,opinion] [--polls-per-month N] [--links-in-body on|off]
+                                                the weekly mix the planner checks; no flags shows it
     setup_wizard.py choices --stops plan,draft,final --publish auto|manual
                             --research free|deep --trending on|off --upcoming on|off
                             --start on-demand|scheduled
@@ -322,6 +324,13 @@ def cmd_phrases(root, args) -> int:
     return 0
 
 
+# Reach defaults for anyone who doesn't pick: three posts a week, Tue to Thu, early
+# afternoon in the owner's time zone. The time test can check morning against afternoon.
+DEFAULT_DAYS = ("Tue", "Wed", "Thu")
+DEFAULT_TIME = "14:00"
+SUGGESTED_POSTS = (2, 5)
+
+
 def cmd_workflow(root, args) -> int:
     ensure_state(root)
     days = [d.strip().title()[:3] for d in args.days.split(",") if d.strip()]
@@ -347,6 +356,42 @@ def cmd_workflow(root, args) -> int:
           f"published via {args.channel}.")
     print("Gates: plan " + ("on" if gates.get("plan") else "off") + ", text on (always), learnings "
           + ("on" if gates.get("learnings") else "off") + ".")
+    lo, hi = SUGGESTED_POSTS
+    if not lo <= args.posts_per_week <= hi:
+        print(f"Note: {lo} to {hi} posts a week is the suggested range. More can wear the audience out; "
+              "fewer makes it hard to learn what works.")
+    if len(days) < args.posts_per_week:
+        print(f"Note: {args.posts_per_week} posts a week but only {len(days)} posting day(s), so some posts "
+              "get no day. Add days so each post gets its own.")
+    return 0
+
+
+def cmd_reach(root, args) -> int:
+    ensure_state(root)
+    mix = None
+    if args.mix is not None:
+        mix = [k.strip().lower() for k in args.mix.split(",") if k.strip()]
+        bad = [k for k in mix if k not in wf_state.POST_KINDS]
+        if bad or not mix:
+            print(f"Kinds must be from {', '.join(wf_state.POST_KINDS)}.", file=sys.stderr)
+            return 2
+    if args.polls_per_month is not None and not 0 <= args.polls_per_month <= 8:
+        print("Polls per month must be between 0 and 8.", file=sys.stderr)
+        return 2
+
+    def up(p):
+        reach = p.setdefault("reach", {})
+        if mix is not None:
+            reach["mix"] = mix
+        if args.polls_per_month is not None:
+            reach["polls_per_month"] = args.polls_per_month
+        if args.links_in_body is not None:
+            reach["links_in_body"] = args.links_in_body == "on"
+    profile = save(root, up)
+    reach = profile.get("reach") or {}
+    print(f"Weekly mix: {', '.join(reach.get('mix') or []) or 'none'}. "
+          f"Polls a month: {reach.get('polls_per_month')}. "
+          f"Links in the post body: {'allowed' if reach.get('links_in_body') else 'warned (put them in the first comment)'}.")
     return 0
 
 
@@ -1070,9 +1115,15 @@ def main(argv) -> int:
     ph.add_argument("--add", action="append", required=True)
     w = sub.add_parser("workflow")
     w.add_argument("--posts-per-week", type=int, default=3)
-    w.add_argument("--days", required=True)
-    w.add_argument("--times", required=True)
+    w.add_argument("--days", default=",".join(DEFAULT_DAYS),
+                   help="posting days; default Tue,Wed,Thu")
+    w.add_argument("--times", default=DEFAULT_TIME,
+                   help="24-hour posting time(s) in the owner's time zone; default 14:00")
     w.add_argument("--channel", choices=["publora", "manual"], required=True)
+    rc = sub.add_parser("reach")
+    rc.add_argument("--mix")
+    rc.add_argument("--polls-per-month", type=int)
+    rc.add_argument("--links-in-body", choices=["on", "off"])
     ch = sub.add_parser("choices")
     ch.add_argument("--stops", required=True)
     ch.add_argument("--publish", choices=["auto", "manual"], required=True)
@@ -1143,7 +1194,7 @@ def main(argv) -> int:
     handlers = {"status": cmd_status, "profile": cmd_profile, "connectors": cmd_connectors,
                 "voice": cmd_voice, "story": cmd_check_file("story-bank.md"),
                 "names": cmd_names, "pillars": cmd_pillars, "phrases": cmd_phrases,
-                "workflow": cmd_workflow, "choices": cmd_choices,
+                "workflow": cmd_workflow, "reach": cmd_reach, "choices": cmd_choices,
                 "chrome": cmd_chrome, "brand": cmd_brand, "images": cmd_images, "motion": cmd_motion, "narration": cmd_narration, "refs": cmd_refs, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
     return handlers[args.cmd](root, args)
 

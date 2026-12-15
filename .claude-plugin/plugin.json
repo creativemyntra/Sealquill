@@ -2,7 +2,7 @@
   "name": "sealquill",
   "displayName": "Sealquill",
   "description": "A LinkedIn content workflow for any professional: trend scout, release watcher, strategist, writers, design analyst, visual designer, compliance reviewer, publisher and reach analyst agents; writing skills for drafting, humanizing, planning, interviews, comments and replies; a /setup wizard, a small workflow memory, and hooks that enforce your content rules and your typed approval before anything goes live.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "author": {
     "name": "Amar Singh",
     "url": "https://github.com/creativemyntra"
