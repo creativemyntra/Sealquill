@@ -23,6 +23,7 @@ with the audience the owner names.
 - The owner pastes the list of reactions and comments, or exports it.
 - The scraper, if switched on at setup, can read engagers on the owner's own
   posts. Say before running it that it may use the owner's scraper credits.
+  Follow the scraper rule in the workflow-core skill (no login cookie, ever).
 - The results review through Claude in Chrome, if set up, reads the owner's
   own analytics in their signed-in browser.
 

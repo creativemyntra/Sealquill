@@ -55,6 +55,8 @@ is open.
        one line what stopped it, and ask them to paste the numbers it lists.
    - **paste:** ask the owner to paste the lines `start` printed.
    - **scraper:** read the scraper's results for the owner's own profile.
+     Follow the scraper rule in the workflow-core skill: a public-post actor
+     with no login cookie only.
 3. Record each post:
    `python3 -I "$R" record <ITEM> --source <source> --reactions N --comments N --reposts N [--impressions N] [--url <page read>] [--notes "who engaged, in a few words"]`.
    Chrome needs `--url`, the page the numbers came from. The scraper can't

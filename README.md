@@ -1,7 +1,7 @@
 # Sealquill
 
 [![Verify plugin](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml/badge.svg)](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml)
-![Version 0.9.0](https://img.shields.io/badge/version-0.9.0-22D3EE)
+![Version 0.10.0](https://img.shields.io/badge/version-0.10.0-22D3EE)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-22D3EE)
 ![Claude plugin](https://img.shields.io/badge/Claude-plugin-0B1020)
 
@@ -244,7 +244,8 @@ proposes a change. Your own settings always win
 
 Choices that carry a risk (a scraper, reading LinkedIn pages in Chrome, a
 paid image or voice API) come with a one-line warning in setup and stay off
-until you pick them.
+until you pick them. [LinkedIn's terms and the risks](docs/LINKEDIN-TERMS.md)
+explains each one and how to keep the risk at none.
 
 ## Daily use
 
@@ -294,6 +295,8 @@ voiceover: [docs/VISUALS.md](docs/VISUALS.md).
 - The way a skill works changes only when you type `approve skill-change <ID>`.
   The plugin's own skill files never change, and a change can add care but
   can't remove a check, a review or an approval.
+- No Apify call carries a LinkedIn login cookie, and no LinkedIn scraper runs
+  unless you turned the scraper on in setup.
 - Each session's token use is recorded from Claude Code's own transcript, so
   `/memory usage` shows what the work actually used.
 
@@ -402,6 +405,7 @@ No. Sealquill isn't made by, endorsed by or connected with LinkedIn.
 - [APP-TEST.md](docs/APP-TEST.md): installing and testing in the Claude apps
 - [USAGE.md](docs/USAGE.md): the weekly loop, stops, rule check and publishing
 - [VISUALS.md](docs/VISUALS.md): references, brand guide, visuals, motion, voiceover and design learning
+- [LINKEDIN-TERMS.md](docs/LINKEDIN-TERMS.md): LinkedIn's terms, the risk of each optional feature, and how to keep it at none
 - [CONFIGURATION.md](docs/CONFIGURATION.md): every setting, file and environment variable
 - [ROUTINES.md](docs/ROUTINES.md): optional scheduled runs
 - [DESIGN.md](docs/DESIGN.md): architecture and design choices

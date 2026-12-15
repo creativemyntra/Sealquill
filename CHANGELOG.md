@@ -4,6 +4,29 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.0]
+
+Risk controls: the scraper can't sign in to LinkedIn as the owner, LinkedIn
+scrapers run only when setup turned them on, and every risky choice comes
+with the LinkedIn terms warning and a page that explains it.
+
+### Added
+
+- `guard_scraper.py` (PreToolUse on Apify tools): refuses any call that
+  carries a LinkedIn login cookie, and any LinkedIn actor run while the
+  scraper is off in setup. Reading docs, actor details and results, and
+  Apify use that isn't LinkedIn, stay allowed.
+- `docs/LINKEDIN-TERMS.md`: what LinkedIn's terms say in plain words, the
+  risk of each optional feature, and the no-risk setup.
+- The scraper rule in the workflow-core skill, followed by every skill that
+  may use Apify (public-post actors with no login only; check an actor's
+  input schema first; never ask for a cookie).
+
+### Changed
+
+- `/setup connectors` with the scraper, and `/setup chrome` with Chrome or the
+  scraper as the source, now print the LinkedIn terms warning.
+
 ## [0.9.0]
 
 Reach defaults: new setups start with a posting rhythm aimed at reach, the

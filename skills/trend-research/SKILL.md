@@ -39,7 +39,8 @@ paid tool is needed.
   if it found none, write `LinkedIn: none found` and carry on with the web.
 - Scraper: only when `research.depth` is `deep` and `connectors.scraper` is
   set in `profile.json`. Run it after the free search and merge its results
-  in; it never replaces the web sources. If the scraper tool isn't in this
+  in; it never replaces the web sources. Follow the scraper rule in the
+  workflow-core skill (public-post actors with no login only). If the scraper tool isn't in this
   session, errors, or times out, stop using it, finish on the free results,
   and write `Scraper: skipped: <why>`. Never retry it another way.
 

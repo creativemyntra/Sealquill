@@ -1,5 +1,5 @@
 {
-  "description": "LinkedIn content workflow guards: approvals and settings change only from the owner's typed message, nothing is published without a hash-matched approval, every draft is checked against the content rules, no picture or paid voice is generated without the owner's approval of the request (and never in scheduled runs), the weekly results review reads only the owner's own analytics in Chrome, a short workflow memory is loaded at session start, and each session's token use is recorded from its transcript.",
+  "description": "LinkedIn content workflow guards: approvals and settings change only from the owner's typed message, nothing is published without a hash-matched approval, every draft is checked against the content rules, no picture or paid voice is generated without the owner's approval of the request (and never in scheduled runs), the weekly results review reads only the owner's own analytics in Chrome, Apify calls never carry a LinkedIn login cookie and LinkedIn scrapers run only when setup turned them on, a short workflow memory is loaded at session start, and each session's token use is recorded from its transcript.",
   "hooks": {
     "SessionStart": [
       {
@@ -65,6 +65,16 @@
           {
             "type": "command",
             "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/guard_chrome.py\"",
+            "timeout": 20
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*[Aa]pify.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/guard_scraper.py\"",
             "timeout": 20
           }
         ]

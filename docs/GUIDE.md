@@ -2,7 +2,7 @@
 
 ## Overview
 
-Sealquill is a Claude plugin by Amar Singh (version 0.9.0). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
+Sealquill is a Claude plugin by Amar Singh (version 0.10.0). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
 
 It is built for any professional who posts on LinkedIn. Your topics, voice, brand and rules come from a setup wizard, not from the plugin, so nothing personal ships with it.
 
@@ -480,7 +480,9 @@ You start the review; it never runs in Chrome on a schedule. It reads only posts
 
 - **Chrome:** with Chrome open and LinkedIn signed in, Claude in Chrome opens only your own analytics, activity and posts and reads impressions, reactions, comments and reposts. It does not type, fill forms or run scripts, and it stops after a small number of page loads. Works on your own computer only.
 - **Paste:** if Chrome is closed, not signed in, or you are in chat or cloud Cowork, it asks you to paste the numbers. It never signs in for you.
-- **Scraper:** if Apify is connected and chosen, it pulls reactions, comments and reposts (no impressions). This costs money on your Apify account.
+- **Scraper:** if Apify is connected and chosen, it pulls reactions, comments and reposts (no impressions). This costs money on your Apify account. Only actors that read public posts with no login are used; your LinkedIn cookie is never asked for or sent.
+
+Chrome and the scraper each carry some risk under LinkedIn's terms; paste carries none. See [LinkedIn's terms and the risks](LINKEDIN-TERMS.md).
 
 Each post gets a row in `post-log.md`. The reach analyst then proposes Keep, Stop and Test lines; they become rules only when you agree (unless you typed `gate learnings off`). Voice and positioning change only on your word.
 
@@ -593,6 +595,7 @@ Everything they write is a draft. Comments and replies are handed to you to past
 - **Before file writes:** blocks agents from writing the approvals file.
 - **Before picture or voice tool calls:** allows them only under your `approve images` or `approve voice` line.
 - **Before Claude in Chrome calls:** keeps the results review to your own analytics pages.
+- **Before Apify calls:** refuses any call that carries a LinkedIn login cookie, and any LinkedIn actor run while the scraper is off in setup.
 - **After each write:** runs the rule check on the item just saved.
 - **Session and agent stop:** rebuilds the memory digest and records token use.
 
