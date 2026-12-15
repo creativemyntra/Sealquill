@@ -27,6 +27,8 @@ Recognised lines (anywhere in the prompt, one per line, case-insensitive):
                                (a kit rule also changes brand.json), saved as a new version
     revoke design-rule <ID>    decline a waiting proposal, or take a confirmed rule out
     rollback design <VERSION>  put back the learned rules and kit of an earlier version
+    posted <ITEM-ID>           the owner posted an approved item by hand (or it went live)
+    scheduled <ITEM-ID>        the owner scheduled it in LinkedIn's own scheduler
     approve skill-change <ID>  a change to how a skill works, proposed by skill_learning.py
                                from feedback: written to skill-overrides/<skill>.md
     revoke skill-change <ID>   decline a waiting proposal, or take a confirmed line out
@@ -51,6 +53,7 @@ import design_import  # noqa: E402
 import design_learning  # noqa: E402
 import images  # noqa: E402
 import lint_content  # noqa: E402
+import post_calendar  # noqa: E402
 import skill_learning  # noqa: E402
 import voice  # noqa: E402
 import wf_state  # noqa: E402
@@ -108,11 +111,16 @@ def approve_item(root: pathlib.Path, item_id: str, session: str) -> str:
     meta["approved_sha"] = hashes["full_sha"][:16]
     wf_state.write_item(path, meta, body)
     note = f"Recorded {wf_state.owner_name(root)}'s approval of {path.stem} (text hash {hashes['post_sha'][:12]})."
+    try:
+        folder, pack_note = post_calendar.write_pack(root, path.stem)
+    except Exception as exc:  # the approval stands even if the pack can't be written
+        folder, pack_note = None, f"pack not written ({exc})"
+    tail = f" {pack_note}." if folder else f" No pack yet: {pack_note}."
     if video:
         note += f" The approval covers its video {pathlib.Path(video['video']).name}."
     if report["allowed"]:
         note += " Words allowed past the date and quantity check: " + ", ".join(report["allowed"]) + "."
-    return note
+    return note + tail
 
 
 def approve_plan(root: pathlib.Path, week: str, session: str) -> str:
@@ -129,7 +137,18 @@ def approve_plan(root: pathlib.Path, week: str, session: str) -> str:
             meta["status"] = "plan-approved"
             wf_state.write_item(path, meta, body)
             moved.append(path.stem)
-    return f"Recorded {wf_state.owner_name(root)}'s approval of the plan for {week}. Ready to draft: {', '.join(moved) or 'none'}."
+    note = f"Recorded {wf_state.owner_name(root)}'s approval of the plan for {week}. Ready to draft: {', '.join(moved) or 'none'}."
+    try:
+        assigned, left = post_calendar.assign_week(root, week)
+        post_calendar.write_calendar(root)
+    except Exception as exc:  # the approval stands even if the calendar can't be written
+        return note + f" Calendar not updated ({exc})."
+    if assigned:
+        note += " Given the setup's days and times: " + ", ".join(assigned) + "."
+    if left:
+        note += (" No day and time yet for " + ", ".join(left) + ": set them with post_calendar.py slot "
+                 "(or add the time zone, days and times in /setup).")
+    return note
 
 
 def approve_drafts(root: pathlib.Path, week: str, session: str) -> str:
@@ -206,6 +225,8 @@ def main() -> int:
         wf_state.touch_heartbeat(root)  # shows the guards run in this setup
     notes = config_changes(root, prompt, session) if root.is_dir() else []
     rollbacks = ROLLBACK_LINE.findall(prompt) if root.is_dir() else []
+    if root.is_dir():
+        notes += post_calendar.record_marks(root, prompt, session)
     if not matches and not notes and not rollbacks:
         return 0
     for verb, scope, target in matches:

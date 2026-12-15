@@ -28,6 +28,8 @@ the next agent picks up items at that status.
   weeks/<monday>/research.md          trend-scout
   weeks/<monday>/plan.md              content-strategist        -> Gate A
   weeks/<monday>/items/<ID>.md        writers, visual designer
+  calendar.md, calendar.ics           post_calendar.py: one line per post, soonest first
+  packs/<date>-<ID>/                  ready-to-post pack, written when the owner approves
   weeks/<monday>/review/<ID>.json     compliance-reviewer       -> Gate B
   watch/upcoming.md                   release-watcher
   approvals.jsonl                     approval hook only
@@ -142,3 +144,37 @@ fails its check reports what is missing instead of handing over.
   They are internal notes, never public text and never an approval.
 - `usage/sessions/` holds token totals per session, written by the Stop and
   SubagentStop hooks (`usage_cli.py report` reads them).
+
+## Days, the calendar and ready-to-post packs
+
+Every item carries `date`, `time`, `tz` and `at` (the time with its offset) in
+its front matter. The strategist sets them with `post_calendar.py slot`; items
+without one get the setup's days and times when the owner approves the plan.
+`calendar.md` is rewritten whenever a day, a status or a pack changes.
+
+When the owner approves an item, the hook writes its pack:
+`packs/<YYYY-MM-DD>-<ID>/` with `post.txt` (the exact approved text, checked
+against the approval hash), `first-comment.txt`, the visual, PDF or video,
+`alt-text.txt` and `card.md` (day, time and zone, route, status, approval,
+text check and a posting checklist). Dates live only in folder names, cards
+and the calendar, never in post text, comments or visuals. A pack is the
+fallback for every route: if Publora is down or not set up, the owner posts
+the pack by hand or with LinkedIn's own scheduler.
+
+The owner records what they did by typing `posted <ID>` or `scheduled <ID>`
+on its own line. The hook records it; in chat, where hooks don't run, run
+`post_calendar.py mark <ID> posted|scheduled` only after the owner typed it.
+A slot whose time passed without a post or a schedule shows as `missed`.
+
+```bash
+python3 -I "$LWC/post_calendar.py" slot <ID> --date YYYY-MM-DD --time HH:MM [--tz ZONE]
+python3 -I "$LWC/post_calendar.py" assign <monday>     # undated items get the setup's days and times
+python3 -I "$LWC/post_calendar.py" calendar [--ics]
+python3 -I "$LWC/post_calendar.py" next --days 7
+python3 -I "$LWC/post_calendar.py" pack <ID> [--visual FILE]
+python3 -I "$LWC/post_calendar.py" ics on|off [--reminder MINUTES]
+```
+
+The calendar file (`calendar.ics`) is off by default. When it is on, the owner
+imports it into their phone or calendar themselves; nothing is added to any
+calendar for them.

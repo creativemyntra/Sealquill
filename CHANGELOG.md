@@ -4,6 +4,32 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.0]
+
+Posts are organised day by day, and every approved post has a ready-to-post
+pack, so Publora is optional and any failure falls back to posting by hand or
+with LinkedIn's own scheduler (publishing plan, phase P1).
+
+### Added
+
+- `post_calendar.py`: a day, time and time zone on every item (`slot`, or the
+  setup's days and times on plan approval with `assign`), `calendar.md`, the
+  optional `calendar.ics` with a reminder (`ics on|off`), today and the next
+  seven days (`next`) and missed posts.
+- Ready-to-post packs in `packs/<date>-<ITEM-ID>/`: exact approved text
+  (checked against the approval hash), first comment, visual, PDF or video,
+  alt text and a card with the posting checklist. Written by the approval
+  hook; rewritten when a post moves to another day.
+- Typed `posted <ITEM-ID>` and `scheduled <ITEM-ID>` lines record what the
+  owner did by hand.
+- `## Alt text` section on post, carousel and ebook items.
+
+### Changed
+
+- `/lw-status` and `state_cli.py summary` show the next seven days first.
+- The strategist sets each item's day and time; the publisher points to the
+  pack for manual items and when Publora fails.
+
 ## [0.6.0]
 
 The plugin is renamed Sealquill. A quill writes and a seal approves: it writes

@@ -30,15 +30,16 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import design_learning  # noqa: E402
 import lint_content  # noqa: E402
+import post_calendar  # noqa: E402
 import voice  # noqa: E402
 import wf_state  # noqa: E402
 
 ITEM_TEMPLATE = {
-    "post": ["Post", "First comment", "Visual text", "Visual spec", "Claims", "Sources", "Notes"],
+    "post": ["Post", "First comment", "Visual text", "Visual spec", "Alt text", "Claims", "Sources", "Notes"],
     "poll": ["Post", "Poll question", "Poll options", "Claims", "Sources", "Notes"],
     "article": ["Post", "Article", "Claims", "Sources", "Notes"],
-    "carousel": ["Post", "Visual text", "Visual spec", "Claims", "Sources", "Notes"],
-    "ebook": ["Post", "Ebook", "Visual spec", "Claims", "Sources", "Notes"],
+    "carousel": ["Post", "Visual text", "Visual spec", "Alt text", "Claims", "Sources", "Notes"],
+    "ebook": ["Post", "Ebook", "Visual spec", "Alt text", "Claims", "Sources", "Notes"],
     "comment": ["Comment", "Target", "Claims", "Sources", "Notes"],
 }
 
@@ -605,6 +606,11 @@ def cmd_summary(root, args) -> int:
         lines.append(f"- week of {week}: plan {gate_a}; {parts}")
         if counts[week].get("reviewed"):
             lines.append(f"  Gate B waiting on {wf_state.owner_name(root)}: {', '.join(counts[week]['reviewed'])}")
+    try:
+        lines += ["- " + ln.lstrip("- ") if not ln.startswith("- ") else "  " + ln
+                  for ln in post_calendar.next_days(root, 7)]
+    except Exception:  # the summary must never fail on the calendar
+        pass
     watch = root / "watch" / "upcoming.md"
     if watch.is_file():
         soon = []

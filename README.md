@@ -144,7 +144,8 @@ chat; chat makes drafts only and never schedules. What runs where:
 | `/setup [section]` | Re-runs setup, or one section of it |
 | `approve plan <monday>` | Approves the week's plan |
 | `approve drafts <monday>` | Approves the drafts, when the draft stop is on |
-| `approve <ITEM-ID>` | Approves one item's exact final text, first comment, visual words and video |
+| `approve <ITEM-ID>` | Approves one item's exact final text, first comment, visual words and video, and writes its ready-to-post pack |
+| `posted <ITEM-ID>`, `scheduled <ITEM-ID>` | Records that you posted it, or scheduled it in LinkedIn's own scheduler, so the calendar keeps up |
 | `approve brand <ID>` | Puts a brand guide into use and writes your design skill |
 | `approve design-skill <ID>` | Uses a design skill you already had, once staged |
 | `approve images <REQ-ID>` | Allows one request's pictures from your image tool |
@@ -173,6 +174,8 @@ linkedin-state/
   brand.json, brand/                      your brand kit, references and guide
   weeks/<monday>/research.md, plan.md     the week's research and plan
   weeks/<monday>/items/<ITEM-ID>.md       each post's text, first comment and sources
+  calendar.md (calendar.ics if on)        every post by day and time, with its route and status
+  packs/<date>-<ITEM-ID>/                 ready to post: post.txt, first comment, visual, alt text, card
   weeks/<monday>/visuals/                 PNG, PDF and MP4 files with their check reports
   weeks/<monday>/review/                  review records
   weeks/<monday>/grill/                   your answers from /grill (internal notes)

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Sealquill is a Claude plugin by Amar Singh (version 0.6.0). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
+Sealquill is a Claude plugin by Amar Singh (version 0.7.0). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
 
 It is built for any professional who posts on LinkedIn. Your topics, voice, brand and rules come from a setup wizard, not from the plugin, so nothing personal ships with it.
 
@@ -250,6 +250,8 @@ How they are recorded: in Claude Code and desktop Cowork a hook reads your messa
 | `approve design-skill <ID>` | A design skill you imported | The visual designer reads it from then on |
 | `approve design-rule <ID>` | A design rule learned from feedback or results | Saved as a new design version |
 | `approve skill-change <ID>` | A change to how a skill works | Written to `skill-overrides/<skill>.md` |
+| `posted <ITEM-ID>` | Not an approval: records that you posted an approved item | The calendar and the item's pack card show it as posted |
+| `scheduled <ITEM-ID>` | Not an approval: records that you scheduled it in LinkedIn's own scheduler | Shown as scheduled; type `posted <ITEM-ID>` once it is live if the results review hasn't picked it up |
 
 ### Taking something back
 
@@ -305,7 +307,27 @@ Nothing goes out on its own. After you approve an item, the publisher acts only 
 | Way | When | What happens |
 | --- | --- | --- |
 | Publora (auto) | Publora connected, LinkedIn linked in Publora, `--publish auto`, and the guards are running | The exact approved text and first comment are scheduled at the slot's time. The hook blocks the call if one word differs from what you approved |
-| By hand (manual) | Everything else | You get the exact text, the first comment and the file, and where to paste each. The item is marked manual |
+| By hand (manual) | Everything else | You get the item's ready-to-post pack: the exact text, the first comment, the file and a checklist. Post it now, or schedule it with LinkedIn's own scheduler. The item is marked manual |
+
+### The calendar and ready-to-post packs
+
+Every post has a real day, time and time zone. The strategist sets them when it plans the week; any it leaves out get your setup's days and times when you approve the plan. `calendar.md` in your state folder lists every post, soonest first, with its format, route and status: planned, drafted, approved, scheduled, posted or missed. `/lw-status` shows today and the next seven days at the top.
+
+When you approve an item, the hook writes its pack to `packs/<date>-<ITEM-ID>/`:
+
+```text
+post.txt           the exact approved text (checked against your approval)
+first-comment.txt  if the post has one
+visual.png, carousel.pdf, ebook.pdf or video.mp4 (+ poster.png)
+alt-text.txt       what the visual shows, for screen readers
+card.md            day, time and zone, route, status, approval, text check and a posting checklist
+```
+
+The date is only in the folder name, the card and the calendar, never in the post, the comment or the visual. Whatever the route, the pack is there: if Publora is down, full or not set up, post the pack by hand or with LinkedIn's scheduler. Then type `posted <ITEM-ID>` or `scheduled <ITEM-ID>` on its own line so the calendar keeps up. A post whose time passed without either shows as missed.
+
+To move a post: `post_calendar.py slot <ITEM-ID> --date YYYY-MM-DD --time HH:MM`. The pack moves with it and the approval stays, because the text did not change. A post already scheduled in Publora is moved there first.
+
+Optional calendar file: `post_calendar.py ics on [--reminder 30]` also writes `calendar.ics`, one event per post with a reminder before it. Import it into your phone or Google Calendar yourself; nothing is added to a calendar for you. `post_calendar.py ics off` stops it.
 
 ### The scheduling guard
 
@@ -463,7 +485,7 @@ Limits: the report counts tokens, not money, and only sessions on your computer.
 | --- | --- |
 | `/setup [section]` | First-time setup, or redo one section (profile, connectors, voice, story, names, pillars, workflow, choices, chrome, refs, brand, images, motion, narration, routines, health) |
 | `/weekly-cycle [monday]` | Run the stages that are due, up to the next stop |
-| `/lw-status` | What waits on you, what runs next, waiting rule changes, token line |
+| `/lw-status` | Today and the next seven days, what waits on you, what runs next, waiting rule changes, token line |
 | `/memory [search ... \| note ... \| show <ID> \| usage]` | Workflow memory and token use |
 | `/grill [plan <monday> \| <ITEM-ID>]` | Hard questions before you approve |
 

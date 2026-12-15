@@ -36,7 +36,11 @@ Steps:
    and `## Upcoming watch`.
 2. For each slot: `state_cli.py new-item --week <monday> --type <type> --slot <slot> --pillar <pillar> --title "<angle>"`
    and put the outline under `## Notes` and sources under `## Sources`.
-   Leave public sections empty.
+   Leave public sections empty. Then give it its day and time:
+   `post_calendar.py slot <ID> --date YYYY-MM-DD --time HH:MM` (the owner's
+   time zone from `profile.json`; `--tz` only if the owner named another).
+   Items left without one get the setup's days and times when the owner
+   approves the plan.
 3. Run `state_cli.py check content-strategist --week <monday>`.
 4. Stop. Tell the owner the plan is ready and that they approve it by typing
    `approve plan <monday>` on its own line. Show the plan in full. If the

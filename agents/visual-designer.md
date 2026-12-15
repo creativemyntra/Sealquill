@@ -72,7 +72,10 @@ Pictures come from the image tool picked at setup (`images.py status`):
 
 For each item at `drafted` whose plan slot names a visual:
 1. Write a spec JSON in the week folder (`<state>/weeks/<monday>/visuals/<ID>.json`)
-   using only the words in the item's `## Visual text`. Add two or three
+   using only the words in the item's `## Visual text`. Also fill the item's
+   `## Alt text` with one or two plain sentences on what the visual shows
+   (no dates or figures the post text doesn't carry); it goes in the pack as
+   alt-text.txt. Add two or three
    `variants` (another scene, layout or headline break from the same words)
    so the checks can pick the best one; the owner sees only that one.
 2. Render: `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/visual-engine/scripts/render.py" <spec> <state>/weeks/<monday>/visuals/ --state <state> --item <ID>`.

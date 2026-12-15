@@ -54,9 +54,14 @@ For each item at `approved`:
    PDF, a picture in place of the video, a different file name, and a video
    that changed after approval.
 5. Manual items (polls, articles, ebooks, and carousels with no video or when
-   the owner asks to post the PDF): give the owner the exact text and the
-   file to upload, and where to paste it. Then
-   `state_cli.py set-status <ID> manual`. The scheduler doesn't take PDFs.
+   the owner asks to post the PDF): point the owner to the item's
+   ready-to-post pack (`packs/<date>-<ID>/`, written when they approved it;
+   `post_calendar.py pack <ID>` writes it again) and its card's checklist.
+   Then `state_cli.py set-status <ID> manual`. The scheduler doesn't take PDFs.
+6. If a Publora call fails or Publora isn't set up, don't retry it another
+   way: the pack is the fallback. Tell the owner to post it by hand or with
+   LinkedIn's own scheduler, and to type `posted <ID>` or `scheduled <ID>`
+   afterwards so the calendar keeps up.
 
 Report: each item, where it went, and the time in the owner's time zone.
 
