@@ -202,6 +202,17 @@ def cmd_profile(root, args) -> int:
     return 0
 
 
+SCRAPER_WARNING = (
+    "Warning: LinkedIn's User Agreement forbids scraping and automated access to its site, so using a "
+    "scraper may breach it and can put your LinkedIn account at risk. Sealquill only allows Apify actors that "
+    "read public posts with no LinkedIn login cookie (the hook refuses any call that carries one) and never asks "
+    "for your cookie. Apify may charge per run. Details: docs/LINKEDIN-TERMS.md. Turn it off any time in `/setup connectors`.")
+CHROME_WARNING = (
+    "Warning: LinkedIn limits automated access to its site, and its User Agreement names browser add-ons. "
+    "Reading your own analytics in Chrome once a week, started by you, carries a small risk to the account; "
+    "pasting your numbers carries none. Details: docs/LINKEDIN-TERMS.md.")
+
+
 def cmd_connectors(root, args) -> int:
     ensure_state(root)
 
@@ -221,6 +232,8 @@ def cmd_connectors(root, args) -> int:
               "ready-to-post pack instead, with the reason.")
     if args.scraper == "none":
         print("Without a scraper, the reach review asks you to paste reactions and comments.")
+    else:
+        print(SCRAPER_WARNING)
     return 0
 
 
@@ -468,6 +481,10 @@ def cmd_chrome(root, args) -> int:
              "skipped": "Chrome check skipped."}
     print(notes[args.result])
     print(f"Weekly review numbers come from: {args.analytics}.")
+    if args.analytics == "chrome":
+        print(CHROME_WARNING)
+    elif args.analytics == "scraper":
+        print(SCRAPER_WARNING)
     return 0
 
 
