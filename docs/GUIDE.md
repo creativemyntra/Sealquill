@@ -2,7 +2,7 @@
 
 ## Overview
 
-Sealquill is a Claude plugin by Amar Singh (version 0.7.0). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
+Sealquill is a Claude plugin by Amar Singh (version 0.7.1). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
 
 It is built for any professional who posts on LinkedIn. Your topics, voice, brand and rules come from a setup wizard, not from the plugin, so nothing personal ships with it.
 

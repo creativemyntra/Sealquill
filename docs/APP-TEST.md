@@ -5,24 +5,29 @@ mobile. Use sample text, not a real post. Nothing here schedules or posts.
 
 ## 1. Install in the Claude app
 
-Plugins are added in the Claude app under Customize > Plugins. There are two
-ways:
+Plugins are added in the Claude desktop app or on claude.ai under
+**Customize > Plugins > Add**. Try both ways and record which worked:
 
-- **Add marketplace:** enter `creativemyntra/sealquill`, then
-  install `sealquill`. The repository is private for now;
-  the Anthropic pages don't say whether a private repository works here. If
-  it is refused, use the zip.
-- **Upload a zip:** make a zip of the `sealquill` folder and
-  upload it. Limits from Anthropic's page: 200 MB and 5,000 files. If the
-  upload is refused, try a zip whose top level is the folder's contents
-  (`.claude-plugin/`, `skills/`, `commands/`...) instead of the folder.
+- **Add marketplace:** enter `creativemyntra/sealquill`, then install
+  `sealquill`. The repository is private for now, so this works only when
+  your connected GitHub account can read it. If it is refused, use the zip.
+- **Upload plugin:** build the zip from a copy of the repository, then choose
+  Upload plugin and pick it.
 
 ```bash
-cd sealquill
-zip -r ../sealquill.zip . -x '.git/*' '.github/*' '*/__pycache__/*' '*/.pytest_cache/*'
+python3 .github/scripts/build_zip.py
+# writes dist/sealquill-<version>.zip and prints its path
 ```
 
-Record which way worked.
+The script keeps only the files the plugin ships, puts them in one
+top-level `sealquill/` folder (the upload also accepts the folder's contents
+at the top level), and checks the zip: the manifest at
+`sealquill/.claude-plugin/plugin.json`, no system files, no `bin/` folder,
+within Anthropic's limits of 5,000 files and 200 MB, and Claude Code's own
+validator on the unpacked copy.
+
+If the upload says `plugin.json must be at .claude-plugin/plugin.json at the
+zip root`, the zip was made by hand from the wrong folder; use the script.
 
 ## 2. Cowork in the desktop app
 
@@ -55,8 +60,23 @@ Record which way worked.
 5. Ask for a visual. Expect a PNG, or a note that the sandbox couldn't
    install CairoSVG.
 
-## 5. Tell the author
+## 5. Results sheet
 
-For each step: what you expected, what happened, and the app and device
-(for example "desktop app on Mac, Cowork"). A screenshot of `/setup doctor`
-helps most.
+Copy this list and fill in pass, fail or not tried for each line, with the
+app and device (for example "desktop app on Mac"). A screenshot of
+`/setup doctor` helps most when something fails.
+
+1. Install by marketplace in the desktop app:
+2. Install by zip upload in the desktop app:
+3. Install by marketplace on claude.ai (web):
+4. Install by zip upload on claude.ai (web):
+5. Plugin shows in the mobile app after a web or desktop install:
+6. Cowork on the desktop: doctor says hooks OK:
+7. Cowork on the desktop: guard check says "Guards running":
+8. Cowork on the desktop: `/weekly-cycle` stops at the plan:
+9. Cowork started from web or mobile: guard check result:
+10. Chat on web: commands listed after typing `/`:
+11. Chat on web: scheduling refused, text and visual handed over:
+12. Chat on mobile: a draft and its visual come back:
+
+Send the filled sheet to the author as a GitHub issue.

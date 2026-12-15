@@ -4,6 +4,35 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.1]
+
+Go-live checks: the plugin is ready to submit to the Claude plugin directory
+and to install from a zip in the Claude apps.
+
+### Added
+
+- `.github/scripts/build_zip.py`: builds `dist/sealquill-<version>.zip` for
+  Upload plugin in the Claude apps and checks it.
+- `check_repo.py` now checks the directory's file rules, every documented
+  script call against the script's own commands, and one version number
+  across the manifest, marketplace, README, guide and changelog.
+- `plugin.json`: `icon`, `documentationUrl`, `supportUrl` and `network.hosts`.
+- `docs/SUBMISSION.md`: submission steps, private-repository requirements and
+  draft data-handling answers.
+- Setup warns in one line before the owner turns on the scraper, Publora or
+  Chrome review.
+
+### Changed
+
+- README rewritten: use cases, quick start, every install route, data and
+  privacy, where it runs and an FAQ.
+- `docs/APP-TEST.md`: zip upload by script and a results sheet.
+- `docs/INSTALL.md`: both marketplaces, the zip, and notes for `python3` and
+  time zone data on Windows.
+- `SECURITY.md`: lists what the scripts send when a feature is on.
+- A missing time zone database now says how to fix it instead of
+  "unknown time zone".
+
 ## [0.7.0]
 
 Posts are organised day by day, and every approved post has a ready-to-post

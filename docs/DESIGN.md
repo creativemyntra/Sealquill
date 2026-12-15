@@ -1,6 +1,6 @@
-# LinkedIn content workflow: design
+# Sealquill: design
 
-Author: Amar Singh. Version 0.5.0.
+Author: Amar Singh. Version 0.7.1. (Called LinkedIn Content Workflow up to 0.5.1.)
 
 ## Why this exists
 

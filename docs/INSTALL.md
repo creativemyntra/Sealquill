@@ -5,10 +5,16 @@ For a full walk-through of every feature in each place the plugin runs, see
 
 ## Before you start
 
-- Claude Code with plugin support. The plugin is validated on 2.1.346; the
+- Claude Code with plugin support. The plugin is validated on 2.1.347; the
   one-step install line needs 2.1.275 or later.
 - Python 3.9 or later, available as `python3`. The workflow itself needs no
-  packages. Rendered visuals need two: `python3 -m pip install cairosvg pillow`
+  packages. On Windows, the python.org installer often adds only `python` and
+  `py`: run `python3 --version` in the shell Claude Code uses (Git Bash or
+  PowerShell), and if it isn't found, install Python from the Microsoft Store
+  or add a `python3` alias. Without `python3` the hooks and every workflow
+  script fail, so fix this before `/setup`.
+  Time zone names such as `Asia/Kolkata` need the `tzdata` package on
+  Windows (`python3 -m pip install tzdata`), or use an offset like `+05:30`. Rendered visuals need two: `python3 -m pip install cairosvg pillow`
   (CairoSVG also needs the system Cairo library; on a Mac, `brew install cairo`).
 - Optional, for motion loops and slide videos: ffmpeg (on a Mac,
   `brew install ffmpeg`; on Debian or Ubuntu, `sudo apt install ffmpeg`;
@@ -45,7 +51,14 @@ claude plugin marketplace add creativemyntra/sealquill
 claude plugin install sealquill@sealquill
 ```
 
-That is the only install. The writing skills (drafting, humanizer,
+Or from the author's marketplace, which lists the same plugin:
+
+```text
+/plugin marketplace add creativemyntra/linkedin-automation
+/plugin install sealquill@creativemyntra
+```
+
+Use one route, not both. The writing skills (drafting, humanizer,
 planning, interview, comments and replies) ship inside the plugin.
 
 Restart Claude Code, or start a new session, so the hooks load.
@@ -54,7 +67,10 @@ Restart Claude Code, or start a new session, so the hooks load.
 
 You don't need the Claude Code CLI or an IDE. In the Claude desktop app or on
 claude.ai, open Customize > Plugins and either add the marketplace
-`creativemyntra/sealquill` or upload the plugin as a zip. The
+`creativemyntra/sealquill`, or choose Upload plugin and pick the zip made by
+`python3 .github/scripts/build_zip.py` (it writes
+`dist/sealquill-<version>.zip` with one top-level `sealquill/` folder and
+checks it). The
 plugin then works in Cowork and in chat, with limits: chat runs no hooks or
 agents, so it makes drafts and never schedules. See
 [Where the plugin works](SURFACES.md) for what runs where, and

@@ -16,9 +16,13 @@
 
 ## Your data
 
-Everything personal stays in the local state folder. The plugin sends nothing
-anywhere by itself; connectors you enable (Publora, Apify) send what their
-tools are asked to send. Keep the state folder out of version control; the
+Everything personal stays in the local state folder. The plugin has no server
+and collects nothing. Its own scripts reach the network only for features you
+turn on: the image API you name (for a request you approved), the speech API
+you name (for a video you approved), and the one-time free voice download
+from github.com and pypi.org. Keys are read from environment variables and
+never stored. Connectors you enable (Publora, Apify) send what their tools are
+asked to send. The full list is in the README under "Data and privacy". Keep the state folder out of version control; the
 health check warns if it isn't ignored.
 
 ## Known limits
