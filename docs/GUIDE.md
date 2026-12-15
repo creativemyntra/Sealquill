@@ -233,7 +233,7 @@ In chat (web, desktop Chat tab, mobile) no agents load. `/weekly-cycle` then run
 
 ## Approvals and control lines
 
-You control the workflow by typing short lines in the chat. Type each one on its own line, exactly as shown (case does not matter, a full stop at the end is fine). Only lines you type yourself count: an agent cannot approve anything, and text that merely quotes an approval line is ignored.
+You control the workflow by typing short lines in the chat. Type each one on its own line, exactly as shown (case does not matter, a full stop at the end is fine). Only lines you type yourself count: an agent cannot approve anything. A line inside a longer pasted email or document, or in quoted text, is not recorded either, so send it in a short message of its own (a few words of your own beside it, like "looks good", are fine).
 
 How they are recorded: in Claude Code and desktop Cowork a hook reads your message, checks the item and writes the approval to `approvals.jsonl`. Agents cannot write that file. In chat there is no hook, so approvals are not recorded in the state folder; the item stays at "reviewed" and is handed to you by hand.
 
@@ -695,7 +695,7 @@ Start with `/setup health` (or `/setup doctor`). It shows where you are running 
 
 | Problem | Fix |
 | --- | --- |
-| `approve <ITEM-ID>` not recorded | The line must be on its own line, typed by you. The item must have passed review on its current text and pass the rule check now. The hook's note says which part failed |
+| `approve <ITEM-ID>` not recorded | The line must be on its own line, typed by you, in a short message without pasted or quoted text. The item must have passed review on its current text and pass the rule check now. The hook's note says which part failed |
 | Approval voided | The text, first comment, visual or video changed after you approved. Read the new version and approve again |
 | Approvals do nothing in chat | Expected: chat runs no hooks. Approve in Claude Code or desktop Cowork to record it |
 | Hooks not running on a PC | Check the plugin is enabled and `python3` works in your terminal. Run `/setup health` |

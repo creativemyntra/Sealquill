@@ -35,6 +35,15 @@ in the Claude apps. The Claude plugin directory is on hold (see
 - A missing time zone database now says how to fix it instead of
   "unknown time zone".
 
+### Fixed
+
+- Approval and setting lines count only in a short message the owner types.
+  A line inside a longer pasted email or document, or in quoted text, is not
+  recorded, so text someone else wrote can't approve a post.
+- The ledger and picture guards now block the call when their input can't be
+  read, as the publishing guard already did.
+- Owner-specific words no longer appear in the shipped tests.
+
 ## [0.7.0]
 
 Posts are organised day by day, and every approved post has a ready-to-post

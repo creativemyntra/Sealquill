@@ -69,7 +69,11 @@ def inside_plugin(path: str) -> bool:
 def main() -> int:
     try:
         event = json.load(sys.stdin)
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        deny("The hook input couldn't be read, so this write is blocked to keep the ledger safe.")
+        return 0
+    if not isinstance(event, dict):
+        deny("The hook input wasn't an object, so this write is blocked to keep the ledger safe.")
         return 0
     tool = event.get("tool_name", "")
     data = event.get("tool_input") or {}
