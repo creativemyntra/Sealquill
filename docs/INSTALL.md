@@ -14,8 +14,9 @@ For a full walk-through of every feature in each place the plugin runs, see
   or add a `python3` alias. Without `python3` the hooks and every workflow
   script fail, so fix this before `/setup`.
   Time zone names such as `Asia/Kolkata` need the `tzdata` package on
-  Windows (`python3 -m pip install tzdata`), or use an offset like `+05:30`. Rendered visuals need two: `python3 -m pip install cairosvg pillow`
-  (CairoSVG also needs the system Cairo library; on a Mac, `brew install cairo`).
+  Windows (`python3 -m pip install tzdata`), or use an offset like `+05:30`. Rendered visuals need CairoSVG and Pillow plus the system Cairo library. `/setup install` checks them
+  in one pass; on your yes it installs CairoSVG and Pillow into a private Python in the state folder
+  (nothing system-wide), and prints the line for Cairo (on a Mac, `brew install cairo`).
 - Optional, for motion loops and slide videos: ffmpeg (on a Mac,
   `brew install ffmpeg`; on Debian or Ubuntu, `sudo apt install ffmpeg`;
   on Windows, `winget install ffmpeg`). Without it you get still images, and

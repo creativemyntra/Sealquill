@@ -84,6 +84,13 @@ def check_week(root: pathlib.Path, week: str) -> list[dict]:
         out.append({"check": "count", "detail": f"{len(items)} posts planned; the setup says {limit} a week. "
                     "Move the extra ones to an 'if you have time' line."})
 
+    allowed = [f for f in profile.get("formats") or [] if f in wf_state.FORMATS]
+    off = [i for i, m in items if allowed and (m.get("type") or "post") in wf_state.FORMATS
+           and (m.get("type") or "post") not in allowed]
+    if off:
+        out.append({"check": "format", "detail": f"{', '.join(off)} use a format this setup leaves out "
+                    f"(allowed: {', '.join(allowed)}). Make it a text post, or switch with `/setup mode full`."})
+
     mix = [k for k in reach.get("mix") or [] if k in wf_state.POST_KINDS]
     posts = [(i, m) for i, m in items if m.get("type") != "poll"]
     no_kind = [i for i, m in posts if not m.get("kind")]
@@ -130,7 +137,7 @@ def cmd_check(root, args) -> int:
         print(json.dumps({"week": args.week, "warnings": found}, indent=2))
         return 0
     if not found:
-        print(f"Week {args.week}: plan checks pass (count, mix, polls, one post a day).")
+        print(f"Week {args.week}: plan checks pass (count, formats, mix, polls, one post a day).")
         return 0
     print(f"Week {args.week}: {len(found)} plan warning(s). Fix them in the plan or tell the owner why not:")
     for f in found:

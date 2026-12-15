@@ -166,12 +166,20 @@ on its own line. The hook records it; in chat, where hooks don't run, run
 `post_calendar.py mark <ID> posted|scheduled` only after the owner typed it.
 A slot whose time passed without a post or a schedule shows as `missed`.
 
+On a phone, or in any app where a folder is awkward, hand a pack over with
+`post_calendar.py show <ID>`: it prints the approved text inline, ready to
+copy, then the files to attach (the visual, PDF or video). In chat, put the
+text in the reply and attach the picture. `post_calendar.py week-zip <monday>`
+makes one zip of the week's packs and the calendar, for a single download.
+
 ```bash
 python3 -I "$LWC/post_calendar.py" slot <ID> --date YYYY-MM-DD --time HH:MM [--tz ZONE]
 python3 -I "$LWC/post_calendar.py" assign <monday>     # undated items get the setup's days and times
 python3 -I "$LWC/post_calendar.py" calendar [--ics]
 python3 -I "$LWC/post_calendar.py" next --days 7
 python3 -I "$LWC/post_calendar.py" pack <ID> [--visual FILE]
+python3 -I "$LWC/post_calendar.py" show <ID>           # text inline, files to attach (phone-friendly)
+python3 -I "$LWC/post_calendar.py" week-zip <monday>   # one zip of the week's packs and the calendar
 python3 -I "$LWC/post_calendar.py" ics on|off [--reminder MINUTES]
 ```
 

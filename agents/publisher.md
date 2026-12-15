@@ -70,6 +70,9 @@ For each item at `approved`:
    the owner asks to post the PDF): point the owner to the item's
    ready-to-post pack (`packs/<date>-<ID>/`, written when they approved it;
    `post_calendar.py pack <ID>` writes it again) and its card's checklist.
+   In an app without a file browser (phone, web chat), give it with
+   `post_calendar.py show <ID>`: the text inline in the reply, the picture
+   attached.
    Then `state_cli.py set-status <ID> manual`. The scheduler doesn't take PDFs.
 6. If a Publora call fails or Publora isn't set up, don't retry it another
    way: the pack is the fallback. Run the pre-flight again for that item with

@@ -1,0 +1,195 @@
+"""P5 of the publishing plan: Lite and Full modes, the one-pass software check with a
+private Python for the picture libraries, phone-friendly packs and the weekly zip."""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import unittest
+import zipfile
+from unittest import mock
+
+import test_calendar_packs as tc
+import test_workflow as tw
+from test_workflow import SCRIPTS, WEEK, run
+
+sys.path.insert(0, str(SCRIPTS))
+import tools_env  # noqa: E402
+import wf_state  # noqa: E402
+
+
+class AppModesTest(tw.WorkflowTest):
+
+    cal = tc.CalendarPackTest.cal
+    set_profile = tc.CalendarPackTest.set_profile
+    meta = tc.CalendarPackTest.meta
+    approved = tc.CalendarPackTest.approved
+
+    def wizard(self, *args):
+        return run("setup_wizard.py", *args, env=self.env)
+
+    def profile(self):
+        return wf_state.load_profile(self.root)
+
+    # ---------------------------------------------------------- modes
+    def test_mode_starts_unpicked_and_existing_profiles_keep_everything(self):
+        p = self.profile()
+        self.assertEqual(p["mode"], "")
+        self.assertEqual(p["formats"], list(wf_state.FORMATS))
+        self.assertTrue(p["learning"]["proposals"])
+        out = self.wizard("status")
+        self.assertIn("Lite is the default", out.stdout)
+        doctor = self.wizard("doctor").stdout
+        self.assertIn("mode picked", doctor)
+
+    def test_lite_sets_the_light_preset_and_prints_gate_lines(self):
+        self.wizard("connectors", "--scheduler", "publora", "--scraper", "none")
+        out = self.wizard("mode", "lite")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        p = self.profile()
+        self.assertEqual(p["mode"], "lite")
+        self.assertEqual(p["workflow"]["posts_per_week"], 2)
+        self.assertEqual(p["workflow"]["requested_stops"], ["final"])
+        self.assertEqual(p["workflow"]["publish_channel"], "manual")
+        self.assertEqual(p["formats"], ["post"])
+        self.assertFalse(p["motion"]["on"])
+        self.assertFalse(p["learning"]["proposals"])
+        self.assertEqual(p["research"]["depth"], "free")
+        # gates are never flipped by setup: the owner types the line
+        self.assertTrue(p["workflow"]["gates"]["plan"])
+        self.assertIn("gate plan off", out.stdout)
+        self.assertIn("Final approval stays on", out.stdout)
+
+    def test_full_uses_publora_when_connected_and_keeps_a_valid_post_count(self):
+        self.wizard("connectors", "--scheduler", "publora", "--scraper", "none")
+        self.wizard("mode", "lite")
+        out = self.wizard("mode", "full")
+        self.assertIn("Switched from Lite to Full", out.stdout)
+        p = self.profile()
+        self.assertEqual(p["workflow"]["posts_per_week"], 3)
+        self.assertEqual(p["workflow"]["requested_stops"], ["plan", "draft", "final"])
+        self.assertEqual(p["workflow"]["publish_channel"], "publora")
+        self.assertEqual(p["formats"], list(wf_state.FORMATS))
+        self.assertTrue(p["learning"]["proposals"])
+        self.assertIn("gate draft on", out.stdout)
+
+    def test_full_keeps_motion_off_away_from_the_owners_computer(self):
+        env = {**self.env, "LINKEDIN_SURFACE": "cowork-cloud"}
+        out = run("setup_wizard.py", "mode", "full", env=env)
+        self.assertIn("ffmpeg runs only on your own computer", out.stdout)
+        self.assertFalse(self.profile()["motion"]["on"])
+
+    def test_lite_turns_routines_off_and_says_to_pause_them_in_the_app(self):
+        self.wizard("routines", "--enable", "weekly-plan")
+        out = self.wizard("mode", "lite")
+        self.assertEqual(self.profile()["routines"], [])
+        self.assertIn("pause or delete it there too", out.stdout)
+
+    def test_lite_plan_check_warns_on_formats_it_leaves_out(self):
+        self.wizard("mode", "lite")
+        self.new_item(type_="carousel")
+        out = run("reach_plan.py", "check", WEEK, "--json", env=self.env)
+        checks = {w["check"]: w["detail"] for w in json.loads(out.stdout)["warnings"]}
+        self.assertIn("format", checks)
+        self.assertIn("/setup mode full", checks["format"])
+
+    def test_lite_keeps_feedback_but_makes_no_proposals(self):
+        self.wizard("mode", "lite")
+        for script in ("design_learning.py", "skill_learning.py"):
+            out = run(script, "propose", env=self.env)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            self.assertIn("Lite mode keeps your feedback notes", out.stdout)
+
+    # ---------------------------------------------------------- install
+    def test_install_check_lists_every_row_with_a_line_to_run(self):
+        self.wizard("mode", "lite")
+        out = self.wizard("install")
+        self.assertIn("Software check for Lite", out.stdout)
+        for row in ("Python 3.9 or newer", "CairoSVG and Pillow", "Cairo library", "ffmpeg", "Kokoro"):
+            self.assertIn(row, out.stdout)
+
+    def test_install_refuses_in_a_scheduled_run(self):
+        env = {**self.env, "LINKEDIN_RUN_MODE": "scheduled"}
+        out = run("setup_wizard.py", "install", "--yes", env=env)
+        self.assertEqual(out.returncode, 3)
+        self.assertIn("owner's yes", out.stderr)
+
+    def test_missing_libraries_point_to_setup_install_and_ask_first(self):
+        with mock.patch.object(tools_env, "missing_here", return_value=["cairosvg", "pillow"]), \
+                mock.patch.object(tools_env, "venv_python", return_value=None):
+            rows = tools_env.check(self.root, "lite")
+        row = next(r for r in rows if r[1].startswith("CairoSVG"))
+        self.assertEqual(row[0], "MISSING")
+        self.assertIn("/setup install", row[3])
+        ff = next(r for r in rows if r[1].startswith("ffmpeg"))
+        self.assertIn(ff[0], ("PASS", "OPTIONAL"))
+
+    def test_system_lines_are_known_commands(self):
+        with mock.patch.object(tools_env, "system_kind", return_value="mac"):
+            self.assertEqual(tools_env.SYSTEM_LINES["cairo"][tools_env.system_kind()], "brew install cairo")
+        self.assertEqual(tools_env.SYSTEM_LINES["ffmpeg"]["apt"], "sudo apt install ffmpeg")
+
+    def test_reexec_runs_the_script_again_on_the_private_python(self):
+        venv = self.root / "tools" / "venv" / "bin"
+        venv.mkdir(parents=True)
+        (venv / "python3").write_text("", encoding="utf-8")
+        calls = []
+        env = {"LINKEDIN_STATE_DIR": str(self.root)}
+        with mock.patch.dict(os.environ, env), \
+                mock.patch.object(tools_env, "missing_here", return_value=["pillow"]), \
+                mock.patch.object(tools_env.os, "execv", side_effect=lambda py, argv: calls.append(argv)), \
+                mock.patch.object(tools_env.os, "name", "posix"), \
+                mock.patch.object(sys, "argv", ["render.py", "spec.json", "out"]):
+            os.environ.pop(tools_env.REEXEC_FLAG, None)
+            tools_env.reexec_if_needed()
+            self.assertEqual(calls[0][0], str(venv / "python3"))
+            self.assertEqual(calls[0][2:], ["spec.json", "out"])
+            # a re-run never re-runs again
+            tools_env.reexec_if_needed()
+            self.assertEqual(len(calls), 1)
+            os.environ.pop(tools_env.REEXEC_FLAG, None)
+
+    def test_reexec_does_nothing_when_the_libraries_are_here(self):
+        with mock.patch.object(tools_env, "missing_here", return_value=[]), \
+                mock.patch.object(tools_env.os, "execv") as execv:
+            tools_env.reexec_if_needed()
+            execv.assert_not_called()
+
+    def test_drawing_scripts_call_the_reexec(self):
+        plugin = SCRIPTS.parent.parent.parent
+        for rel in ("skills/visual-engine/scripts/render.py", "skills/visual-engine/scripts/motion.py",
+                    "skills/visual-engine/scripts/qa.py", "skills/workflow-core/scripts/images.py",
+                    "skills/workflow-core/scripts/brand_kit.py", "skills/workflow-core/scripts/design_profile.py"):
+            self.assertIn("tools_env.reexec_if_needed()", (plugin / rel).read_text(encoding="utf-8"), rel)
+        for hook in ("guard_publish.py", "guard_scraper.py", "lint_hook.py", "record_approval.py"):
+            self.assertNotIn("tools_env", (SCRIPTS / hook).read_text(encoding="utf-8"), hook)
+
+    # ---------------------------------------------------------- phone and zip
+    def test_show_lays_out_the_pack_for_a_phone(self):
+        item, _ = self.approved()
+        out = self.cal("show", item)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("Post text (copy it exactly", out.stdout)
+        self.assertIn(tw.CLEAN_POST.strip().splitlines()[0], out.stdout)
+        self.assertIn("When:", out.stdout)
+        missing = self.cal("show", "NOPE-1")
+        self.assertEqual(missing.returncode, 2)
+
+    def test_week_zip_holds_the_packs_and_the_calendar(self):
+        item, _ = self.approved()
+        out = self.cal("week-zip", WEEK)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        target = self.root / "packs" / f"week-{WEEK}.zip"
+        names = zipfile.ZipFile(target).namelist()
+        self.assertIn("calendar.md", names)
+        self.assertTrue(any(n.endswith(f"{item}/post.txt") for n in names), names)
+        self.assertEqual(self.cal("week-zip", "2031-01-06").returncode, 2)
+
+
+# Run only this file's tests here, not the workflow tests it borrows helpers from.
+for _name in [n for n in dir(tw.WorkflowTest) if n.startswith("test_")]:
+    setattr(AppModesTest, _name, None)
+
+
+if __name__ == "__main__":
+    unittest.main()

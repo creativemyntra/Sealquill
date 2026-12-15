@@ -1,7 +1,7 @@
 # Sealquill
 
 [![Verify plugin](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml/badge.svg)](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml)
-![Version 0.10.0](https://img.shields.io/badge/version-0.10.0-22D3EE)
+![Version 0.11.0](https://img.shields.io/badge/version-0.11.0-22D3EE)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-22D3EE)
 ![Claude plugin](https://img.shields.io/badge/Claude-plugin-0B1020)
 
@@ -209,7 +209,9 @@ checks: [docs/APP-TEST.md](docs/APP-TEST.md).
 - Python 3.9 or later, reachable as `python3`. The workflow uses only the
   standard library. On Windows, check that `python3 --version` works in the
   shell Claude Code uses; the hooks can't run without it.
-- Visuals: `python3 -m pip install cairosvg pillow` (and the Cairo library).
+- Visuals: CairoSVG and Pillow plus the Cairo library. `/setup install` checks
+  all of it in one pass and, on your yes, installs CairoSVG and Pillow into a
+  private Python in your state folder; it prints the line to run for Cairo.
 - Optional: ffmpeg for motion loops and slide videos; the free Kokoro voice
   for voiceover (`/setup narration --install`, about 350 MB, off by default).
 - Optional connectors: Publora (scheduling), Apify (your posts and
@@ -223,6 +225,7 @@ checks: [docs/APP-TEST.md](docs/APP-TEST.md).
 
 | Section | What you choose |
 | --- | --- |
+| `mode`, `install` | Lite (the default) or Full, then a one-pass software check |
 | `profile` | Your name, LinkedIn profile and time zone |
 | `connectors` | Publora and the scraper, each on or off |
 | `voice`, `story` | Your writing voice from past posts plus a short interview, and the material your posts draw on |
@@ -234,6 +237,12 @@ checks: [docs/APP-TEST.md](docs/APP-TEST.md).
 | `images`, `motion`, `narration` | Picture tool, motion loops, voiceover |
 | `routines` | Which optional scheduled runs you want |
 | `health` | The health check |
+
+Lite, the default, is two text posts a week with one still card each, final
+approval only and a ready-to-post pack, and runs in any Claude app. Full adds
+carousels, polls and articles, plan and draft stops, motion and slide videos,
+Publora, proposals and routines, and is best in Claude Code or Cowork
+([Lite or Full](docs/GUIDE.md#lite-or-full-section-0)).
 
 New setups start with reach defaults: three posts a week on Tue, Wed and Thu
 in the afternoon, one story, one framework and one opinion post, a poll at

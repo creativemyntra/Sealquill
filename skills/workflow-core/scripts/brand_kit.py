@@ -335,4 +335,6 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
+    import tools_env  # noqa: E402  (run on the state folder's private Python if this one lacks the picture libraries)
+    tools_env.reexec_if_needed()
     sys.exit(main())

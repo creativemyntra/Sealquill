@@ -42,7 +42,8 @@ Before running a script, load the workflow-core skill and set `LWC` as it says (
    one framework and one opinion post. A poll counts as `other` and goes in at
    most once a calendar month (`reach.polls_per_month`). One post a day.
    Links go in the first comment, not the post body (`reach.links_in_body`).
-6. **Choose format and structure.** Use only formats switched on. Pick a
+6. **Choose format and structure.** Use only the formats in `profile.json`
+   `formats` (Lite allows text posts only; `reach_plan.py check` warns otherwise). Pick a
    structure from `post-drafting`'s `references/structures.md`, never the
    same structure twice in one week, and prefer ones `learnings.md` says
    worked.

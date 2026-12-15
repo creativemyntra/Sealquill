@@ -25,6 +25,9 @@ post text, comments or visuals.
     post_calendar.py pack ITEM-ID [--visual FILE]   write or refresh the ready-to-post pack
     post_calendar.py mark ITEM-ID posted|scheduled  record what the owner did by hand
     post_calendar.py ics on|off [--reminder MINUTES]  the optional calendar file
+    post_calendar.py show ITEM-ID           the pack for a phone: text to copy inline, files to attach
+    post_calendar.py week-zip WEEK          one zip of the week's packs and the calendar, for apps
+                                            where a single download is easier than a folder
 
 `mark` is for the owner's own word: the approval hook records a typed
 `posted <ITEM-ID>` or `scheduled <ITEM-ID>` line; in chat, where hooks don't
@@ -36,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import zipfile
 import pathlib
 import re
 import shutil
@@ -532,6 +536,61 @@ def record_marks(root: pathlib.Path, prompt: str, session: str) -> list[str]:
     return [mark(root, item_id, what, session) for what, item_id in MARK_LINE.findall(prompt)]
 
 
+# ---------------------------------------------------------------- phone and zip
+
+ATTACH = (".png", ".jpg", ".pdf", ".mp4")
+
+
+def pack_folder(root: pathlib.Path, item_id: str):
+    hits = sorted(p for p in (root / "packs").glob(f"*-{item_id}") if p.is_dir())
+    return hits[-1] if hits else None
+
+
+def show(root: pathlib.Path, item_id: str) -> tuple[int, str]:
+    """A pack laid out for a phone chat: the text inline, ready to copy, then the files to attach."""
+    path = wf_state.find_item(root, item_id)
+    folder = pack_folder(root, path.stem if path else item_id)
+    if not folder:
+        return 2, f"No ready-to-post pack for {item_id} yet: it is made once the text is approved."
+    lines = [f"{folder.name}", ""]
+    card_text = (folder / "card.md").read_text(encoding="utf-8") if (folder / "card.md").is_file() else ""
+    when = next((ln[len("- When: "):] for ln in card_text.splitlines() if ln.startswith("- When: ")), "")
+    if when:
+        lines += [f"When: {when}", ""]
+    lines += ["Post text (copy it exactly; any edit needs a new approval):", "",
+              (folder / "post.txt").read_text(encoding="utf-8").rstrip(), ""]
+    if (folder / "first-comment.txt").is_file():
+        lines += ["First comment:", "", (folder / "first-comment.txt").read_text(encoding="utf-8").rstrip(), ""]
+    for extra in ("poll-question.txt", "poll-options.txt"):
+        if (folder / extra).is_file():
+            lines += [extra.replace("-", " ").replace(".txt", "").capitalize() + ":", "",
+                      (folder / extra).read_text(encoding="utf-8").rstrip(), ""]
+    files = sorted(f for f in folder.iterdir() if f.suffix.lower() in ATTACH and f.name != "poster.png")
+    if files:
+        lines += ["Attach:"] + [f"- {f}" for f in files]
+    if (folder / "alt-text.txt").is_file():
+        lines += ["", "Alt text: " + (folder / "alt-text.txt").read_text(encoding="utf-8").strip()]
+    return 0, "\n".join(lines)
+
+
+def week_zip(root: pathlib.Path, week: str) -> tuple[int, str]:
+    """Zip the packs of the week's items and the calendar into packs/week-<WEEK>.zip."""
+    ids = sorted(p.stem for p in (root / "weeks" / week / "items").glob("*.md"))
+    folders = [f for f in (pack_folder(root, i) for i in ids) if f]
+    if not folders:
+        return 2, f"Week {week} has no ready-to-post packs yet."
+    write_calendar(root)
+    target = root / "packs" / f"week-{week}.zip"
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
+        for folder in folders:
+            for f in sorted(folder.rglob("*")):
+                if f.is_file():
+                    z.write(f, f"{folder.name}/{f.relative_to(folder)}")
+        if (root / "calendar.md").is_file():
+            z.write(root / "calendar.md", "calendar.md")
+    return 0, f"Week zip ready: {target} ({len(folders)} pack(s))"
+
+
 # ---------------------------------------------------------------- command line
 
 def main(argv) -> int:
@@ -554,12 +613,20 @@ def main(argv) -> int:
     m = sub.add_parser("mark")
     m.add_argument("item")
     m.add_argument("what", choices=["posted", "scheduled"])
+    sh = sub.add_parser("show")
+    sh.add_argument("item")
+    wz = sub.add_parser("week-zip")
+    wz.add_argument("week")
     i = sub.add_parser("ics")
     i.add_argument("state", choices=["on", "off"])
     i.add_argument("--reminder", type=int)
     args = p.parse_args(argv)
     root = wf_state.state_dir()
 
+    if args.cmd in ("show", "week-zip"):
+        code, text = show(root, args.item) if args.cmd == "show" else week_zip(root, args.week)
+        print(text, file=sys.stdout if code == 0 else sys.stderr)
+        return code
     if args.cmd == "slot":
         path = wf_state.find_item(root, args.item)
         if not path:
