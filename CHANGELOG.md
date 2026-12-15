@@ -4,6 +4,32 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.8.0]
+
+Publishing routes: every approved post goes to Publora or to its
+ready-to-post pack, with the reason, and the pack has LinkedIn's own scheduler
+steps for a computer and for the phone app.
+
+### Added
+
+- `publish_preflight.py`: one check before any Publora write. It confirms the
+  approval, the guards, the setup's route, the format, the text and first
+  comment lengths, the time, the LinkedIn connection, the plan's horizon and
+  the room in the queue. Anything not confirmed sends the post to its pack.
+  `--apply` marks those posts manual and writes the reason on the card and
+  in the approvals log; `--publora-failed` does the same after a failed call.
+- Pack cards: separate steps for LinkedIn's scheduler on a computer and in
+  the phone app, the first comment as its own step, a note when the time is
+  outside LinkedIn's scheduling window, and "Why this pack" on a fallback.
+
+### Changed
+
+- The publisher agent runs the pre-flight once per batch and schedules only
+  the posts it clears.
+- The publish guard refuses to send a post to Publora once it was handed to
+  the owner as a pack, so a post can't go out twice.
+- Setup says Publora is optional and what happens to a post that doesn't fit.
+
 ## [0.7.1]
 
 Go-live checks: the plugin installs from its GitHub marketplace and from a zip

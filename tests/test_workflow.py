@@ -769,7 +769,20 @@ class WorkflowTest(unittest.TestCase):
         # auto with a scheduler: the approved text goes through
         self.wizard("connectors", "--scheduler", "publora", "--scraper", "none")
         self.assertEqual(self.wizard("choices", "--stops", "plan,final", "--publish", "auto").returncode, 0)
-        self.assertEqual(self.guard("mcp__Publora__create_post", schedule)[0], "allow")
+        # The post already handed over as a pack isn't also sent to Publora (it could post twice).
+        decision, reason = self.guard("mcp__Publora__create_post", schedule)
+        self.assertEqual(decision, "deny")
+        self.assertIn("could post it twice", reason)
+        # A post approved while publishing is auto goes through.
+        other = self.new_item(slot="pillar")
+        self.assertIn("Recorded", self.prompt(f"approve plan {WEEK}"))
+        text = CLEAN_POST.replace("drift.", "drift a lot.")
+        self.fill(other, post=text)
+        self.assertEqual(self.cli("set-status", other, "drafted").returncode, 0)
+        self.assertEqual(self.cli("write-review", other, "--verdict", "pass", "--note", "ok").returncode, 0)
+        self.assertEqual(self.cli("set-status", other, "reviewed").returncode, 0)
+        self.prompt(f"approve {other}")
+        self.assertEqual(self.guard("mcp__Publora__create_post", {**schedule, "content": text})[0], "allow")
 
     def test_r12_optional_slots(self):
         self.wizard("connectors", "--scheduler", "none", "--scraper", "none")

@@ -158,6 +158,19 @@ def upload_check(root: pathlib.Path, data: dict) -> tuple[str, str]:
     return "allow", ""
 
 
+def handed_over(root: pathlib.Path, item_id: str) -> str:
+    """Why an item that went to the owner as a pack must not also go to Publora, or ''."""
+    path = wf_state.find_item(root, item_id) if item_id else None
+    if not path:
+        return ""
+    meta, _ = wf_state.read_item(path)
+    if meta.get("status") in ("manual", "published"):
+        why = meta.get("fallback_reason") or "it is set to be posted by hand"
+        return (f"{path.stem} was handed to {wf_state.owner_name(root)} as a ready-to-post pack ({why}), "
+                "so it doesn't also go to Publora: that could post it twice.")
+    return ""
+
+
 def publishing_blocked(root: pathlib.Path) -> str:
     """Why nothing may go live from this session, or '' when the normal checks apply."""
     if wf_state.scheduled_run():
@@ -206,10 +219,13 @@ def guard(event: dict) -> tuple[str, str]:
             return "deny", "Rule check fails: " + "; ".join(f"{e['rule']} '{e['match']}'" for e in errors[:6])
         if not goes_live:
             return "allow", ""
+        rec = wf_state.approved_by_hash(root, wf_state.sha(text))
+        why = handed_over(root, rec.get("id", "")) if rec else ""
+        if why:
+            return "deny", why
         why = check_approved_text(root, text, comment_text(data))
         if why:
             return "deny", why
-        rec = wf_state.approved_by_hash(root, wf_state.sha(text))
         if rec and is_carousel(root, rec.get("id", "")):
             why = carousel_video_ok(root, rec["id"], data, rec, needs_media=True)
             if why:
@@ -234,6 +250,10 @@ def guard(event: dict) -> tuple[str, str]:
         rec = wf_state.active_approval(root, path.stem)
         if not rec:
             return "deny", f"{path.stem} has no active approval."
+        if goes_live:
+            why = handed_over(root, path.stem)
+            if why:
+                return "deny", why
         if (goes_live or media_list(data)) and str(meta.get("type", "")).strip().lower() == "carousel":
             why = carousel_video_ok(root, path.stem, data, rec, needs_media=False)
             if why:

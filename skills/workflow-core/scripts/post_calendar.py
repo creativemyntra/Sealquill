@@ -352,13 +352,25 @@ def alt_text(body: str) -> str:
 
 CHECKLIST = {
     "Publora": ["Publora has it queued: open the post in Publora and check the time and the visual.",
-                "If Publora shows an error, post this pack by hand or with LinkedIn's scheduler instead."],
-    "by hand": ["Open LinkedIn and start a post.",
-                "Paste post.txt exactly as it is.",
-                "Add the visual (or the PDF as a document, or the video), with alt-text.txt as its alt text.",
-                "Post now, or use LinkedIn's clock icon to schedule it for the time above.",
-                "If there is a first comment, add first-comment.txt as the first comment right after it goes live."],
+                "If Publora shows an error, post this pack by hand or with LinkedIn's own scheduler "
+                "(steps below), then type `scheduled <ID>` or `posted <ID>`."],
+    # LinkedIn's own scheduler, as LinkedIn's help describes it: the clock icon next to Post,
+    # a date and time from about 10 minutes to about three months ahead, Next, then Schedule.
+    "computer": ["On linkedin.com, select Start a post.",
+                 "Paste post.txt exactly as it is.",
+                 "Add the visual (or the PDF as a document, or the video) and give it alt-text.txt as its alt text.",
+                 "To post later, select the clock icon next to Post, pick the date and time above, "
+                 "select Next, then Schedule. To post now, select Post.",
+                 "Scheduled posts are listed under the clock icon, View all scheduled posts, "
+                 "where you can change the time or the text."],
+    "phone": ["In the LinkedIn app, tap Post and paste post.txt exactly as it is.",
+              "Add the visual or the video from your phone's photos, with alt-text.txt as its alt text.",
+              "To post later, tap the clock icon at the top, pick the date and time above, "
+              "tap Next, then Schedule. To post now, tap Post."],
+    "after": ["If there is a first comment, add first-comment.txt as the first comment right after it goes live "
+              "(LinkedIn's scheduler doesn't hold first comments)."],
 }
+
 
 
 def write_pack(root: pathlib.Path, item_id: str, visual: str | None = None) -> tuple[pathlib.Path | None, str]:
@@ -445,12 +457,29 @@ def card(root: pathlib.Path, path: pathlib.Path, meta: dict, hashes: dict, rec: 
                                            .get("first comment", "").strip()) else "")
               + ", alt-text.txt", "",
               "## Posting checklist", ""]
-    steps = CHECKLIST["Publora"] if how == "Publora" else CHECKLIST["by hand"]
+    if meta.get("fallback_reason"):
+        lines[lines.index("## Posting checklist")] = (
+            f"Why this pack: it was going to Publora, but {meta['fallback_reason']}, so it is yours to post.\n\n"
+            "## Posting checklist")
     if meta.get("type") == "poll":
         steps = ["Open LinkedIn, start a post and choose Create a poll.",
                  "Paste post.txt, then poll-question.txt and each line of poll-options.txt.",
                  "Post it at the time above (polls are posted by hand)."]
-    lines += [f"{i}. {s}" for i, s in enumerate(steps, 1)]
+        lines += [f"{i}. {s}" for i, s in enumerate(steps, 1)]
+    elif how == "Publora":
+        lines += [f"{i}. {s}" for i, s in enumerate(CHECKLIST["Publora"], 1)]
+        lines += ["", "### If you post it yourself instead", ""]
+        lines += [f"{i}. {s}" for i, s in enumerate(CHECKLIST["computer"] + CHECKLIST["after"], 1)]
+    else:
+        if when and not (now() + dt.timedelta(minutes=10) <= when <= now() + dt.timedelta(days=90)):
+            lines += ["LinkedIn's scheduler takes times from about 10 minutes to about three months ahead. "
+                      "If this time is outside that, post it on the day or schedule it nearer the time.", ""]
+        lines += ["### On a computer", ""]
+        lines += [f"{i}. {s}" for i, s in enumerate(CHECKLIST["computer"], 1)]
+        lines += ["", "### On the phone app", ""]
+        lines += [f"{i}. {s}" for i, s in enumerate(CHECKLIST["phone"], 1)]
+        lines += ["", "### After it goes live", ""]
+        lines += [f"{i}. {s}" for i, s in enumerate(CHECKLIST["after"], 1)]
     lines += ["", f"When it is live or scheduled, type `posted {path.stem}` or `scheduled {path.stem}` "
               "on its own line so the calendar keeps up.", ""]
     return "\n".join(lines)

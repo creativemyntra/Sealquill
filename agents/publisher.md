@@ -19,13 +19,26 @@ Publora call at all, treat every item as a manual item (step 5) and tell the
 owner why in one line. Never write the heartbeat file or run a hook script by
 hand to get past this check.
 
+Pre-flight, once for the whole batch, before any Publora write:
+- If publishing is not manual and the guard check passed, call
+  `account_context` and `list_connections` (read-only). Note whether LinkedIn
+  is connected, the scheduled-queue limit, how many posts are queued now, and
+  the scheduling horizon in days. Don't guess a number you didn't see: leave
+  that flag out.
+- Run `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/publish_preflight.py" check <ID> [<ID> ...]
+  --connected yes|no --queue-limit N --queued N --horizon-days N --apply`.
+  It sends each item to Publora or to its ready-to-post pack, with the
+  reason, and moves pack items to `manual` (their card says why). Anything it
+  couldn't confirm goes to the pack, so a missing answer never becomes a
+  Publora call.
+- Only items it lists as `Publora` go to steps 2 and 4. Never send a pack item
+  to Publora as well: the publish guard refuses it, because it could post twice.
+
 For each item at `approved`:
 1. Re-read the item. If its text changed since approval, stop: it needs a
    new review and approval.
-2. Publora items (`channel: publora`, type post):
-   - Call `account_context` and `list_connections`; copy the LinkedIn
-     `platformId` exactly. If LinkedIn isn't connected, stop and say so.
-   - Check the scheduled-queue limit and horizon from `account_context`.
+2. Publora items (the pre-flight said `Publora`, type post):
+   - Copy the LinkedIn `platformId` from `list_connections` exactly.
    - `create_post` with `content` = the `## Post` section exactly,
      `firstComment` = the `## First comment` section exactly (if any),
      `scheduledTime` in UTC, media from the rendered visual if it has a
@@ -59,11 +72,14 @@ For each item at `approved`:
    `post_calendar.py pack <ID>` writes it again) and its card's checklist.
    Then `state_cli.py set-status <ID> manual`. The scheduler doesn't take PDFs.
 6. If a Publora call fails or Publora isn't set up, don't retry it another
-   way: the pack is the fallback. Tell the owner to post it by hand or with
-   LinkedIn's own scheduler, and to type `posted <ID>` or `scheduled <ID>`
-   afterwards so the calendar keeps up.
+   way: the pack is the fallback. Run the pre-flight again for that item with
+   `--publora-failed --apply` so it moves to the pack with its reason. Tell
+   the owner to post it by hand or with LinkedIn's own scheduler (the card has
+   steps for a computer and for the phone app), and to type `posted <ID>` or
+   `scheduled <ID>` afterwards so the calendar keeps up.
 
-Report: each item, where it went, and the time in the owner's time zone.
+Report: each item, where it went and why (from the pre-flight), and the time
+in the owner's time zone.
 
 Never: change a word of approved text, react, comment, reshare, delete or
 use company_* tools, post from the shell, or retry a blocked call another way.

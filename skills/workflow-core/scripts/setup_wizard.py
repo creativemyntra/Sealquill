@@ -211,7 +211,12 @@ def cmd_connectors(root, args) -> int:
     save(root, up)
     print(f"Connectors recorded: scheduler {args.scheduler}, scraper {args.scraper}.")
     if args.scheduler == "none":
-        print("Without a scheduler, approved posts are handed to you to post by hand.")
+        print("Without a scheduler, every approved post gets a ready-to-post pack with steps to post it "
+              "by hand or with LinkedIn's own scheduler, on a computer or the phone app.")
+    else:
+        print("Publora is optional. Before each schedule the publisher checks the LinkedIn connection, "
+              "the queue and how far ahead your plan allows; anything that doesn't fit goes to its "
+              "ready-to-post pack instead, with the reason.")
     if args.scraper == "none":
         print("Without a scraper, the reach review asks you to paste reactions and comments.")
     return 0
