@@ -57,6 +57,7 @@ allow:                    optional; words passed past the date/quantity check
 ## Article         public (articles)
 ## Visual text     public words on the graphic
 ## Visual spec     internal: spec path and concept
+## How-to          internal, for setup and how-to posts: Trigger, Tools, Step (one per step), Approval, Output
 ## Voiceover       optional: lines the video reads, each one words from ## Post
 ## Claims          internal: `- <words in the text> | <link>` or `| own: <what you saw>`
 ## Sources         internal: links that back each claim

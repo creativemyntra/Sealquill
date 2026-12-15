@@ -94,7 +94,10 @@ plain, neutral writing.
    run `python3 -I "$LWC/lint_content.py" <item.md>`
    and fix each error by rewriting.
 7. **Hand over.** Write `## Visual text` (the few words the picture needs)
-   and set the item to `drafted`. Report the opening line, the structure
+   and set the item to `drafted`. For a post that explains a setup, a
+   workflow or how to do something, also write `## How-to`: `- Trigger:`,
+   `- Tools:` (by name), one `- Step:` per step in order (no numbers),
+   `- Approval:` and `- Output:`, with each label also in `## Visual text`. Report the opening line, the structure
    used and any claim that was cut.
 
 ## Never

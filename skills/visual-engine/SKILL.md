@@ -145,6 +145,8 @@ With `narration.on` in `profile.json` (off by default) and `--item ID`, the slid
 
 `qa.py` runs the same lint as posts (`$LWC/lint_content.py` in the workflow-core skill) on every word in the visual. The owner's `rule dates` and `rule quantities` switches in `profile.json` decide whether months, dates and quantities are flagged; the blocked-names list is always checked. A spec can let named words through with `allow_words`.
 
+With `--item ID` and the item's `## How-to` written (a setup, workflow or how-to post), the graphic must also show every tool by name, the trigger, each step, the approval point and the output; numbered steps fail, and a plan too big for one phone image fails until it has more than one page. A spec can carry the same plan in a `howto` block, and `"explains": "setup"` without a plan fails.
+
 With `--item ID` and the item's `## Visual text` written, every word a reader sees (headers and footers aside) must also be a word of the item's approved text: a near miss is reported as a spelling mistake, anything else as a word nobody approved.
 
 ## Brand, copy and file checks

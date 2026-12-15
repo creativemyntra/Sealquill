@@ -24,6 +24,7 @@ Open the `-sheet.png` contact sheet, where each page is 360 px wide, the size of
 | Accent | The brand accent colour on one element at most |
 | Content rules | Every word, header, footer and stamp included, goes through the same lint as posts. The owner's `rule dates` and `rule quantities` switches decide whether months, dates and quantities are flagged. Blocked names are always flagged |
 | Spelling | With `--item`: every word a reader sees is in the item's approved text (Visual text, Post, First comment) |
+| How-to | When the item has `## How-to` (or the spec a `howto` block): the tools by name, the trigger, each step, the approval point and the output are all on the graphic; no numbered steps; a plan too big for one phone image (more than five steps, four tools or nine labels) needs more than one page |
 | Brand | Fonts from the brand kit; colours from the kit or blends of two kit colours, at most 2% of the page outside (pictures only warned) |
 | Copy | Not too close to any third-party reference |
 | LinkedIn limits | Image size, shape and width; PDF size and page count (`config/qa.json`) |

@@ -2655,6 +2655,79 @@ print(json.dumps(made))
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn("spelling not checked", self.check_json(out_dir)["note"])
 
+    HOWTO_PLAN = ("- Trigger: Monday morning\n- Tools: Claude Code, Publora\n"
+                  "- Step: Agent reads the plan\n- Step: Agent drafts the posts\n"
+                  "- Approval: You approve each post\n- Output: Posts queued in Publora\n")
+
+    @staticmethod
+    def howto_image(steps=None, closing="Posts queued in Publora"):
+        steps = steps or [["agent", "Agent reads the plan", "Claude Code"],
+                          ["report", "Agent drafts the posts", "Claude Code"],
+                          ["approve", "You approve each post", "Publora"]]
+        return {"slug": "t", "pages": [{"layout": "steps", "kicker": "Monday morning",
+                                        "headline": "Claude Code, *Publora*", "steps": steps,
+                                        "closing": closing}]}
+
+    def test_howto_plan_parsing_and_checks(self):
+        self.need_pil()
+        qa = self.qa_mod()
+        plan = qa.parse_howto(self.HOWTO_PLAN)
+        self.assertEqual(plan["tools"], ["Claude Code", "Publora"])
+        self.assertEqual(len(plan["steps"]), 2)
+        self.assertIsNone(qa.parse_howto(""))
+        texts = ["Monday morning", "Claude Code", "Publora", "Agent reads the plan", "Agent drafts the posts",
+                 "You approve each post", "Posts queued in Publora"]
+        page = {"texts": [{"kind": "body", "text": t} for t in texts]}
+        self.assertEqual(qa.howto_issues({}, [page], plan), [])
+        # a tool or the approval point left off the graphic fails
+        short = {"texts": [x for x in page["texts"] if x["text"] not in ("Publora", "Posts queued in Publora",
+                                                                       "You approve each post")]}
+        issues = qa.howto_issues({}, [short], plan)
+        self.assertTrue(any("tool 'Publora'" in i for i in issues), issues)
+        self.assertTrue(any("approval point" in i for i in issues), issues)
+        # a plan with no tools or a single step is incomplete
+        issues = qa.howto_issues({}, [page], {**plan, "tools": [], "steps": plan["steps"][:1]})
+        self.assertTrue(any("no tool in the plan" in i for i in issues), issues)
+        self.assertTrue(any("only one step" in i for i in issues), issues)
+        # numbered steps, in the plan or on the graphic
+        numbered = {"texts": page["texts"][:3] + [{"kind": "body", "text": "1. Agent reads the plan"}] + page["texts"][4:]}
+        self.assertTrue(any("numbered on the graphic" in i for i in qa.howto_issues({}, [numbered], plan)))
+        self.assertTrue(any("is numbered" in i for i in
+                            qa.howto_issues({}, [page], {**plan, "steps": ["Step 1: Agent reads the plan",
+                                                                           "Agent drafts the posts"]})))
+        # too much for one image needs the slide version; two pages are fine
+        big = {**plan, "steps": [f"Agent does part {w}" for w in ("one", "two", "three", "four", "five", "six")]}
+        busy = {"texts": page["texts"] + [{"kind": "body", "text": s} for s in big["steps"]]}
+        self.assertTrue(any("slide version" in i for i in qa.howto_issues({}, [busy], big)))
+        self.assertFalse(any("slide version" in i for i in qa.howto_issues({}, [busy, page], big)))
+        # the spec can carry the plan; a spec that says it explains a setup without one fails
+        self.assertEqual(qa.howto_issues({"howto": {"trigger": "Monday morning", "tools": ["Claude Code", "Publora"],
+                                                    "steps": ["Agent reads the plan", "Agent drafts the posts"],
+                                                    "approval": "You approve each post",
+                                                    "output": "Posts queued in Publora"}}, [page]), [])
+        self.assertTrue(qa.howto_issues({"explains": "setup"}, [page]))
+        self.assertEqual(qa.howto_issues({}, [page]), [])      # not a how-to: nothing to check
+
+    def test_howto_graphic_render_fails_without_tools_and_steps(self):
+        self.need_image_libs()
+        item = self.visual_item("Monday morning\nClaude Code, Publora\nAgent reads the plan\n"
+                                "Agent drafts the posts\nYou approve each post\nPosts queued in Publora")
+        path = next(self.root.rglob(f"{item}.md"))
+        path.write_text(path.read_text(encoding="utf-8").rstrip("\n") + "\n\n## How-to\n\n" + self.HOWTO_PLAN,
+                        encoding="utf-8")
+        out, out_dir = self.render(self.howto_image(), "--item", item)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        # the same graphic without the output and with a tool missing fails, and says what is missing
+        steps = [["agent", "Agent reads the plan", "Claude Code"], ["report", "Agent drafts the posts", "Claude Code"],
+                 ["approve", "You approve each post", "Claude Code"]]
+        out, out_dir = self.render({**self.howto_image(steps, closing="You approve each post"),
+                                    "pages": [{**self.howto_image(steps)["pages"][0],
+                                               "headline": "Claude Code", "closing": "Claude Code"}]},
+                                   "--item", item)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("doesn't show the tool 'Publora'", out.stdout)
+        self.assertIn("doesn't show the output", out.stdout)
+
     def test_d11_fonts_and_colours_stay_inside_the_brand_kit(self):
         self.need_pil()
         qa = self.qa_mod()

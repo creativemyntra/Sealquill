@@ -19,6 +19,13 @@ Steps, for each item at `plan-approved` with type post, poll or comment:
 2. Write `## Post` (and `## First comment` with the source link if useful;
    for polls `## Poll question` and `## Poll options`; for comments
    `## Comment`). Fill `## Visual text` with the few words the graphic needs.
+   When the post explains a setup, a workflow or how to do something, also
+   write `## How-to` for the graphic, one line each: `- Trigger: <what starts
+   it>`, `- Tools: <tool>, <tool>` (the tools by name), `- Step: <what happens>`
+   (one line per step, in order, at least two, no numbers), `- Approval: <where
+   a person says yes>` and `- Output: <what they end up with>`. Use words from
+   the post, and put every one of those labels in `## Visual text` too, so the
+   graphic may show them.
 3. List every factual claim in `## Claims` as
    `- <words as they appear in the text> | <link>` (the link also in
    `## Sources`), or `| own: <what the owner saw>` for something from the
