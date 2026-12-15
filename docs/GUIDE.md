@@ -2,7 +2,7 @@
 
 ## Overview
 
-Sealquill is a Claude plugin by Amar Singh (version 0.7.1). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
+Sealquill is a Claude plugin by Amar Singh (version 0.8.0). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
 
 It is built for any professional who posts on LinkedIn. Your topics, voice, brand and rules come from a setup wizard, not from the plugin, so nothing personal ships with it.
 
@@ -309,6 +309,19 @@ Nothing goes out on its own. After you approve an item, the publisher acts only 
 | Publora (auto) | Publora connected, LinkedIn linked in Publora, `--publish auto`, and the guards are running | The exact approved text and first comment are scheduled at the slot's time. The hook blocks the call if one word differs from what you approved |
 | By hand (manual) | Everything else | You get the item's ready-to-post pack: the exact text, the first comment, the file and a checklist. Post it now, or schedule it with LinkedIn's own scheduler. The item is marked manual |
 
+### The Publora check before scheduling
+
+Before any Publora write, the publisher reads Publora's account and connections (read-only) and runs one check for the whole batch:
+
+```bash
+python3 skills/workflow-core/scripts/publish_preflight.py check <ITEM-ID> [<ITEM-ID> ...] \
+  --connected yes --queue-limit 3 --queued 1 --horizon-days 7 --apply
+```
+
+Each item goes to Publora only when all of these hold: it is approved and its text still matches; the guards are running; your setup sends it to Publora; Publora takes the format; the post is up to 3,000 characters and the first comment up to 1,250; its time is at least 10 minutes away; LinkedIn is connected in Publora; the time is inside your Publora plan's horizon; and the queue has room (the soonest posts get the room first). Anything the publisher could not confirm counts as a no.
+
+Every other item goes to its ready-to-post pack. With `--apply` it is marked manual, the reason is written on its card ("Why this pack: ..."), and the calendar is updated. If a Publora call fails later, the publisher runs the check again with `--publora-failed --apply` instead of trying another way. A post that went to its pack is never also sent to Publora: the publish guard refuses it, because it could post twice.
+
 ### The calendar and ready-to-post packs
 
 Every post has a real day, time and time zone. The strategist sets them when it plans the week; any it leaves out get your setup's days and times when you approve the plan. `calendar.md` in your state folder lists every post, soonest first, with its format, route and status: planned, drafted, approved, scheduled, posted or missed. `/lw-status` shows today and the next seven days at the top.
@@ -322,6 +335,8 @@ visual.png, carousel.pdf, ebook.pdf or video.mp4 (+ poster.png)
 alt-text.txt       what the visual shows, for screen readers
 card.md            day, time and zone, route, status, approval, text check and a posting checklist
 ```
+
+A by-hand card has two sets of steps for LinkedIn's own scheduler, one for a computer (Start a post, the clock icon next to Post, pick the date and time, Next, Schedule; scheduled posts are under View all scheduled posts) and one for the phone app (Post, the clock icon at the top, the date and time, Next, Schedule), then a reminder to add the first comment once the post is live. LinkedIn's scheduler takes times from about 10 minutes to about three months ahead; the card says so when a time falls outside that. A Publora card keeps the computer steps as a backup.
 
 The date is only in the folder name, the card and the calendar, never in the post, the comment or the visual. Whatever the route, the pack is there: if Publora is down, full or not set up, post the pack by hand or with LinkedIn's scheduler. Then type `posted <ITEM-ID>` or `scheduled <ITEM-ID>` on its own line so the calendar keeps up. A post whose time passed without either shows as missed.
 
@@ -715,6 +730,7 @@ Start with `/setup health` (or `/setup doctor`). It shows where you are running 
 
 | Problem | Fix |
 | --- | --- |
+| A post went to its pack instead of Publora | Its card says why under "Why this pack". Fix that (for example, connect LinkedIn in Publora or wait for room in the queue) and post this one by hand or with LinkedIn's scheduler |
 | Everything is handed to me by hand | Check: Publora connected (`/setup connectors`), LinkedIn linked inside Publora, `--publish auto` chosen, and you are in Claude Code or desktop Cowork. In chat, by hand is expected |
 | "Guards not running" | The guard file is older than 12 hours or hooks did not run. Start a new session in Claude Code or Cowork and try again. Never create the file by hand |
 | Publora call blocked | The text differs from what you approved, or the video file changed. Re-approve the current version |

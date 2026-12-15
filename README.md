@@ -1,7 +1,7 @@
 # Sealquill
 
 [![Verify plugin](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml/badge.svg)](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml)
-![Version 0.7.1](https://img.shields.io/badge/version-0.7.1-22D3EE)
+![Version 0.8.0](https://img.shields.io/badge/version-0.8.0-22D3EE)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-22D3EE)
 ![Claude plugin](https://img.shields.io/badge/Claude-plugin-0B1020)
 
@@ -14,7 +14,7 @@ everything against your rules, and schedules a post only after you type your
 approval for that exact text. The approval is enforced by hooks, not by a
 prompt, so no instruction can skip it.
 
-**Version:** 0.7.1 ([CHANGELOG](CHANGELOG.md)) ·
+**Version:** 0.8.0 ([CHANGELOG](CHANGELOG.md)) ·
 **Licence:** MIT ([LICENSE](LICENSE)) ·
 **Author:** Amar Singh ([github.com/creativemyntra](https://github.com/creativemyntra)) ·
 **Support:** [GitHub Issues](https://github.com/creativemyntra/sealquill/issues)
@@ -140,7 +140,7 @@ flowchart LR
 | Learn your style | `design-analyst` | Turns your design references into a style profile and a one-page brand guide you approve with `approve brand <ID>` |
 | Design | `visual-designer` | Draws picture-led visuals in your brand, checks several versions, shows the best, and adds a motion loop or a slide video (with voiceover if you turn it on) |
 | Review | `compliance-reviewer` | Checks rules, names and sources, builds the review pack, then stops for `approve <ITEM-ID>` |
-| Publish | `publisher` | Schedules approved posts in Publora, or writes a dated ready-to-post pack for you to post or schedule in LinkedIn yourself |
+| Publish | `publisher` | Checks each approved post first (LinkedIn connected, room in the queue, inside your plan's horizon), schedules the ones that pass in Publora, and sends the rest to a dated ready-to-post pack with the reason and LinkedIn scheduler steps for a computer and the phone app |
 
 Every approved post lands in `calendar.md` by day and time, with its route
 (Publora, LinkedIn's own scheduler, or by hand) and its status.
