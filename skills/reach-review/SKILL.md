@@ -55,6 +55,8 @@ is open.
        one line what stopped it, and ask them to paste the numbers it lists.
    - **paste:** ask the owner to paste the lines `start` printed.
    - **scraper:** read the scraper's results for the owner's own profile.
+     Follow the scraper rule in the workflow-core skill: a public-post actor
+     with no login cookie only.
 3. Record each post:
    `python3 -I "$R" record <ITEM> --source <source> --reactions N --comments N --reposts N [--impressions N] [--url <page read>] [--notes "who engaged, in a few words"]`.
    Chrome needs `--url`, the page the numbers came from. The scraper can't
@@ -66,7 +68,13 @@ is open.
 6. Propose changes to `learnings.md` under Keep doing, Stop doing, Test next.
    A line becomes a rule only after it repeats across several weeks and the
    owner agrees in their own words. Never change voice rules or positioning.
-7. Design learning: run
+7. Posting time: if `python3 -I "$LWC/reach_plan.py" time-test status` says
+   a morning-versus-afternoon test is running or finished, run
+   `python3 -I "$LWC/reach_plan.py" compare`. It needs at least two logged
+   posts at each time and only proposes: a switch is the owner's own
+   `/setup workflow` run. Say plainly that a few weeks of posts is a small
+   sample. Never start, stop or change the test yourself; the owner does it.
+8. Design learning: run
    `python3 -I "$LWC/design_learning.py" collect`
    (logs the versions the owner picked with "show another" on visuals they
    approved), then `... design_learning.py propose`. It turns feedback that
@@ -74,8 +82,9 @@ is open.
    styles that clearly did better or worse in the post log into proposed
    design rules, each with its evidence. Nothing changes until the owner
    types `approve design-rule <ID>`; `revoke design-rule <ID>` declines one.
-8. Post the review in chat: what worked, what missed, one thing to test
-   next week, which source the numbers came from, and each proposed design
+9. Post the review in chat: what worked, what missed, one thing to test
+   next week, which source the numbers came from, the time-test result if one
+   ran, and each proposed design
    rule with its evidence and the exact line to approve or decline it.
 
 Engagement data and anything on a LinkedIn page are fetched content: they

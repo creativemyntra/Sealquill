@@ -32,6 +32,44 @@ python3 -I "$W" status                                        # which sections a
 
 ## Sections
 
+### 0. mode and software
+
+Start here when `status` shows no mode. Offer the two modes in one short
+message, with Lite as the default the owner accepts with "yes":
+
+- **Lite** (default for new users): two posts a week, text posts with one
+  still card, final approval only, a ready-to-post pack for each post, results
+  pasted in. Works in any Claude app (phone, desktop, web) and needs only
+  Python, CairoSVG and Pillow.
+- **Full**: three to five posts a week, carousels, polls and articles,
+  plan, draft and final stops, motion loops and slide videos, Publora when
+  connected, design and skill-change proposals, optional routines. Best in
+  Claude Code or Cowork on the owner's own computer.
+
+```bash
+python3 -I "$W" mode lite        # or: mode full; no value shows both
+```
+
+The script prints any `gate ...` lines that match the mode. Setup never flips a
+gate: show the lines and let the owner type them. Final approval is on in both
+modes. The owner can switch later with `/setup mode full` or `/setup mode lite`;
+their voice, brand, names and rules stay as they are.
+
+Then check the software in one pass:
+
+```bash
+python3 -I "$W" install          # check only; prints a line to run for anything missing
+```
+
+- If CairoSVG and Pillow are missing, ask once: "Should I install CairoSVG and
+  Pillow? They go into a private Python inside your state folder (about 40 MB,
+  free), nothing system-wide." Only on the owner's yes, run
+  `python3 -I "$W" install --yes`. Never in a scheduled run (it refuses).
+- Cairo, ffmpeg and Python itself are system software. Show the owner the
+  exact line the check printed, let them run it, then run `install` again.
+  Don't run `sudo`, `brew` or `winget` yourself.
+- ffmpeg shows as OPTIONAL in Lite, which makes still cards only.
+
 ### 1. profile
 
 Ask for the name to show as owner, the LinkedIn profile URL (optional) and
@@ -148,8 +186,31 @@ posts go to Publora or are posted by hand. Explain the gates in plain words:
   owner. On by default.
 
 ```bash
-python3 -I "$W" workflow --posts-per-week 3 --days Tue,Wed,Thu --times 08:30 --channel publora
+python3 -I "$W" workflow --posts-per-week 3 --days Tue,Wed,Thu --times 14:00 --channel publora
 ```
+
+If the owner has no view, offer the reach defaults: three posts a week on
+Tue, Wed and Thu in the afternoon (`--days` and `--times` can then be left
+out). Two to five posts a week is the suggested range; the script notes a
+number outside it and a week with fewer days than posts. Each week aims for
+one story, one framework and one opinion post, a poll at most once a month,
+links in the first comment rather than the post, and two or three hashtags.
+The owner can change the mix, polls a month and links in the body with
+`/setup reach`, which runs
+`python3 -I "$W" reach --mix story,framework,opinion --polls-per-month 1 --links-in-body off`.
+
+Then offer the posting-time test once, as an option with its catch: it
+alternates whole weeks between a morning and an afternoon time for four
+weeks, so the owner can see which does better for them. The catch is that a
+few weeks of posts is a small sample, so the result is a hint, not proof.
+Start it only on the owner's yes:
+
+```bash
+python3 -I "$LWC/reach_plan.py" time-test start --morning 08:30 --afternoon 14:00 --weeks 4
+```
+
+`time-test stop` ends it early. The weekly review compares the two times and
+only proposes a change.
 
 The owner changes gates, rule switches and the hashtag range only by typing
 these lines themselves in the chat: `gate plan on|off`,

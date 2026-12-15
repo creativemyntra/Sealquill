@@ -4,6 +4,94 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.11.0]
+
+Lite and Full modes, a one-pass software check that can install the picture
+libraries into a private Python, and packs that work on a phone.
+
+### Added
+
+- `/setup mode lite|full`. Lite, the default for new users: two posts a
+  week, text posts with one still card, final approval only, ready-to-post
+  packs, pasted results, no proposals and no routines. Full: three to five
+  posts, every format, plan, draft and final stops, motion, Publora when
+  connected, proposals. Setup prints the `gate` lines to type and never flips
+  a gate; final approval stays on in both.
+- `/setup install`: checks Python, CairoSVG and Pillow, the Cairo library,
+  ffmpeg and the voice in one pass and prints the exact line for this
+  computer. On the owner's yes (`--yes`, refused in scheduled runs) it makes
+  `linkedin-state/tools/venv` and installs CairoSVG and Pillow there. The
+  drawing scripts re-run on it when the normal Python lacks them; hooks
+  never use it.
+- `post_calendar.py show <ID>` (approved text inline, files to attach) and
+  `post_calendar.py week-zip <monday>` (one zip of the week's packs and the
+  calendar).
+- Profile keys `mode`, `formats`, `learning.proposals` and `tools.python`;
+  doctor rows for the mode and formats; a `format` plan check.
+
+### Changed
+
+- The doctor's picture-library row accepts the private Python and points to
+  `/setup install` instead of a system-wide `pip install`.
+- Existing profiles are unchanged: no mode picked, every format allowed,
+  proposals on.
+
+## [0.10.0]
+
+Risk controls: the scraper can't sign in to LinkedIn as the owner, LinkedIn
+scrapers run only when setup turned them on, and every risky choice comes
+with the LinkedIn terms warning and a page that explains it.
+
+### Added
+
+- `guard_scraper.py` (PreToolUse on Apify tools): refuses any call that
+  carries a LinkedIn login cookie, and any LinkedIn actor run while the
+  scraper is off in setup. Reading docs, actor details and results, and
+  Apify use that isn't LinkedIn, stay allowed.
+- `docs/LINKEDIN-TERMS.md`: what LinkedIn's terms say in plain words, the
+  risk of each optional feature, and the no-risk setup.
+- The scraper rule in the workflow-core skill, followed by every skill that
+  may use Apify (public-post actors with no login only; check an actor's
+  input schema first; never ask for a cookie).
+
+### Changed
+
+- `/setup connectors` with the scraper, and `/setup chrome` with Chrome or the
+  scraper as the source, now print the LinkedIn terms warning.
+
+## [0.9.0]
+
+Reach defaults: new setups start with a posting rhythm aimed at reach, the
+planner checks each week against it, and an optional test compares a morning
+and an afternoon posting time. Saved settings are kept as they are.
+
+### Added
+
+- `reach_plan.py check <monday>`: warns on more posts than the setup's count,
+  a post without a kind, a week without one story, one framework and one
+  opinion post, more polls in a month than allowed, and two posts on one day.
+- `reach_plan.py time-test start|stop|status`: alternates whole weeks between
+  a morning and an afternoon time (four weeks by default). Started and stopped
+  only by the owner in a live session; the calendar uses the test time while
+  it runs.
+- `reach_plan.py compare`: compares the two times from logged results once
+  each side has two posts, and only proposes a change with a small-sample
+  warning. `reach_cli.py record` now keeps every result in
+  `reach/results.jsonl`.
+- `/setup reach`: change the weekly mix, polls a month and links in the body.
+- `state_cli.py new-item --kind story|framework|opinion|other`.
+- A `link-in-body` warning for a link in the post text (the first comment is
+  fine), switchable with `reach.links_in_body`.
+- The posting checklist reminds the owner to be around for early comments.
+
+### Changed
+
+- New profiles: hashtags two to three (was none to five), a `reach` block
+  with the weekly mix, polls per month and the time test.
+- `/setup workflow`: days default to Tue, Wed and Thu and time to 14:00 when
+  none are given, with a note outside two to five posts a week or when there
+  are fewer days than posts.
+
 ## [0.8.0]
 
 Publishing routes: every approved post goes to Publora or to its

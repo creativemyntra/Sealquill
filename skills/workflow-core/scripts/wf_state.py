@@ -60,6 +60,9 @@ TRANSITIONS = {
 }
 
 ITEM_TYPES = {"post", "poll", "article", "carousel", "ebook", "comment"}
+# What a post does for the weekly mix (profile reach.mix): set by the planner on new-item.
+FORMATS = ("post", "carousel", "poll", "article")
+POST_KINDS = ("story", "framework", "opinion", "other")
 # Types Publora cannot carry; the publisher hands these to the owner. A carousel with a
 # checked slide video (state_cli.py set-video) is the exception: the video can be scheduled.
 MANUAL_TYPES = {"poll", "article", "carousel", "ebook"}
@@ -186,6 +189,9 @@ def guards_alive(root: pathlib.Path) -> bool:
 
 
 PROFILE_DEFAULTS = {
+    # lite or full, picked with `/setup mode` (Lite is the default for new users).
+    # Empty until picked; existing profiles keep working as they were.
+    "mode": "",
     "owner_name": "",
     "linkedin_url": "",
     "timezone": "",
@@ -206,6 +212,16 @@ PROFILE_DEFAULTS = {
         "slots": {"trending": True, "upcoming": True},
         # How a cycle starts: on-demand (/weekly-cycle) or scheduled routines too.
         "start": "on-demand",
+    },
+    # Reach defaults for everyone (the owner's own settings override them):
+    # the weekly mix of post kinds, polls at most this many a month, links kept
+    # out of the post body (a warning, so the link goes in the first comment),
+    # and the morning-versus-afternoon test, off until `reach_plan.py time-test start`.
+    "reach": {
+        "mix": ["story", "framework", "opinion"],
+        "polls_per_month": 1,
+        "links_in_body": False,
+        "time_test": {"on": False, "morning": "08:30", "afternoon": "14:00", "weeks": 4, "start": ""},
     },
     # free = Claude's web search only; deep = also the optional LinkedIn scraper.
     "research": {"depth": "free"},
@@ -230,6 +246,10 @@ PROFILE_DEFAULTS = {
     "narration": {"on": False, "tool": "kokoro", "voice": "af_heart", "speed": 1.0, "lang": "en-us",
                   "captions": True, "python": "", "model_dir": "", "cost_note": "",
                   "api": {"base_url": "", "model": "", "voice": "", "key_env": "LINKEDIN_VOICE_API_KEY"}},
+    # Post formats the planner may use (Lite keeps to text posts with one still card).
+    "formats": ["post", "carousel", "poll", "article"],
+    # Design-rule and skill-change proposals from feedback (Lite keeps the notes only).
+    "learning": {"proposals": True},
     "routines": [],
     "setup": {},
     "rules": {
@@ -241,7 +261,7 @@ PROFILE_DEFAULTS = {
         "quantities": False,
         "em_dash": False,
         "replace_people": False,
-        "hashtags": {"min": 0, "max": 5},
+        "hashtags": {"min": 2, "max": 3},
         "extra_banned_phrases": [],
     },
 }

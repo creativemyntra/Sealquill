@@ -2,7 +2,7 @@
 
 ## Overview
 
-Sealquill is a Claude plugin by Amar Singh (version 0.8.0). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
+Sealquill is a Claude plugin by Amar Singh (version 0.11.0). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
 
 It is built for any professional who posts on LinkedIn. Your topics, voice, brand and rules come from a setup wizard, not from the plugin, so nothing personal ships with it.
 
@@ -137,6 +137,7 @@ Type `/setup` in the folder (Claude Code or Cowork) or the chat where you will w
 
 | # | Section | What it asks and saves |
 | --- | --- | --- |
+| 0 | `mode`, `install` | Lite (the default) or Full, then a one-pass software check. On your yes, `install` puts CairoSVG and Pillow into a private Python in your state folder |
 | 1 | `profile` | Your name, LinkedIn profile link and time zone |
 | 2 | `connectors` | Finds a scheduler (Publora) and a scraper (Apify) if connected. Flags: `--scheduler publora\|none --scraper apify\|none` |
 | 3 | `voice` | Builds your voice profile from your past posts: pasted, found by free web search, or pulled by the scraper. Adds a short interview if you have fewer than 5 posts |
@@ -153,6 +154,44 @@ Type `/setup` in the folder (Claude Code or Cowork) or the chat where you will w
 | 14 | `narration` | Voiceover on or off; optional free voice install |
 | 15 | `routines` | Which scheduled runs you want (records the choice only) |
 | 16 | `health` | Runs the doctor and tells you what to fix |
+
+### Lite or Full (section 0)
+
+Pick one when you start. Lite is the default for new users; switch any time with `/setup mode lite` or `/setup mode full`. Your voice, brand, blocked names and rules stay as they are when you switch.
+
+| | Lite | Full |
+| --- | --- | --- |
+| Best for | Any Claude app, phone included | Claude Code or Cowork on your own computer |
+| Posts a week | 2 | 3 to 5 |
+| Formats | Text post with one still card | Text, carousel, poll and article |
+| Approval stops | Final only (always on) | Plan, draft and final |
+| Visuals | One still card from your brand kit | Stills, motion loops, slide videos, picture tools |
+| Publishing | Ready-to-post pack | Publora when connected, else the pack |
+| Results review | You paste the numbers | Paste, Chrome or the scraper (each with its warning) |
+| Learning | Feedback notes | Notes plus design and skill-change proposals |
+| Routines | None | Optional weekly plan, draft batch and results review |
+| Software | Python 3, CairoSVG, Pillow, Cairo | The same plus ffmpeg, and the voice model if you turn voiceover on |
+
+Setup never changes an approval stop for you. When a mode needs a different stop, it prints the line, for example `gate plan off`, and you type it. Final approval is on in both modes.
+
+### The software check
+
+`/setup install` checks everything in one pass and prints the exact line for your computer for anything missing:
+
+```text
+Software check for Lite on Darwin (mac):
+PASS     Python 3.9 or newer  (3.12.4)
+MISSING  CairoSVG and Pillow (drawing)
+         run: /setup install (asks first, then installs them into the state folder)
+MISSING  Cairo library (used by CairoSVG)
+         run: brew install cairo
+OPTIONAL ffmpeg (motion loops and slide videos)
+OPTIONAL Free Kokoro voice  (narration is off)
+```
+
+- CairoSVG and Pillow: Claude asks first. On your yes it makes a private Python inside `linkedin-state/tools/venv` and installs both there (about 40 MB, free). Nothing goes into your system Python, which also avoids the "externally managed environment" refusal on newer Macs and Linux. The drawing scripts switch to it by themselves; the workflow and the hooks stay on your normal Python.
+- Cairo, ffmpeg and Python itself are system software, so you run the line yourself (Claude never runs `sudo`, `brew` or `winget`), then run `/setup install` again.
+- On Windows, Cairo comes with the GTK runtime for Windows; the check says so.
 
 ### Your workflow choices (section 8)
 
@@ -226,6 +265,24 @@ By default a week has three slots: an `anchor` post on the main trend, a `pillar
 | Poll | poll-builder | By hand (Publora does not take polls) |
 | Article | longform-writer | By hand |
 | Ebook | longform-writer and ebook-designer | By hand (PDF) |
+
+### Reach defaults
+
+New setups start with defaults aimed at reach. Your own settings always win.
+
+| Default | What it means | Change it |
+| --- | --- | --- |
+| Three posts a week | Two to five is the suggested range | `/setup workflow` |
+| Tue, Wed and Thu, afternoon (14:00) | The days and time new setups get when you give none | `/setup workflow` |
+| One story, one framework, one opinion post | The planner gives each post a kind and checks the mix | `/setup reach --mix story,framework,opinion` |
+| A poll at most once a month | Polls are posted by hand | `/setup reach --polls-per-month N` |
+| No links in the post body | A link in the post gets a warning; put it in the first comment | `/setup reach --links-in-body on` |
+| Two or three hashtags | Fewer or more gets a warning | Type `hashtags <min> <max>` |
+| Reply to early comments | The posting checklist reminds you to be around for the first hour or so | None needed |
+
+Before you see the plan, `reach_plan.py check <monday>` warns on too many posts, a missing kind, a week without the full mix, too many polls in a month and two posts on one day. The plan either fixes each warning or says why it stays.
+
+**Posting-time test (optional).** Setup offers it once. It alternates whole weeks between a morning and an afternoon time, four weeks by default, so every posting day is tried at both times. The weekly review compares the two once there are at least two logged posts at each time, and only proposes a change: you switch with `/setup workflow`. A few weeks of posts is a small sample, so read the result as a hint. Start or stop it yourself with `reach_plan.py time-test start` or `time-test stop`; scheduled runs can't.
 
 ### When chat has no agents
 
@@ -341,6 +398,8 @@ A by-hand card has two sets of steps for LinkedIn's own scheduler, one for a com
 The date is only in the folder name, the card and the calendar, never in the post, the comment or the visual. Whatever the route, the pack is there: if Publora is down, full or not set up, post the pack by hand or with LinkedIn's scheduler. Then type `posted <ITEM-ID>` or `scheduled <ITEM-ID>` on its own line so the calendar keeps up. A post whose time passed without either shows as missed.
 
 To move a post: `post_calendar.py slot <ITEM-ID> --date YYYY-MM-DD --time HH:MM`. The pack moves with it and the approval stays, because the text did not change. A post already scheduled in Publora is moved there first.
+
+On a phone, or anywhere a folder is awkward, ask for a pack and Claude runs `post_calendar.py show <ITEM-ID>`: the approved text comes inline, ready to copy, with the picture attached. `post_calendar.py week-zip <monday>` makes one zip of the week's packs and the calendar for a single download.
 
 Optional calendar file: `post_calendar.py ics on [--reminder 30]` also writes `calendar.ics`, one event per post with a reminder before it. Import it into your phone or Google Calendar yourself; nothing is added to a calendar for you. `post_calendar.py ics off` stops it.
 
@@ -462,7 +521,9 @@ You start the review; it never runs in Chrome on a schedule. It reads only posts
 
 - **Chrome:** with Chrome open and LinkedIn signed in, Claude in Chrome opens only your own analytics, activity and posts and reads impressions, reactions, comments and reposts. It does not type, fill forms or run scripts, and it stops after a small number of page loads. Works on your own computer only.
 - **Paste:** if Chrome is closed, not signed in, or you are in chat or cloud Cowork, it asks you to paste the numbers. It never signs in for you.
-- **Scraper:** if Apify is connected and chosen, it pulls reactions, comments and reposts (no impressions). This costs money on your Apify account.
+- **Scraper:** if Apify is connected and chosen, it pulls reactions, comments and reposts (no impressions). This costs money on your Apify account. Only actors that read public posts with no login are used; your LinkedIn cookie is never asked for or sent.
+
+Chrome and the scraper each carry some risk under LinkedIn's terms; paste carries none. See [LinkedIn's terms and the risks](LINKEDIN-TERMS.md).
 
 Each post gets a row in `post-log.md`. The reach analyst then proposes Keep, Stop and Test lines; they become rules only when you agree (unless you typed `gate learnings off`). Voice and positioning change only on your word.
 
@@ -575,6 +636,7 @@ Everything they write is a draft. Comments and replies are handed to you to past
 - **Before file writes:** blocks agents from writing the approvals file.
 - **Before picture or voice tool calls:** allows them only under your `approve images` or `approve voice` line.
 - **Before Claude in Chrome calls:** keeps the results review to your own analytics pages.
+- **Before Apify calls:** refuses any call that carries a LinkedIn login cookie, and any LinkedIn actor run while the scraper is off in setup.
 - **After each write:** runs the rule check on the item just saved.
 - **Session and agent stop:** rebuilds the memory digest and records token use.
 

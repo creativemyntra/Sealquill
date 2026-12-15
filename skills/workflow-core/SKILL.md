@@ -71,6 +71,26 @@ python3 -I "$LWC/state_cli.py" guard-check
 Never fake the heartbeat file or run the hook scripts by hand to pass this
 check.
 
+## The scraper rule (every skill that may use Apify)
+
+LinkedIn's User Agreement forbids scraping and automated access, so the
+scraper is off unless the owner turned it on in `/setup connectors` after the
+warning. When it is on:
+
+- Use only Apify actors that read public LinkedIn posts with no login. Before
+  running a LinkedIn actor for the first time in a session, read its input
+  schema with the actor-details tool. If it has a cookie, session or login
+  field, don't run it; pick another or carry on without the scraper.
+- Never ask the owner for a LinkedIn cookie or session, and never pass one.
+- Say before a run that it may use the owner's Apify credits.
+- If the scraper errors or is refused, finish without it and say so. Never
+  retry it another way.
+
+`guard_scraper.py` enforces the first two points where hooks run: it refuses
+any Apify call that carries a LinkedIn session and any LinkedIn actor run
+while the scraper is off. In chat, where hooks don't run, follow the rule
+yourself. Details for the owner: `docs/LINKEDIN-TERMS.md`.
+
 ## Where the files go in chat
 
 In chat the state folder (`linkedin-state/`) is made inside the chat's
@@ -83,7 +103,8 @@ at the start of the next chat.
 
 `state_cli.py` (items, approvals, summary, guard-check), `setup_wizard.py`
 (setup and doctor), `lint_content.py` (content checks), `memory_cli.py`,
-`grill_cli.py`, `skill_learning.py`, `reach_cli.py`, `brand_kit.py`,
+`grill_cli.py`, `skill_learning.py`, `reach_cli.py`, `reach_plan.py`, `tools_env.py`,
+`publish_preflight.py`, `post_calendar.py`, `brand_kit.py`,
 `design_profile.py`, `design_import.py`, `design_learning.py`, `images.py`,
 `voice.py`, `tts_kokoro.py`, `usage_cli.py`, and the hook scripts
 (`guard_*.py`, `lint_hook.py`, `record_approval.py`).

@@ -20,7 +20,8 @@ Where the numbers come from, in order:
 2. **Paste**, when Chrome isn't ready, isn't open, has no extension, or
    LinkedIn shows a sign-in page: ask the owner to paste the numbers.
 3. **Scraper counts**, if the owner connected the scraper and chose it:
-   reactions, comments and reposts only, never impressions.
+   reactions, comments and reposts only, never impressions. Only an actor that reads
+   public posts with no LinkedIn login cookie.
 
 Write only `post-log.md` (through `reach_cli.py record`), `learnings.md`
 (proposals marked "proposed"), item statuses (`record` moves `scheduled`

@@ -54,11 +54,17 @@ linkedin-state/
 | `images.tool` | `/setup images` | Where pictures come from: `none` (code scenes, free), `canva`, `figma` or `api` |
 | `images.cost_note` | `/setup images` | What the tool charges, in your words; shown on every picture request |
 | `images.api.base_url`, `model`, `size`, `key_env` | `/setup images --tool api` | An OpenAI-compatible images endpoint (https), the model, the picture size and the NAME of the environment variable that holds the key. The key itself is never saved |
+| `mode` | `/setup mode lite\|full` | Lite or Full. Empty until picked (Lite is the default for new users); a profile without it keeps working as before |
+| `formats` | `/setup mode` | Post formats the planner may use: `post`, `carousel`, `poll`, `article`. Lite keeps `post` only; `reach_plan.py check` warns on the rest |
+| `learning.proposals` | `/setup mode` | Whether feedback becomes design-rule and skill-change proposals (Full) or stays as notes (Lite) |
+| `tools.python` | `/setup install --yes` | The private Python in `tools/venv` that holds CairoSVG and Pillow, written after the owner's yes; the drawing scripts use it when the normal Python lacks them |
 | `motion.on` | `/setup motion --on\|--off` | Single images also get an MP4 loop and its poster frame, and carousels a slide video. On by default; needs ffmpeg, stills and PDFs work without it |
 | `narration.on` | `/setup narration --on\|--off` | Slide videos read the post aloud with captions. Off by default |
 | `narration.tool`, `voice`, `speed`, `captions` | `/setup narration` | `kokoro` (free, on your computer) or `api`; the voice name; speed 0.5 to 2.0; captions on the picture |
 | `narration.api.base_url`, `model`, `voice`, `key_env` | `/setup narration --tool api` | An OpenAI-compatible speech endpoint (https), the model, its voice and the NAME of the environment variable that holds the key. The key itself is never saved |
 | `narration.cost_note` | `/setup narration --cost-note` | What the paid voice charges, in your words; shown on every voice request |
+| `reach.mix`, `reach.polls_per_month`, `reach.links_in_body` | `/setup reach` | The weekly mix of kinds the planner checks, polls allowed a month, and whether a link in the post body is fine (off: it gets a warning) |
+| `reach.time_test` | `reach_plan.py time-test start\|stop` | The optional morning-versus-afternoon test: the two times, how many weeks, and the Monday it starts |
 | `routines` | `/setup routines` | Which scheduled runs you chose |
 | `rules.<group>` | you type `rule <group> on\|off` | `dates`, `quantities`, `banned_phrases`, `em_dash`, `replace_people` |
 | `rules.hashtags` | you type `hashtags <min> <max>` | Allowed hashtag range |

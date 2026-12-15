@@ -51,8 +51,10 @@ RULES_PATH = wf_state.config_dir() / "rules.json"
 def load_rules(root: pathlib.Path | None = None) -> dict:
     """Word lists from the plugin, switched by the owner's profile.json."""
     rules = json.loads(RULES_PATH.read_text(encoding="utf-8"))
-    switches = wf_state.load_profile(root or wf_state.state_dir())["rules"]
+    profile = wf_state.load_profile(root or wf_state.state_dir())
+    switches = profile["rules"]
     rules["switches"] = switches
+    rules["links_in_body"] = bool((profile.get("reach") or {}).get("links_in_body", False))
     hashtags = switches.get("hashtags")
     if isinstance(hashtags, dict):
         rules["hashtags"] = {**rules["hashtags"], **hashtags}
@@ -162,6 +164,10 @@ def lint_text(text: str, section: str, rules: dict, denylist: list[str],
         if not lo <= len(tags) <= hi:
             out.append({"severity": "warn", "rule": "hashtag-count", "match": f"{len(tags)} hashtags",
                         "section": section, "line": 1})
+        if not rules.get("links_in_body", True):
+            for m in URL.finditer(text):
+                out.append({"severity": "warn", "rule": "link-in-body", "match": m.group(0),
+                            "section": section, "line": text.count("\n", 0, m.start()) + 1})
     return out
 
 

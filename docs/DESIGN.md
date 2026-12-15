@@ -1,6 +1,6 @@
 # Sealquill: design
 
-Author: Amar Singh. Version 0.8.0. (Called LinkedIn Content Workflow up to 0.5.1.)
+Author: Amar Singh. Version 0.11.0. (Called LinkedIn Content Workflow up to 0.5.1.)
 
 ## Why this exists
 
@@ -84,6 +84,7 @@ metaphor image, explainer, carousel, ebook designer) ship inside this plugin.
 | PreToolUse (Publora, LinkedIn tools, Bash) | `guard_publish.py` | Scheduling, publishing, comments and reshares pass only when the exact text and first comment match an active approval. Plain drafts pass if the rule check is clean. Every other write (reactions, deletes, company tools) is blocked. Shell posting scripts and direct API calls are blocked. Fails closed, including when the denylist is missing. |
 | PreToolUse (Write, Edit, Bash) | `guard_ledger.py` | Agents can't write the approval ledger, `profile.json`, the results review's state (`reach/`), the design learning (`design-learning/`, `design-skill/`), the skill learning (`skill-learning/`, `skill-overrides/`), the token record (`usage/sessions/`) or any file inside the installed plugin, and can only append names to the denylist. Running the plugin's own scripts is allowed. |
 | PreToolUse (Claude in Chrome) | `guard_chrome.py` | Only while a Chrome results review is open: pages opened must be the owner's own analytics, activity list or posts on linkedin.com, within the review's page-load cap; sign-in pages, typing, forms, scripts and uploads are blocked. Outside a review it does nothing. |
+| PreToolUse (Apify) | `guard_scraper.py` | Refuses any Apify call that carries a LinkedIn login cookie (by name, or a cookie or session field on a LinkedIn actor), and any LinkedIn actor run while the scraper is off in setup. Reading docs, actor details and stored results is allowed, and so is Apify use that isn't LinkedIn. Fails closed only on calls that mention LinkedIn |
 | PreToolUse (image and voice generate tools, Bash) | `guard_images.py` | A connector's generate-image tool runs only if it is the image tool picked at setup and an owner-approved picture request (`approve images <REQ-ID>`) has a picture left; each call is counted, then goes to the normal permission prompt. Never in scheduled runs. Direct calls to image endpoints from the shell are blocked; the plugin's `images.py` checks the approval itself. Connector voice tools and direct calls to speech APIs are blocked too; the plugin's `voice.py` runs a paid voice only on an approved request. Fails closed. |
 | PostToolUse (Write, Edit) | `lint_hook.py` | Every item an agent writes is rule-checked; errors go back to the agent. Drafting before Gate A is flagged. Editing an approved item voids the approval and resets it to `drafted`. |
 | SessionStart | `state_cli.py summary`, `memory_cli.py inject` | Shows what waits at each gate and loads the workflow memory digest. |
