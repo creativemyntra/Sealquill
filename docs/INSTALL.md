@@ -71,7 +71,8 @@ claude.ai, open Customize > Plugins and either add the marketplace
 `creativemyntra/sealquill`, or choose Upload plugin and pick the zip made by
 `python3 .github/scripts/build_zip.py` (it writes
 `dist/sealquill-<version>.zip` with one top-level `sealquill/` folder and
-checks it). The
+checks it; from the first GitHub release on, the same zip is attached to each
+release). The
 plugin then works in Cowork and in chat, with limits: chat runs no hooks or
 agents, so it makes drafts and never schedules. See
 [Where the plugin works](SURFACES.md) for what runs where, and
