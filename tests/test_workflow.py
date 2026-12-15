@@ -181,7 +181,7 @@ class WorkflowTest(unittest.TestCase):
                     hits.append(f"{path.relative_to(PLUGIN)}:{n}: {line.strip()[:80]}")
         self.assertEqual(hits, [])
         self.assertEqual(json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["name"],
-                         "linkedin-content-workflow")
+                         "sealquill")
 
     def test_lint_catches_each_rule(self):
         self.strict()
@@ -457,6 +457,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(ledger("Edit", {"file_path": ledger_path}), "deny")
         self.assertEqual(ledger("Bash", {"command": f"echo '{{}}' >> {ledger_path}"}), "deny")
         self.assertEqual(ledger("Bash", {"command": f"cat {ledger_path}"}), "allow")
+        self.assertEqual(ledger("Edit", {"file_path": "/x/sealquill/skills/workflow-core/config/rules.json"}), "deny")
         self.assertEqual(ledger("Edit", {"file_path": "/x/linkedin-content-workflow/skills/workflow-core/config/rules.json"}), "deny")
         self.assertEqual(ledger("Write", {"file_path": str(self.root / "denylist.txt")}), "deny")
         self.assertEqual(ledger("Bash", {"command": f"echo NewName >> {self.root}/denylist.txt"}), "allow")

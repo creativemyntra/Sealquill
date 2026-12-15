@@ -1,7 +1,7 @@
 # Contributing
 
 Thanks for helping. Issues and pull requests are welcome on
-[creativemyntra/linkedin-content-workflow](https://github.com/creativemyntra/linkedin-content-workflow).
+[creativemyntra/sealquill](https://github.com/creativemyntra/sealquill).
 
 ## Ground rules
 
@@ -18,9 +18,9 @@ Thanks for helping. Issues and pull requests are welcome on
 ## Develop
 
 ```bash
-claude --plugin-dir ./linkedin-content-workflow          # try your changes
+claude --plugin-dir ./sealquill          # try your changes
 python3 -m unittest discover -s tests
-claude plugin validate linkedin-content-workflow
+claude plugin validate sealquill
 claude plugin validate .claude-plugin/marketplace.json
 ```
 

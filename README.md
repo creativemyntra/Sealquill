@@ -1,4 +1,4 @@
-# LinkedIn Content Workflow
+# Sealquill
 
 A Claude Code plugin that runs your LinkedIn posting as a weekly workflow:
 research, plan, write, design, check, and schedule only after you approve.
@@ -6,11 +6,15 @@ One agent per stage, skills that hold the method, a setup wizard, a small
 memory across sessions, and hooks that enforce your rules and your typed
 approval. A prompt can't skip the approval, because the hooks check it.
 
+Sealquill was called LinkedIn Content Workflow up to version 0.5.1. The name
+says what it does: a quill that writes, and a seal that nothing goes out
+without. Moving from the old name: [docs/INSTALL.md](docs/INSTALL.md#moving-from-linkedin-content-workflow).
+
 Built for any professional who posts on LinkedIn. You choose your topics,
 audience, approval stops, publishing mode and look in `/setup`.
 
 - Author: Amar Singh ([github.com/creativemyntra](https://github.com/creativemyntra))
-- Version: 0.4.0 ([CHANGELOG](CHANGELOG.md))
+- Version: 0.6.0 ([CHANGELOG](CHANGELOG.md))
 - Licence: MIT ([LICENSE](LICENSE)). Credits and third-party notices: [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)
 
 ![Sample visuals drawn by the plugin from neutral example posts, in four of its looks](docs/assets/gallery.png)
@@ -86,8 +90,8 @@ The repository is private for now, so these lines work only for GitHub
 accounts with access to it until it is made public.
 
 ```text
-/plugin marketplace add creativemyntra/linkedin-content-workflow
-/plugin install linkedin-content-workflow@creativemyntra-linkedin
+/plugin marketplace add creativemyntra/sealquill
+/plugin install sealquill@sealquill
 ```
 
 Start a new session so the hooks load, then type `/setup`. Requirements,
