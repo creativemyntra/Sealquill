@@ -26,6 +26,7 @@ An infographic that teaches the post's list or process at a glance. Each point g
 | A checklist or set of steps | `steps` | Icon tile, a title of one to four words, one short note. Optional closing line and stamp |
 | Before and after, or two ways of working | `flow` with scene `compare` | Two to four steps per lane; the checked lane ends on the sign-off |
 | A chain of three or four stages | `metaphor` with scene `strip` | Icons joined by arrows, mono labels |
+| How to set something up, or how a workflow runs | `steps`, or `metaphor` with scene `pipeline` | Show the tools by name, the trigger, each step, the approval point (accent) and the output, as the item's `## How-to` lists them. No step numbers. Too much for one image: `carousel-builder` |
 
 ## Steps
 

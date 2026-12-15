@@ -161,6 +161,7 @@ def render_version(spec, out, slug, ctx):
         if page.manifest["picture_layer"]:
             result["pictures_used"] = page.manifest["picture_layer"]
         results.append(result)
+    qa.add(results[0], qa.howto_issues(spec, [p.manifest for p in made], ctx.get("howto")))
     if len(images) > 1:
         pdf = os.path.join(out, f"{slug}.pdf")
         images[0].save(pdf, save_all=True, append_images=images[1:], resolution=144)
@@ -256,6 +257,7 @@ def main(argv):
     ctx = {"LAYOUTS": LAYOUTS, "engine": engine, "qa": qa, "rules": rules, "denylist": denylist,
            "allow": tuple(w.lower() for w in spec.get("allow_words", [])), "vocab": vocab,
            "palette": palette, "fonts": fonts, "cfg": qa.config(),
+           "howto": qa.item_howto(option(argv, "--item")),
            "state": os.environ.get("LINKEDIN_STATE_DIR") or "linkedin-state"}
     check_path = os.path.join(out, f"{slug}-check.json")
     previous = read_check(check_path)

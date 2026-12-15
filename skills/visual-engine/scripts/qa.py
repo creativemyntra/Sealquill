@@ -22,6 +22,11 @@ Automated checks (per page, from the manifest the layouts write):
   copy        the page against every third-party reference (similarity.py); too close fails
   limits      the file against what LinkedIn accepts (config/qa.json): an image's size and
               shape, a carousel PDF's size and page count
+  how-to      when the item has a `## How-to` section (or the spec a "howto" block), the
+              graphic must show by name every tool, the trigger, each step, the point where
+              a person approves and the output; step labels carry no numbers (arrows show
+              the order); and a plan too big for one phone-sized image needs the slide
+              version (more than one page)
 
 A visual can come in several versions (the spec's "variants"). Each is checked, and
 rank() puts the best first: passing versions before failing ones, then fewer issues,
@@ -182,6 +187,112 @@ def spelling_issues(manifest, vocab):
                 issues.append(f"spelling: '{w}' looks like '{near[0]}' from the approved text")
             else:
                 issues.append(f"'{w}' is not in the approved text ({t['text'][:40]})")
+    return issues
+
+
+# ------------------------------------------------------------------ how-to graphics show the tools and steps
+HOWTO_KEYS = {"trigger": "trigger", "tool": "tools", "tools": "tools", "step": "steps", "steps": "steps",
+              "approval": "approval", "approve": "approval", "output": "output"}
+HOWTO_NAMES = {"trigger": "trigger", "tools": "tool", "steps": "step", "approval": "approval point",
+               "output": "output"}
+HOWTO_ONE_PAGE = {"steps": 5, "tools": 4, "labels": 9}   # more than this needs the slide version
+NUMBERED = re.compile(r"^\s*(?:\d+\s*[.):-]?|step\s+\w+\s*[.):-]?|[ivx]+[.)])\s+", re.I)
+
+
+def _listify(value):
+    if value is None:
+        return []
+    if isinstance(value, str):
+        value = [value]
+    return [str(v).strip() for v in value if str(v).strip()]
+
+
+def parse_howto(text):
+    """The how-to plan from an item's `## How-to` section, or None when it is empty.
+
+    One `Name: value` per line, a leading "- " allowed: Trigger, Tools (comma-separated
+    or one Tool line each), Step (one line per step, in order), Approval, Output."""
+    plan = {"trigger": [], "tools": [], "steps": [], "approval": [], "output": []}
+    found = False
+    for line in (text or "").splitlines():
+        line = line.strip().lstrip("-*").strip()
+        if ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        part = HOWTO_KEYS.get(key.strip().lower())
+        value = value.strip()
+        if not part or not value:
+            continue
+        found = True
+        if part == "tools":
+            plan["tools"] += [v.strip() for v in value.split(",") if v.strip()]
+        else:
+            plan[part].append(value)
+    return plan if found else None
+
+
+def spec_howto(spec):
+    """The how-to plan from a spec's "howto" block, or None."""
+    block = spec.get("howto")
+    if not isinstance(block, dict):
+        return None
+    return {part: _listify(block.get(part)) for part in ("trigger", "tools", "steps", "approval", "output")}
+
+
+def item_howto(item_id):
+    """The how-to plan the item's writer recorded, or None (no item, no section, empty section)."""
+    if not item_id:
+        return None
+    wf = lint_content.wf_state
+    path = wf.find_item(wf.state_dir(), item_id)
+    if not path:
+        return None
+    _, body = wf.read_item(path)
+    return parse_howto(wf.sections(body).get("how-to"))
+
+
+def howto_issues(spec, manifests, plan=None):
+    """A graphic that explains a setup, workflow or how-to must show how it is done.
+
+    plan is the item's How-to (item_howto); without one, the spec's "howto" block is used.
+    Returns [] when neither exists and the spec doesn't say it explains a how-to."""
+    plan = plan or spec_howto(spec)
+    if plan is None:
+        if str(spec.get("explains", "")).lower().replace(" ", "-") in ("how-to", "howto", "setup", "workflow"):
+            return ["how-to graphic: no how-to plan; write the item's ## How-to (trigger, tools, steps, "
+                    "approval, output) or a \"howto\" block in the spec"]
+        return []
+    issues = []
+    for part in ("trigger", "tools", "steps", "approval", "output"):
+        if not plan.get(part):
+            issues.append(f"how-to graphic: no {HOWTO_NAMES[part]} in the plan; a how-to graphic shows the "
+                          "tools by name, the trigger, each step, where a person approves and the output")
+    if len(plan.get("steps", [])) == 1:
+        issues.append("how-to graphic: only one step; show each step in order (two or more)")
+    shown = set()   # every word drawn, small labels such as the kicker included
+    for m in manifests:
+        for t in m["texts"]:
+            shown.update(words_of(t["text"]))
+    for part in ("tools", "trigger", "steps", "approval", "output"):
+        for label in plan.get(part, []):
+            missing = [w for w in words_of(label) if w not in shown]
+            if missing:
+                issues.append(f"how-to graphic doesn't show the {HOWTO_NAMES[part]} '{label[:40]}' "
+                              f"(missing: {', '.join(missing[:4])})")
+    for label in plan.get("steps", []):
+        if NUMBERED.match(label):
+            issues.append(f"how-to step '{label[:40]}' is numbered; let the arrows show the order")
+    steps = [words_of(s) for s in plan.get("steps", []) if words_of(s)]
+    for t in (t for m in manifests for t in m["texts"] if t["kind"] != "meta"):
+        rest = words_of(NUMBERED.sub("", t["text"], count=1))
+        if NUMBERED.match(t["text"]) and rest and any(rest[:len(s)] == s or s[:len(rest)] == rest for s in steps):
+            issues.append(f"how-to step '{t['text'][:40]}' is numbered on the graphic; let the arrows show the order")
+    labels = sum(len(plan.get(p, [])) for p in ("trigger", "tools", "steps", "approval", "output"))
+    big = (len(plan.get("steps", [])) > HOWTO_ONE_PAGE["steps"] or len(plan.get("tools", [])) > HOWTO_ONE_PAGE["tools"]
+           or labels > HOWTO_ONE_PAGE["labels"])
+    if big and len(manifests) < 2:
+        issues.append("how-to graphic has too much for one image on a phone; make the slide version "
+                      "(a carousel: tools and trigger, then the steps, then approval and output)")
     return issues
 
 

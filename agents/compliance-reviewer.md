@@ -24,7 +24,12 @@ For each item at `drafted` (text only) or `designed`:
    positioning slip (tool review, prompt tips, influencer tone), any hint that
    AI replaces people, AI-signature phrasing the lint missed, or a hook or
    close that isn't in their voice.
-4. Check the visual's words match `## Visual text` and its QA passed.
+4. Check the visual's words match `## Visual text` and its QA passed. If the
+   post explains a setup, a workflow or how to do something, check the item
+   has a `## How-to` section and the visual shows the tools by name, the
+   trigger, each step in order, where a person approves and the output (the
+   QA's how-to check). A how-to graphic missing any of these, or with no
+   `## How-to`, fails back to `drafted` with a note naming what is missing.
 5. Record the verdict: `state_cli.py write-review <ID> --verdict pass|fail --note "<why>"`.
    On pass, `state_cli.py set-status <ID> reviewed`. On fail, set it back to
    `drafted` with the note, so the writer fixes it.

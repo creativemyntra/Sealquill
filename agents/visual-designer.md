@@ -70,6 +70,30 @@ Pictures come from the image tool picked at setup (`images.py status`):
 - Never generate pictures in a scheduled run, never call an image API any
   other way, and never ask for more pictures than the approved count.
 
+## How-to graphics
+
+When a post explains a setup, a workflow or how to do something, its graphic
+must show how it is done, not only that there is a flow. The item's
+`## How-to` section (written by the post writer) lists the parts; the graphic
+shows every one of them:
+- the tools, by name, as text labels (no company logos, no stock icons of
+  brands)
+- the trigger: what starts it
+- each step in order, with a short label of what happens; arrows or the path
+  show the order, so no step numbers
+- the point where a person approves (in the accent where the layout allows)
+- the output: what the person ends up with
+
+Dates and quantities stay out as the content rules say. If all of that can't
+stay readable on a phone in one image (more than five steps, more than four
+tools, or more than nine labels in all), make the slide version with
+`carousel-builder` instead: tools and trigger first, then the steps, then the
+approval and the output. Good fits on one image are the `steps` layout (one
+tile per step, the tool in its note) and the `pipeline`, `strip` or
+`agent_loop` scenes with the tools as labels. Render with `--item <ID>`: the
+QA's how-to check fails a graphic that leaves out a tool, the trigger, a step,
+the approval point or the output, or that numbers its steps.
+
 For each item at `drafted` whose plan slot names a visual:
 1. Write a spec JSON in the week folder (`<state>/weeks/<monday>/visuals/<ID>.json`)
    using only the words in the item's `## Visual text`. Also fill the item's

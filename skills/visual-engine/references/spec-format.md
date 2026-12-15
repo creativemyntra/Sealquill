@@ -20,6 +20,16 @@ Text rules for every field:
 - `dark` (top level or per page) asks for the dark version of a page. When the brand's own page is already dark, it changes nothing.
 - `allow_words` (top level, optional): words the content check should let through. Use it only when the owner has approved the wording.
 
+## How-to graphics (`"howto"`, optional)
+
+```json
+"howto": {"trigger": "Monday morning", "tools": ["Claude Code", "Publora"],
+          "steps": ["Agent reads the plan", "Agent drafts the posts"],
+          "approval": "You approve each post", "output": "Posts queued in Publora"}
+```
+
+For a post that explains a setup, a workflow or how to do something. With `--item`, the item's `## How-to` section is used instead. The QA fails the visual unless every tool, the trigger, each step, the approval and the output appear in its words; steps carry no numbers. More than five steps, four tools or nine labels in all need more than one page. `"explains": "setup"` (or `"how-to"`, `"workflow"`) without a plan fails.
+
 ## Versions (`"variants"`, optional)
 
 ```json

@@ -4,10 +4,22 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.12.0]
+
+How-to graphics now show how the thing is done, not only that there is a flow.
 
 ### Added
 
+- How-to rule for the visual-designer, post-writer and compliance-reviewer
+  agents: when a post explains a setup, a workflow or how to do something,
+  the writer records the trigger, the tools by name, each step, the approval
+  point and the output in the item's new `## How-to` section, and the graphic
+  shows all of them as text labels (no logos, no step numbers). A plan too big
+  for one phone-sized image becomes a slide version.
+- QA how-to check (`qa.py howto_issues`, run by `render.py --item`): fails a
+  how-to graphic that leaves out a tool, the trigger, a step, the approval
+  point or the output, numbers its steps, or crowds too much onto one image.
+  A spec can carry the same plan in a `howto` block.
 - `Release zip` workflow: when the owner publishes a GitHub release tagged
   `v<version>`, it checks the tag against the plugin version, runs the checks
   and tests, and attaches the app-upload zip and its SHA-256 to the release.
