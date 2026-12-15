@@ -4,6 +4,14 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `Release zip` workflow: when the owner publishes a GitHub release tagged
+  `v<version>`, it checks the tag against the plugin version, runs the checks
+  and tests, and attaches the app-upload zip and its SHA-256 to the release.
+
 ## [0.11.0]
 
 Lite and Full modes, a one-pass software check that can install the picture

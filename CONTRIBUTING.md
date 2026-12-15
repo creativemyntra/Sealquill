@@ -33,3 +33,13 @@ Add or update a test for any change to a hook, a script or the rules.
   behaviour changes.
 - Bump the version in `.claude-plugin/plugin.json` and the marketplace entry
   only when releasing.
+
+## Releasing
+
+Releases are made by the owner. Publishing a GitHub release with the tag
+`v<version>` (matching `.claude-plugin/plugin.json`) starts the
+`Release zip` workflow: it runs the repository checks and tests, builds
+`sealquill-<version>.zip`, and attaches the zip and its SHA-256 file to that
+release. A tag that doesn't match the version stops the workflow. Running the
+workflow by hand from the Actions tab builds and checks the zip without
+uploading it.

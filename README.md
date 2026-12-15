@@ -199,7 +199,9 @@ python3 .github/scripts/build_zip.py   # writes dist/sealquill-<version>.zip
 ```
 
 The zip holds one top-level `sealquill/` folder with
-`.claude-plugin/plugin.json` inside, as the upload expects. Step-by-step app
+`.claude-plugin/plugin.json` inside, as the upload expects. From the first GitHub
+release on, each release also has this zip attached, with its SHA-256, so you
+can download it there instead of building it. Step-by-step app
 checks: [docs/APP-TEST.md](docs/APP-TEST.md).
 
 ### Requirements
