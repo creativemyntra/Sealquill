@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repository checks run in CI for the LinkedIn Content Workflow plugin.
+"""Repository checks run in CI for the Sealquill plugin.
 
 1. No credentials or private state files are tracked.
 2. Every skill, agent and command file has front matter with a name or

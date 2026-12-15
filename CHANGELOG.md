@@ -4,6 +4,28 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.0]
+
+The plugin is renamed Sealquill. A quill writes and a seal approves: it writes
+your posts and nothing goes out without your typed approval. Nothing in the
+plugin's behaviour changes.
+
+### Changed
+
+- Plugin name `sealquill`, display name Sealquill, marketplace name
+  `sealquill`, repository `creativemyntra/sealquill`. Install with
+  `/plugin install sealquill@sealquill`.
+- Skills run directly use the new prefix, for example `/sealquill:post-drafting`.
+- README, guide, install and app test docs and CI use the new name. LinkedIn
+  stays in the descriptions only.
+- The approval guard protects the rules and hooks files under either folder
+  name, so an install made before the rename stays protected.
+
+### Added
+
+- `docs/INSTALL.md`: steps to move from `linkedin-content-workflow@creativemyntra-linkedin`.
+  Your `linkedin-state/` folder is unchanged.
+
 ## [0.5.1]
 
 The plugin now lives in its own repository, creativemyntra/linkedin-content-workflow,

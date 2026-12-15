@@ -40,8 +40,8 @@ import pathlib
 import re
 import sys
 
-PROTECTED = re.compile(r"approvals\.jsonl|(?:^|/)profile\.json$|reach/current\.json$|reach/reviews\.jsonl$|(?:^|/)brand/refs\.json$|(?:^|/)brand/style-profile\.json$|(?:^|/)brand/(?:guide|versions)/|(?:^|/)design-skill/|(?:^|/)brand/imports/|(?:^|/)design-learning/|(?:^|/)skill-learning/|(?:^|/)skill-overrides/|(?:^|/)usage/sessions/|(?:^|/)images/(?:requests/|usage\.jsonl$|provenance\.jsonl$|cache/index\.json$)|linkedin-content-workflow/skills/workflow-core/config/rules\.json|"
-                       r"linkedin-content-workflow/hooks/hooks\.json|(?:^|/)hooks\.json$")
+PROTECTED = re.compile(r"approvals\.jsonl|(?:^|/)profile\.json$|reach/current\.json$|reach/reviews\.jsonl$|(?:^|/)brand/refs\.json$|(?:^|/)brand/style-profile\.json$|(?:^|/)brand/(?:guide|versions)/|(?:^|/)design-skill/|(?:^|/)brand/imports/|(?:^|/)design-learning/|(?:^|/)skill-learning/|(?:^|/)skill-overrides/|(?:^|/)usage/sessions/|(?:^|/)images/(?:requests/|usage\.jsonl$|provenance\.jsonl$|cache/index\.json$)|(?:sealquill|linkedin-content-workflow)/skills/workflow-core/config/rules\.json|"
+                       r"(?:sealquill|linkedin-content-workflow)/hooks/hooks\.json|(?:^|/)hooks\.json$")
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[3]  # skills/workflow-core/scripts -> plugin
 RUN_SCRIPT = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + re.escape(str(PLUGIN_ROOT)) +
                         r"/skills/(?:workflow-core|visual-engine)/scripts/[\w-]+\.py[\"']?")

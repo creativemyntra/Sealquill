@@ -28,21 +28,21 @@ For a full walk-through of every feature in each place the plugin runs, see
 In Claude Code:
 
 ```text
-/plugin marketplace add creativemyntra/linkedin-content-workflow
-/plugin install linkedin-content-workflow@creativemyntra-linkedin
+/plugin marketplace add creativemyntra/sealquill
+/plugin install sealquill@sealquill
 ```
 
 Or in one step:
 
 ```text
-/plugin install linkedin-content-workflow --marketplace creativemyntra/linkedin-content-workflow
+/plugin install sealquill --marketplace creativemyntra/sealquill
 ```
 
 From a terminal, the same with the CLI:
 
 ```bash
-claude plugin marketplace add creativemyntra/linkedin-content-workflow
-claude plugin install linkedin-content-workflow@creativemyntra-linkedin
+claude plugin marketplace add creativemyntra/sealquill
+claude plugin install sealquill@sealquill
 ```
 
 That is the only install. The writing skills (drafting, humanizer,
@@ -54,7 +54,7 @@ Restart Claude Code, or start a new session, so the hooks load.
 
 You don't need the Claude Code CLI or an IDE. In the Claude desktop app or on
 claude.ai, open Customize > Plugins and either add the marketplace
-`creativemyntra/linkedin-content-workflow` or upload the plugin as a zip. The
+`creativemyntra/sealquill` or upload the plugin as a zip. The
 plugin then works in Cowork and in chat, with limits: chat runs no hooks or
 agents, so it makes drafts and never schedules. See
 [Where the plugin works](SURFACES.md) for what runs where, and
@@ -64,12 +64,12 @@ list.
 ## Install from a local copy
 
 ```bash
-git clone https://github.com/creativemyntra/linkedin-content-workflow.git
-claude plugin marketplace add ./linkedin-content-workflow
-claude plugin install linkedin-content-workflow@creativemyntra-linkedin
+git clone https://github.com/creativemyntra/sealquill.git
+claude plugin marketplace add ./sealquill
+claude plugin install sealquill@sealquill
 ```
 
-For a quick try without installing: `claude --plugin-dir ./linkedin-content-workflow`.
+For a quick try without installing: `claude --plugin-dir ./sealquill`.
 
 ## First step after install: run /setup
 
@@ -94,7 +94,7 @@ The health check fails if the folder could be committed.
 ## Check the install
 
 ```bash
-claude plugin list                     # linkedin-content-workflow shows as enabled
+claude plugin list                     # sealquill shows as enabled
 python3 -I "<plugin folder>/skills/workflow-core/scripts/setup_wizard.py" doctor
 ```
 
@@ -105,15 +105,15 @@ warnings for sections you haven't done yet.
 To check a copy of the plugin before you share it:
 
 ```bash
-claude plugin validate ./linkedin-content-workflow
+claude plugin validate ./sealquill
 python3 -m pytest -q tests
 ```
 
 ## Update
 
 ```text
-/plugin marketplace update creativemyntra-linkedin
-/plugin update linkedin-content-workflow@creativemyntra-linkedin
+/plugin marketplace update sealquill
+/plugin update sealquill@sealquill
 ```
 
 Your state folder isn't touched by updates. New settings get defaults
@@ -123,7 +123,7 @@ automatically; read the [CHANGELOG](../CHANGELOG.md) for anything to re-run in
 ## Uninstall
 
 ```text
-/plugin uninstall linkedin-content-workflow@creativemyntra-linkedin
+/plugin uninstall sealquill@sealquill
 ```
 
 This removes the plugin only. Your `linkedin-state` folder stays until you
@@ -142,3 +142,21 @@ delete it yourself.
   `python3 -m pip install cairosvg pillow` and install the Cairo library
   (`brew install cairo` on a Mac, `sudo apt install libcairo2` on Debian or
   Ubuntu).
+
+## Moving from LinkedIn Content Workflow
+
+Up to version 0.5.1 the plugin was called `linkedin-content-workflow` and
+installed as `linkedin-content-workflow@creativemyntra-linkedin`. It is now
+`sealquill@sealquill`. Your `linkedin-state/` folder (profile, approvals,
+brand, memory) is not touched by the rename, so nothing needs setting up again.
+
+```text
+/plugin uninstall linkedin-content-workflow@creativemyntra-linkedin
+/plugin marketplace remove creativemyntra-linkedin
+/plugin marketplace add creativemyntra/sealquill
+/plugin install sealquill@sealquill
+```
+
+Start a new session so the hooks load. Skills you ran directly change prefix
+too: `/linkedin-content-workflow:post-drafting` is now `/sealquill:post-drafting`.
+

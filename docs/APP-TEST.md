@@ -8,18 +8,18 @@ mobile. Use sample text, not a real post. Nothing here schedules or posts.
 Plugins are added in the Claude app under Customize > Plugins. There are two
 ways:
 
-- **Add marketplace:** enter `creativemyntra/linkedin-content-workflow`, then
-  install `linkedin-content-workflow`. The repository is private for now;
+- **Add marketplace:** enter `creativemyntra/sealquill`, then
+  install `sealquill`. The repository is private for now;
   the Anthropic pages don't say whether a private repository works here. If
   it is refused, use the zip.
-- **Upload a zip:** make a zip of the `linkedin-content-workflow` folder and
+- **Upload a zip:** make a zip of the `sealquill` folder and
   upload it. Limits from Anthropic's page: 200 MB and 5,000 files. If the
   upload is refused, try a zip whose top level is the folder's contents
   (`.claude-plugin/`, `skills/`, `commands/`...) instead of the folder.
 
 ```bash
-cd linkedin-content-workflow
-zip -r ../linkedin-content-workflow.zip . -x '.git/*' '.github/*' '*/__pycache__/*' '*/.pytest_cache/*'
+cd sealquill
+zip -r ../sealquill.zip . -x '.git/*' '.github/*' '*/__pycache__/*' '*/.pytest_cache/*'
 ```
 
 Record which way worked.
