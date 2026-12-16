@@ -546,3 +546,15 @@ $PY -I "$W" doctor
 Show the result. For each FAIL, say what to fix and which section fixes it.
 End with a short summary: what was saved, what was skipped, and the next
 step (usually `/weekly-cycle` or waiting for the first weekly plan).
+
+### Tips (any time)
+
+```bash
+$PY -I "$W" tips --check      # or --on / --off
+```
+
+Once the first post has reached review, a session start may carry one tip
+about a feature the state folder shows unused: at most one a day, never the
+same tip within 30 days, never in a scheduled run. Share it in one line only
+if the moment suits. If the owner says they don't want tips, run
+`tips --off` and tell them `/setup tips --on` brings them back.

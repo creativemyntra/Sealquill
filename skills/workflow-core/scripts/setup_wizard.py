@@ -55,6 +55,8 @@ Every command writes only to the local state folder (LINKEDIN_STATE_DIR, else
                                                 downloads it once, about 350 MB, after the owner's yes);
                                                 api may cost money and needs `approve voice <REQ-ID>`
     setup_wizard.py routines --enable NAME[,NAME] | --none
+    setup_wizard.py tips --on | --off | --check  occasional tips about features you haven't used
+                                                (at most one a day, at the start of a session; on by default)
     setup_wizard.py mark SECTION                record a section as done
     setup_wizard.py doctor                      health check (exit 1 on any FAIL)
 
@@ -1024,6 +1026,17 @@ def cmd_routines(root, args) -> int:
     return 0
 
 
+def cmd_tips(root, args) -> int:
+    ensure_state(root)
+    if args.on or args.off:
+        save(root, lambda p: p.update({"tips": {"on": bool(args.on)}}))
+    on = (wf_state.load_profile(root).get("tips") or {}).get("on", True)
+    print("Tips are on: at most one a day, at the start of a session, only about features you haven't used. "
+          "Turn them off with /setup tips --off." if on else
+          "Tips are off. Turn them on again with /setup tips --on.")
+    return 0
+
+
 def cmd_mark(root, args) -> int:
     ensure_state(root)
     if args.section not in SECTIONS:
@@ -1268,6 +1281,11 @@ def main(argv) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status")
+    tp = sub.add_parser("tips")
+    tg = tp.add_mutually_exclusive_group()
+    tg.add_argument("--on", action="store_true")
+    tg.add_argument("--off", action="store_true")
+    tg.add_argument("--check", action="store_true")
     mo_ = sub.add_parser("mode")
     mo_.add_argument("mode", nargs="?", choices=list(MODES))
     ins = sub.add_parser("install")
@@ -1380,7 +1398,7 @@ def main(argv) -> int:
                 "voice": cmd_voice, "story": cmd_check_file("story-bank.md"),
                 "names": cmd_names, "pillars": cmd_pillars, "phrases": cmd_phrases,
                 "workflow": cmd_workflow, "reach": cmd_reach, "choices": cmd_choices,
-                "chrome": cmd_chrome, "brand": cmd_brand, "images": cmd_images, "motion": cmd_motion, "narration": cmd_narration, "refs": cmd_refs, "routines": cmd_routines, "mark": cmd_mark, "doctor": cmd_doctor}
+                "chrome": cmd_chrome, "brand": cmd_brand, "images": cmd_images, "motion": cmd_motion, "narration": cmd_narration, "refs": cmd_refs, "routines": cmd_routines, "tips": cmd_tips, "mark": cmd_mark, "doctor": cmd_doctor}
     return handlers[args.cmd](root, args)
 
 

@@ -339,6 +339,7 @@ How they are recorded: in Claude Code and desktop Cowork a hook reads your messa
 | `rule banned_phrases on\|off` | Check for AI-signature phrases and engagement bait |
 | `rule em_dash on\|off` | Check for em dashes |
 | `rule replace_people on\|off` | Check for claims that AI replaces people or teams |
+| `/setup tips --off` / `--on` | Turns the occasional tips off or on. Tips start after your first post reaches review, come at most once a day at the start of a session, and only cover features you haven't used yet |
 | `hashtags <MIN> <MAX>` | Hashtag range; outside it you get a warning, for example `hashtags 3 5` |
 
 The final approval (`approve <ITEM-ID>`) cannot be switched off. Your blocked names, the LinkedIn length limits and "every claim needs a source" are always on, whatever rule switches you change.

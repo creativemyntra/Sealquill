@@ -1,6 +1,6 @@
 ---
 description: "Set up the LinkedIn content workflow step by step: Lite or Full mode and a software check, owner profile, connectors, voice, story bank, blocked names, pillars, workflow plan, your workflow choices, a Chrome check, your design references, your brand for visuals, your image tool, motion, voiceover, routines and a health check. Resumable; pass a section name to redo one part."
-argument-hint: "[mode|install|profile|connectors|voice|story|names|pillars|workflow|reach|choices|chrome|refs|brand|images|motion|narration|routines|health]"
+argument-hint: "[mode|install|profile|connectors|voice|story|names|pillars|workflow|reach|choices|chrome|refs|brand|images|motion|narration|routines|tips|health]"
 ---
 
 Load the `setup-wizard` skill and follow it. If Python is missing, its first

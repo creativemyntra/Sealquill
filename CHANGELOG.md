@@ -24,6 +24,9 @@ guides a new user to a first draft.
   review, one step at a time, and resumes where they stopped: the steps are
   read from the state folder, so nothing extra is saved. Until the first post
   reaches review, the session start names the next step.
+- Occasional tips about features you haven't used yet: at most one a day at
+  the start of a session, after the first post reaches review, never in a
+  scheduled run. `/setup tips --off` turns them off.
 - Windows CI: the one-yes install runs for real, then a card and a motion
   loop render on a runner with no Cairo.
 
