@@ -121,16 +121,16 @@ counts.
 
 ```bash
 S="$LWC"
-python3 -I "$S/state_cli.py" init
-python3 -I "$S/state_cli.py" new-item --week 2026-12-14 --type post --slot anchor --pillar <pillar-id> --title "..."
-python3 -I "$S/state_cli.py" list --week 2026-12-14
-python3 -I "$S/state_cli.py" set-status W2026-12-14-01 drafted
-python3 -I "$S/state_cli.py" check post-writer --week 2026-12-14
-python3 -I "$S/state_cli.py" write-review W2026-12-14-01 --verdict pass --note "..."
-python3 -I "$S/state_cli.py" review-pack --week 2026-12-14
-python3 -I "$S/lint_content.py" <item.md>
-python3 -I "$S/state_cli.py" set-video W2026-12-14-01 visuals/deck-slides.mp4   # before review; approval covers it
-python3 -I "$S/state_cli.py" link-draft W2026-12-14-01 <postGroupId>              # after approval, before a video upload
+$PY -I "$S/state_cli.py" init
+$PY -I "$S/state_cli.py" new-item --week 2026-12-14 --type post --slot anchor --pillar <pillar-id> --title "..."
+$PY -I "$S/state_cli.py" list --week 2026-12-14
+$PY -I "$S/state_cli.py" set-status W2026-12-14-01 drafted
+$PY -I "$S/state_cli.py" check post-writer --week 2026-12-14
+$PY -I "$S/state_cli.py" write-review W2026-12-14-01 --verdict pass --note "..."
+$PY -I "$S/state_cli.py" review-pack --week 2026-12-14
+$PY -I "$S/lint_content.py" <item.md>
+$PY -I "$S/state_cli.py" set-video W2026-12-14-01 visuals/deck-slides.mp4   # before review; approval covers it
+$PY -I "$S/state_cli.py" link-draft W2026-12-14-01 <postGroupId>              # after approval, before a video upload
 ```
 
 Each agent runs `check <its stage>` before it reports done. A stage that
@@ -174,14 +174,14 @@ text in the reply and attach the picture. `post_calendar.py week-zip <monday>`
 makes one zip of the week's packs and the calendar, for a single download.
 
 ```bash
-python3 -I "$LWC/post_calendar.py" slot <ID> --date YYYY-MM-DD --time HH:MM [--tz ZONE]
-python3 -I "$LWC/post_calendar.py" assign <monday>     # undated items get the setup's days and times
-python3 -I "$LWC/post_calendar.py" calendar [--ics]
-python3 -I "$LWC/post_calendar.py" next --days 7
-python3 -I "$LWC/post_calendar.py" pack <ID> [--visual FILE]
-python3 -I "$LWC/post_calendar.py" show <ID>           # text inline, files to attach (phone-friendly)
-python3 -I "$LWC/post_calendar.py" week-zip <monday>   # one zip of the week's packs and the calendar
-python3 -I "$LWC/post_calendar.py" ics on|off [--reminder MINUTES]
+$PY -I "$LWC/post_calendar.py" slot <ID> --date YYYY-MM-DD --time HH:MM [--tz ZONE]
+$PY -I "$LWC/post_calendar.py" assign <monday>     # undated items get the setup's days and times
+$PY -I "$LWC/post_calendar.py" calendar [--ics]
+$PY -I "$LWC/post_calendar.py" next --days 7
+$PY -I "$LWC/post_calendar.py" pack <ID> [--visual FILE]
+$PY -I "$LWC/post_calendar.py" show <ID>           # text inline, files to attach (phone-friendly)
+$PY -I "$LWC/post_calendar.py" week-zip <monday>   # one zip of the week's packs and the calendar
+$PY -I "$LWC/post_calendar.py" ics on|off [--reminder MINUTES]
 ```
 
 The calendar file (`calendar.ics`) is off by default. When it is on, the owner

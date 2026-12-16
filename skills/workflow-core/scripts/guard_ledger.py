@@ -43,10 +43,10 @@ import sys
 PROTECTED = re.compile(r"approvals\.jsonl|(?:^|/)profile\.json$|reach/current\.json$|reach/reviews\.jsonl$|(?:^|/)brand/refs\.json$|(?:^|/)brand/style-profile\.json$|(?:^|/)brand/(?:guide|versions)/|(?:^|/)design-skill/|(?:^|/)brand/imports/|(?:^|/)design-learning/|(?:^|/)skill-learning/|(?:^|/)skill-overrides/|(?:^|/)usage/sessions/|(?:^|/)images/(?:requests/|usage\.jsonl$|provenance\.jsonl$|cache/index\.json$)|(?:sealquill|linkedin-content-workflow)/skills/workflow-core/config/rules\.json|"
                        r"(?:sealquill|linkedin-content-workflow)/hooks/hooks\.json|(?:^|/)hooks\.json$")
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[3]  # skills/workflow-core/scripts -> plugin
-RUN_SCRIPT = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + re.escape(str(PLUGIN_ROOT)) +
+RUN_SCRIPT = re.compile(r"(?:python3?(?:\.exe)?|py(?:\.exe)?\s+-3|\$\{?PY\}?)\s+(?:-I\s+)?[\"']?" + re.escape(str(PLUGIN_ROOT)) +
                         r"/skills/(?:workflow-core|visual-engine)/scripts/[\w-]+\.py[\"']?")
 DENYLIST = re.compile(r"(?:^|/)denylist\.txt$")
-BASH_WRITE = re.compile(r"(?:>|>>|\btee\b|\bsed\s+-i|\bmv\b|\bcp\b|\brm\b|\btruncate\b|\bpython3?\b|"
+BASH_WRITE = re.compile(r"(?:>|>>|\btee\b|\bsed\s+-i|\bmv\b|\bcp\b|\brm\b|\btruncate\b|\bpython3?\b|(?<![\w./\\-])py(?:\.exe)?\b|\$\{?PY\b|"
                         r"\bperl\b|\bdd\b|\bln\b|\bchmod\b|\bawk\b.*>)")
 
 
@@ -77,7 +77,7 @@ def main() -> int:
         return 0
     tool = event.get("tool_name", "")
     data = event.get("tool_input") or {}
-    if tool == "Bash":
+    if tool in ("Bash", "PowerShell"):
         cmd = data.get("command", "")
         # Running the plugin's own scripts is fine; writing into the plugin is not.
         rest = RUN_SCRIPT.sub(" ", cmd)

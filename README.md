@@ -1,7 +1,7 @@
 # Sealquill
 
 [![Verify plugin](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml/badge.svg)](https://github.com/creativemyntra/sealquill/actions/workflows/verify-references.yml)
-![Version 0.12.0](https://img.shields.io/badge/version-0.12.0-22D3EE)
+![Version 0.13.0](https://img.shields.io/badge/version-0.13.0-22D3EE)
 ![Licence MIT](https://img.shields.io/badge/licence-MIT-22D3EE)
 ![Claude plugin](https://img.shields.io/badge/Claude-plugin-0B1020)
 

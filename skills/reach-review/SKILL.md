@@ -40,7 +40,7 @@ is open.
 
 ## Steps
 
-1. Run `python3 -I "$R" start`. It lists the posts that went out since the
+1. Run `$PY -I "$R" start`. It lists the posts that went out since the
    last review and the source to use.
    - "Nothing new since the last review": say so in chat and stop. Read
      nothing.
@@ -51,31 +51,31 @@ is open.
      post by its opening line. Read impressions, reactions, comments and
      reposts from the analytics page.
      - Sign-in page, no extension, Chrome closed or no Chrome tools: run
-       `python3 -I "$R" chrome-blocked --reason <reason>`, tell the owner in
+       `$PY -I "$R" chrome-blocked --reason <reason>`, tell the owner in
        one line what stopped it, and ask them to paste the numbers it lists.
    - **paste:** ask the owner to paste the lines `start` printed.
    - **scraper:** read the scraper's results for the owner's own profile.
      Follow the scraper rule in the workflow-core skill: a public-post actor
      with no login cookie only.
 3. Record each post:
-   `python3 -I "$R" record <ITEM> --source <source> --reactions N --comments N --reposts N [--impressions N] [--url <page read>] [--notes "who engaged, in a few words"]`.
+   `$PY -I "$R" record <ITEM> --source <source> --reactions N --comments N --reposts N [--impressions N] [--url <page read>] [--notes "who engaged, in a few words"]`.
    Chrome needs `--url`, the page the numbers came from. The scraper can't
    record impressions. Recording marks `scheduled` or `manual` items
    `published`.
-4. Run `python3 -I "$R" finish`. Posts not recorded wait for the next review.
+4. Run `$PY -I "$R" finish`. Posts not recorded wait for the next review.
 5. Compare like with like: anchor vs pillar slots, image vs text, poll vs
    post, hook shapes. Note what looks different. One week is a hunch.
 6. Propose changes to `learnings.md` under Keep doing, Stop doing, Test next.
    A line becomes a rule only after it repeats across several weeks and the
    owner agrees in their own words. Never change voice rules or positioning.
-7. Posting time: if `python3 -I "$LWC/reach_plan.py" time-test status` says
+7. Posting time: if `$PY -I "$LWC/reach_plan.py" time-test status` says
    a morning-versus-afternoon test is running or finished, run
-   `python3 -I "$LWC/reach_plan.py" compare`. It needs at least two logged
+   `$PY -I "$LWC/reach_plan.py" compare`. It needs at least two logged
    posts at each time and only proposes: a switch is the owner's own
    `/setup workflow` run. Say plainly that a few weeks of posts is a small
    sample. Never start, stop or change the test yourself; the owner does it.
 8. Design learning: run
-   `python3 -I "$LWC/design_learning.py" collect`
+   `$PY -I "$LWC/design_learning.py" collect`
    (logs the versions the owner picked with "show another" on visuals they
    approved), then `... design_learning.py propose`. It turns feedback that
    repeats across posts, feedback the owner marked as standing, and visual

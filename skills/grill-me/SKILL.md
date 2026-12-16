@@ -13,11 +13,11 @@ a time, and keeps the answers so the next draft can use them.
 
 ```bash
 G="$LWC/grill_cli.py"
-python3 -I "$G" questions --plan 2030-01-07        # questions for a week plan
-python3 -I "$G" questions --item W2030-01-07-01    # questions for one post
-python3 -I "$G" save --item W2030-01-07-01 --question "..." --answer "..."
-python3 -I "$G" show --item W2030-01-07-01
-python3 -I "$G" status --week 2030-01-07
+$PY -I "$G" questions --plan 2030-01-07        # questions for a week plan
+$PY -I "$G" questions --item W2030-01-07-01    # questions for one post
+$PY -I "$G" save --item W2030-01-07-01 --question "..." --answer "..."
+$PY -I "$G" show --item W2030-01-07-01
+$PY -I "$G" status --week 2030-01-07
 ```
 
 ## How to grill

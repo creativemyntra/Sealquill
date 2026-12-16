@@ -13,12 +13,12 @@ already decided. Details stay out of the context until they're needed.
 
 ```bash
 M="$LWC/memory_cli.py"
-python3 -I "$M" inject             # the digest, as plain text
-python3 -I "$M" search agents gate # ranked: items, notes, learnings, grill answers, skill changes
-python3 -I "$M" search approvals --limit 5 --json
-python3 -I "$M" show W2026-12-14-01     # one past item in full
-python3 -I "$M" note "Owner prefers Tuesday anchors"   # save a note on purpose
-python3 -I "$M" build              # rebuild (the Stop hook does this after each turn)
+$PY -I "$M" inject             # the digest, as plain text
+$PY -I "$M" search agents gate # ranked: items, notes, learnings, grill answers, skill changes
+$PY -I "$M" search approvals --limit 5 --json
+$PY -I "$M" show W2026-12-14-01     # one past item in full
+$PY -I "$M" note "Owner prefers Tuesday anchors"   # save a note on purpose
+$PY -I "$M" build              # rebuild (the Stop hook does this after each turn)
 ```
 
 ## How it works

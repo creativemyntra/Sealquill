@@ -57,7 +57,7 @@ Pictures come from the image tool picked at setup (`images.py status`):
 - `none`: use the engine's code scenes. Nothing is paid for.
 - `canva`, `figma` or `api`: when a picture would explain the post better than
   a code scene, ask for it with
-  `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/images.py" request --item <ID> --subject "<what it shows>"`
+  `$PY -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/images.py" request --item <ID> --subject "<what it shows>"`
   (one `--subject` per picture, as few as the item needs) and tell the owner
   the prompts, the count, the cost note and the line to type:
   `approve images <REQ-ID>`. Carry on with code scenes until they approve.
@@ -102,7 +102,7 @@ For each item at `drafted` whose plan slot names a visual:
    alt-text.txt. Add two or three
    `variants` (another scene, layout or headline break from the same words)
    so the checks can pick the best one; the owner sees only that one.
-2. Render: `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/visual-engine/scripts/render.py" <spec> <state>/weeks/<monday>/visuals/ --state <state> --item <ID>`.
+2. Render: `$PY -I "${CLAUDE_PLUGIN_ROOT}/skills/visual-engine/scripts/render.py" <spec> <state>/weeks/<monday>/visuals/ --state <state> --item <ID>`.
    The QA runs the same content lint as posts, so the owner's `rule dates`
    and `rule quantities` switches and blocked names apply. It also checks
    words against the item's approved text (spelling), the brand kit's fonts
@@ -147,7 +147,7 @@ For each item at `drafted` whose plan slot names a visual:
 3. The render checks every page against the owner's third-party references.
    A "too close" issue means it looks like someone else's design: change the
    spacing, art, type or colour and render again.
-   (`python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/brand_kit.py" similar --image <png>`
+   (`$PY -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/brand_kit.py" similar --image <png>`
    checks any other picture.)
 4. Look at the glance sheet: could someone in the owner's audience get the idea in two seconds on a
    phone? If not, simplify.

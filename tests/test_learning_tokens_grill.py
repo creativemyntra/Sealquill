@@ -238,8 +238,8 @@ class LearningTokensGrillTest(unittest.TestCase):
     def test_hooks_and_agent_models(self):
         hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
         stop = [h["command"] for h in hooks["Stop"][0]["hooks"]]
-        self.assertTrue(any("usage_cli.py\" record" in c for c in stop))
-        self.assertTrue(any("usage_cli.py\" record" in h["command"] for h in hooks["SubagentStop"][0]["hooks"]))
+        self.assertTrue(any("usage_cli.py record" in c for c in stop))
+        self.assertTrue(any("usage_cli.py record" in h["command"] for h in hooks["SubagentStop"][0]["hooks"]))
         models = {}
         for path in (PLUGIN / "agents").glob("*.md"):
             head = path.read_text(encoding="utf-8").split("\n---\n", 1)[0]

@@ -88,7 +88,7 @@ def zone(name: str):
             no_data = True
         if no_data:  # Windows Python ships without the time zone database
             raise ValueError(f"this computer's Python has no time zone data, so {name!r} can't be read. "
-                             "Install it once with `python3 -m pip install tzdata`, or use an offset "
+                             "Install it once with `$PY -m pip install tzdata`, or use an offset "
                              "like +05:30 instead") from exc
         raise ValueError(f"unknown time zone {name!r} (use a name like Asia/Kolkata, or an offset like +05:30)") \
             from exc

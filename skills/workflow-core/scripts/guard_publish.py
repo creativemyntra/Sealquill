@@ -187,7 +187,7 @@ def guard(event: dict) -> tuple[str, str]:
     data = event.get("tool_input") or {}
     root = wf_state.state_dir(event.get("cwd"))
 
-    if tool == "Bash":
+    if tool in ("Bash", "PowerShell"):
         cmd = data.get("command", "")
         if BASH_BLOCK.search(cmd):
             return "deny", ("Posting from the shell is off in this workflow. The publisher agent "

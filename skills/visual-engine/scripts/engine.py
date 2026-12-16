@@ -31,7 +31,7 @@ try:
     import cairosvg
 except ImportError:  # pragma: no cover
     raise SystemExit("CairoSVG is missing. Install the image libraries once with: "
-                     "python3 -m pip install cairosvg pillow")
+                     "$PY -m pip install cairosvg pillow")
 
 import pathlib
 

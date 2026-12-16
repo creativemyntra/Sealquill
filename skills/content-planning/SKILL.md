@@ -56,7 +56,7 @@ Before running a script, load the workflow-core skill and set `LWC` as it says (
    | Item | Slot | Pillar | Kind | Goal | Format | Angle (from) | Structure | Main source |
 
    Then a short "why this week" paragraph and the comment targets.
-9. **Run the reach checks:** `python3 -I "$LWC/reach_plan.py" check <monday>`.
+9. **Run the reach checks:** `$PY -I "$LWC/reach_plan.py" check <monday>`.
    It warns on too many posts, a missing kind, a week without the full mix,
    too many polls in a month and two posts on one day. Fix each warning, or
    say in the plan why it stays (the owner decides).

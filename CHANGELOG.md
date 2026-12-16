@@ -4,6 +4,39 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.13.0]
+
+Works on Windows from the first launch, and setup installs Python for you.
+
+### Fixed
+
+- Every hook called `python3`. On Windows that name is usually only a shortcut
+  that opens the Microsoft Store, so each hook failed with "Python was not
+  found" even after Python was installed. Hooks now start through
+  `hooks/run.sh` (macOS, Linux, Git Bash) or `hooks/run.ps1` (Windows
+  PowerShell 5.1 and PowerShell 7) from one command that works in both
+  shells, and find a Python that really runs: `python3`, `python`, then
+  `py -3`, plus a Python that setup just installed for the user.
+- Skills, agents and commands run scripts with `$PY -I`, set by the
+  workflow-core skill the same way, instead of `python3 -I`.
+- Guards treat Claude Code's PowerShell tool like Bash (matchers and checks).
+
+### Added
+
+- With no Python, hooks never fail: the publish, picture, scraper, ledger and
+  Chrome guards block only the calls they guard; every other hook does
+  nothing; the session start shows one notice that `/setup` can install
+  Python.
+- `/setup` asks first if Python is missing. On Windows, after the owner's yes,
+  `install_python.ps1` installs Python 3.13 for the user only, with no admin
+  rights: winget first, then the python.org installer after checking the
+  Python Software Foundation's signature. Hooks and skills find it without a
+  restart. Nothing is ever installed from a hook.
+- `SEALQUILL_PYTHON` picks the Python to use.
+- Windows CI: the hook launchers run in Git Bash, Windows PowerShell and
+  PowerShell 7, with and without Python, and the installer is run for real
+  on a runner.
+
 ## [0.12.0]
 
 How-to graphics now show how the thing is done, not only that there is a flow.

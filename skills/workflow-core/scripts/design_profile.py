@@ -43,7 +43,7 @@ except ImportError as exc:  # Pillow missing
 def need_engine() -> None:
     if analyze is None:
         raise SystemExit(f"Pillow is needed to measure pictures ({IMPORT_ERROR}). "
-                         "Install it: python3 -m pip install pillow")
+                         "Install it: $PY -m pip install pillow")
 
 
 def ids(text: str) -> list[str]:

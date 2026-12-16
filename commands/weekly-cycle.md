@@ -7,7 +7,7 @@ Before running a script, load the workflow-core skill and set `LWC` as it says (
 
 Run the LinkedIn content workflow for the week of $ARGUMENTS (default: the coming
 Monday). Use the `workflow-state` skill. Work out where the week stands with
-`python3 -I "$LWC/state_cli.py" summary` and `list --week <monday>`,
+`$PY -I "$LWC/state_cli.py" summary` and `list --week <monday>`,
 then run only the stages that are due, in order, each as its own subagent.
 
 If subagents aren't available here (chat on claude.ai web, desktop or mobile
