@@ -2,7 +2,14 @@
 """PreToolUse hook: nothing reaches LinkedIn without the owner's recorded approval.
 
 Matched tools: every Publora tool, any MCP tool with "linkedin" in its name,
-and Bash (to stop the bundle's posting scripts and raw API calls).
+and Bash (to stop the bundle's posting scripts and raw API calls). Tool names
+are read the same however Claude prefixes the connector (mcp__Publora__,
+mcp__claude_ai_Publora__, a plugin's own copy).
+
+  another connector's tool with "linkedin" in its
+  name (an Apify actor, a lookup)                     allowed, unless its name
+                                                       says it writes (create,
+                                                       post, share, comment...)
 
   read-only tools (list_*, get_*, *_stats, lookups)  allowed
   create_post as a plain draft (no time, no publishNow) allowed if the rule
@@ -43,9 +50,23 @@ import wf_state  # noqa: E402
 
 READ_ONLY = re.compile(r"(?:^|__)(?:list_|get_|account_context|post_stats|profile_stats|"
                        r"linkedin_company_lookup|linkedin_list_mentionables|company_get_|company_list_)")
+# Another connector's tool that only mentions LinkedIn in its name (a scraper such as an Apify
+# actor, a lookup) is not a publishing tool. It is treated as one only when its name says it writes.
+WRITE_WORD = re.compile(r"(?:^|[-_.])(?:create|publish|schedule|reschedule|unschedule|post|repost|share|reshare|"
+                        r"comment|react|reaction|reply|send|delete|remove|update|edit|upload|complete|attach|"
+                        r"like|follow|connect|invite|message)(?:[-_.]|$)", re.I)
 TEXT_KEYS = ("content", "text", "commentary", "message", "comment")
 BASH_BLOCK = re.compile(r"schedule_post\.py|post_comment\.py|api\.publora\.|api\.linkedin\.com|"
                         r"publora\.com/api", re.I)
+
+
+def server_name(tool: str) -> str:
+    """The connector a tool belongs to, the same for every way Claude names it:
+    mcp__Publora__x, mcp__claude_ai_Publora__x and mcp__plugin_<p>_publora__x all give 'publora'."""
+    parts = tool.split("__")
+    server = parts[1].lower() if len(parts) >= 3 and parts[0] == "mcp" else ""
+    server = re.sub(r"^claude[-_]ai[-_]", "", server)
+    return re.sub(r"^plugin[-_][\w-]*?[-_](?=publora|linkedin|apify)", "", server)
 
 
 def decide(decision: str, reason: str) -> None:
@@ -196,6 +217,14 @@ def guard(event: dict) -> tuple[str, str]:
         return "allow", ""
 
     short = tool.split("__")[-1]
+    if "publora" not in server_name(tool):
+        # Matched only because "linkedin" is in its name: reads pass (the scraper guard looks after
+        # Apify); anything named as a write goes the Publora way, where the approval check runs.
+        if WRITE_WORD.search(short):
+            return "deny", (f"{short} would write to LinkedIn outside this workflow's publishing path, so "
+                            "it's blocked. Approved items go out through Publora, where the approval "
+                            "check runs; the owner can do anything else on LinkedIn directly.")
+        return "allow", ""
     if short == "get_upload_url" and str(data.get("type", "")).lower() == "video":
         return upload_check(root, data)
     if READ_ONLY.search(tool) or READ_ONLY.search(short):
@@ -203,7 +232,8 @@ def guard(event: dict) -> tuple[str, str]:
 
     _, found = lint_content.load_denylist(root)
     if not found:
-        return "deny", f"No denylist.txt in {root}; names can't be checked, so publishing is blocked."
+        return "deny", (f"No denylist.txt in {root}; names can't be checked, so publishing is blocked. "
+                        "Run /setup names, or `setup_wizard.py names --none` when there are no names to block.")
 
     live_block = publishing_blocked(root)
 

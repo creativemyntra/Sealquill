@@ -209,6 +209,12 @@ colleagues, private project names. These go only into the local
 $PY -I "$W" names --add "<name>" --add "<name>"     # or: names --none
 ```
 
+Any answer that means no names yet ("none", "none for now", "not yet",
+"skip") is `names --none`: it writes an empty `denylist.txt`, which records
+that the owner checked. Names can be added later with `names --add`. Reading
+tools (Publora lists, Apify actors, lookups) never need this file; only
+drafting to Publora and publishing do.
+
 ### 6. pillars
 
 Ask for the main focus in one line and the content pillars (two to five).

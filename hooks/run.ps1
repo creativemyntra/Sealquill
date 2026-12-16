@@ -92,7 +92,16 @@ switch ($name) {
         if ($tool -eq 'Bash' -or $tool -eq 'PowerShell') {
             if ($data -match 'schedule_post\.py|post_comment\.py|api\.publora\.|api\.linkedin\.com|publora\.com/api') { Deny $nopy }
         } elseif ($tool -like 'mcp__*') {
-            if ($tool -notmatch '(^|__)(list_|get_|account_context|post_stats|profile_stats|linkedin_company_lookup|linkedin_list_mentionables|company_get_|company_list_)') { Deny $nopy }
+            # The connector, however Claude prefixes it (mcp__claude_ai_Publora__ too).
+            $parts = $tool -split '__'
+            $srv = ''; if ($parts.Count -ge 3) { $srv = $parts[1] }
+            $short = $parts[-1]
+            if ($srv -match 'publora') {
+                if ($tool -notmatch '(^|__)(list_|get_|account_context|post_stats|profile_stats|linkedin_company_lookup|linkedin_list_mentionables|company_get_|company_list_)') { Deny $nopy }
+            } elseif ($short -match '(^|[-_.])(create|publish|schedule|reschedule|unschedule|post|repost|share|reshare|comment|react|reaction|reply|send|delete|remove|update|edit|upload|complete|attach|like|follow|connect|invite|message)([-_.]|$)') {
+                # Another connector that only mentions LinkedIn (an Apify actor): reads pass, writes don't.
+                Deny $nopy
+            }
         }
     }
     'guard_images.py' { if ($tool -like 'mcp__*') { Deny $nopy } }

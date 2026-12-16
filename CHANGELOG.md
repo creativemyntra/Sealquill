@@ -4,6 +4,29 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.14.1]
+
+Fixes for hook blocks seen on a Windows laptop.
+
+### Fixed
+
+- Reading tools whose names mention LinkedIn, such as the Apify profile-posts
+  actor, are no longer stopped by the publish guard. Only Publora tools and
+  tools whose names say they write (create, post, share, comment and the like)
+  go through it. The scraper guard still decides on Apify calls.
+- Connector names are read the same however Claude prefixes them:
+  `mcp__Publora__`, `mcp__claude_ai_Publora__` and a plugin's own copy. Every
+  form still needs your typed `approve <ITEM-ID>` before anything is scheduled
+  or published.
+- Reading tools never need `denylist.txt`; only Publora drafts and publishing
+  do. When it is missing, the guard says how to create it, and setup treats
+  "none for now" as `names --none` (an empty list).
+- A "Python was not found" error on a hook doesn't come from Sealquill's own
+  hooks. The session start and `/setup health` now name its source: an older
+  copy of this plugin (for example under the old name
+  linkedin-content-workflow), another plugin, or your own settings calling
+  python3 by name.
+
 ## [0.14.0]
 
 One yes in setup installs everything pictures and videos need, `/start`

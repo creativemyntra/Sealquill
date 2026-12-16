@@ -433,6 +433,47 @@ class WorkflowTest(unittest.TestCase):
                     "firstComment": {"text": CLEAN_COMMENT}}
         self.assertEqual(self.guard("mcp__Publora__create_post", schedule)[0], "deny")
 
+    def test_connector_name_forms_and_reads_without_denylist(self):
+        """Reads pass with no denylist; every name form of Publora still needs the typed approval."""
+        (self.root / "denylist.txt").unlink()
+        actor = {"targetUrls": ["https://www.linkedin.com/in/someone"], "maxPosts": 15}
+        for tool in ("mcp__apify__harvestapi--linkedin-profile-posts",
+                     "mcp__claude_ai_apify__harvestapi--linkedin-profile-posts",
+                     "mcp__claude_ai_Apify__harvestapi--linkedin-profile-posts",
+                     "mcp__plugin_x_apify__harvestapi--linkedin-profile-posts",
+                     "mcp__linkedin__get_profile",
+                     "mcp__claude_ai_Publora__list_posts", "mcp__claude_ai_Publora__account_context",
+                     "mcp__plugin_publora_publora__list_connections"):
+            self.assertEqual(self.guard(tool, actor)[0], "allow", tool)
+        # Writes from another LinkedIn connector are still blocked, denylist or not.
+        for tool in ("mcp__linkedin__create_post", "mcp__claude_ai_linkedin__share_update",
+                     "mcp__apify__linkedin-auto-post"):
+            decision, reason = self.guard(tool, {"text": CLEAN_POST})
+            self.assertEqual(decision, "deny", tool)
+            self.assertIn("outside this workflow's publishing path", reason)
+        # Publora writes without the denylist: blocked, with the way to fix it.
+        decision, reason = self.guard("mcp__claude_ai_Publora__create_post", {"content": CLEAN_POST})
+        self.assertEqual(decision, "deny")
+        self.assertIn("names --none", reason)
+
+        out = run("setup_wizard.py", "names", "--none", env=self.env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertTrue((self.root / "denylist.txt").is_file())
+        item = self.to_reviewed()
+        schedule = {"content": CLEAN_POST, "platforms": ["linkedin-x"], "publishNow": True,
+                    "firstComment": {"text": CLEAN_COMMENT}}
+        forms = ("mcp__Publora__create_post", "mcp__claude_ai_Publora__create_post",
+                 "mcp__claude-ai-publora__create_post", "mcp__plugin_sealquill_publora__create_post")
+        for tool in forms:
+            decision, reason = self.guard(tool, schedule)
+            self.assertEqual(decision, "deny", tool)
+            self.assertIn("No active approval", reason)
+        for tool in ("mcp__claude_ai_Publora__linkedin_create_comment", "mcp__claude_ai_Publora__delete_post"):
+            self.assertEqual(self.guard(tool, {"text": CLEAN_COMMENT, "postGroupId": "x"})[0], "deny", tool)
+        self.prompt(f"approve {item}")
+        for tool in forms:
+            self.assertEqual(self.guard(tool, schedule)[0], "allow", tool)
+
     def test_plain_draft_allowed_only_when_clean(self):
         self.assertEqual(self.guard("mcp__Publora__create_post", {"content": CLEAN_POST, "platforms": ["x"]})[0], "allow")
         bad = {"content": "Five lessons from ExampleCorp. Thoughts?", "platforms": ["x"]}
