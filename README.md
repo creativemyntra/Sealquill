@@ -212,12 +212,10 @@ checks: [docs/APP-TEST.md](docs/APP-TEST.md).
   installs it on your yes (on Windows for your user only, no admin). Works
   on Windows in Git Bash and PowerShell; the Store `python3` shortcut is never
   used. Details: [docs/INSTALL.md](docs/INSTALL.md#windows).
-- Visuals and videos: `/setup install` checks everything in one pass and asks
-  one question. On your yes it installs the drawing libraries (Pillow, CairoSVG
-  and resvg, which needs no Cairo) into a private Python in your state folder,
-  and ffmpeg for motion loops (winget on Windows, Homebrew on macOS), all for
-  your user only. On Linux it prints the `sudo` line for ffmpeg.
-- Optional: the free Kokoro voice
+- Visuals: CairoSVG and Pillow plus the Cairo library. `/setup install` checks
+  all of it in one pass and, on your yes, installs CairoSVG and Pillow into a
+  private Python in your state folder; it prints the line to run for Cairo.
+- Optional: ffmpeg for motion loops and slide videos; the free Kokoro voice
   for voiceover (`/setup narration --install`, about 350 MB, off by default).
 - Optional connectors: Publora (scheduling), Apify (your posts and
   engagement), Canva or Figma (pictures), Claude in Chrome (your own post

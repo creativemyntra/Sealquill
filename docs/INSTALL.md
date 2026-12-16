@@ -18,12 +18,12 @@ For a full walk-through of every feature in each place the plugin runs, see
   `py -3` or a fresh install by itself. To use a particular Python, set
   `SEALQUILL_PYTHON` to its path.
   Time zone names such as `Asia/Kolkata` need the `tzdata` package on
-  Windows (`$PY -m pip install tzdata`, or `py -3 -m pip install tzdata` in PowerShell), or use an offset like `+05:30`. Rendered visuals need Pillow and a drawing library. `/setup install` checks
-  everything in one pass and asks once; on your yes it installs Pillow, CairoSVG and resvg into a private
-  Python in the state folder (nothing system-wide). resvg needs no Cairo library, so nothing else is needed.
-- Optional, for motion loops and slide videos: ffmpeg. On your yes, `/setup install --yes` adds it
-  for your user (winget on Windows, Homebrew on a Mac); on Debian or Ubuntu run
-  `sudo apt install ffmpeg` yourself. Without it you get still images, and
+  Windows (`$PY -m pip install tzdata`, or `py -3 -m pip install tzdata` in PowerShell), or use an offset like `+05:30`. Rendered visuals need CairoSVG and Pillow plus the system Cairo library. `/setup install` checks them
+  in one pass; on your yes it installs CairoSVG and Pillow into a private Python in the state folder
+  (nothing system-wide), and prints the line for Cairo (on a Mac, `brew install cairo`).
+- Optional, for motion loops and slide videos: ffmpeg (on a Mac,
+  `brew install ffmpeg`; on Debian or Ubuntu, `sudo apt install ffmpeg`;
+  on Windows, `winget install ffmpeg`). Without it you get still images, and
   `/setup motion --check` says what is missing.
 - Optional, for voiceover: the free voice installs into your state folder
   with `/setup narration --install` (about 350 MB, once). Nothing is installed

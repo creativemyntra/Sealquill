@@ -2171,13 +2171,13 @@ class WorkflowTest(unittest.TestCase):
         env = {**self.env, "PATH": str(pathlib.Path(self.tmp.name) / "no-tools")}
         out, out_dir = self.render(self.one_image(), env=env, motion=None)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        self.assertIn("Run /setup install and say yes to add ffmpeg", out.stdout)
+        self.assertIn("Install ffmpeg", out.stdout)
         self.assertTrue((out_dir / "t.png").is_file())
         self.assertFalse((out_dir / "t.mp4").exists())
         self.assertIn("skipped", json.loads((out_dir / "t-motion.json").read_text(encoding="utf-8")))
         check = self.wizard("motion", "--check", env=env)
         self.assertEqual(check.returncode, 1)
-        self.assertIn("sudo apt install ffmpeg", check.stdout)
+        self.assertIn("brew install ffmpeg", check.stdout)
         doctor = self.wizard("doctor", env=env)
         self.assertIn("WARN  motion loops", doctor.stdout)
 

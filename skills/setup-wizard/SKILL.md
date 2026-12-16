@@ -99,18 +99,14 @@ Then check the software in one pass:
 $PY -I "$W" install          # check only; prints a line to run for anything missing
 ```
 
-- When anything is missing, the check ends with one question listing what it
-  can put in place itself (the drawing libraries, and ffmpeg on Windows through
-  winget or on macOS through Homebrew). Ask that question once, in those words.
-  Only on the owner's yes, run `$PY -I "$W" install --yes`: it installs all of
-  them in one go, for this user only, with no admin rights. It refuses in a
-  scheduled run, and hooks never install anything.
-- The drawing libraries go into a private Python inside the state folder
-  (about 50 MB, free). They include resvg, which needs no Cairo, so a missing
-  Cairo library no longer blocks pictures.
-- A line that starts with `sudo` (ffmpeg on Linux) needs the owner's password.
-  Show them the line, let them run it, then run `install` again. Never run
-  `sudo` yourself.
+- If CairoSVG and Pillow are missing, ask once: "Should I install CairoSVG and
+  Pillow? They go into a private Python inside your state folder (about 40 MB,
+  free), nothing system-wide." Only on the owner's yes, run
+  `$PY -I "$W" install --yes`. Never in a scheduled run (it refuses).
+- Cairo and ffmpeg are system software. Show the owner the exact line the
+  check printed, let them run it, then run `install` again. Don't run `sudo`,
+  `brew` or `winget` yourself for these (Python is the one exception, handled
+  above on the owner's yes).
 - ffmpeg shows as OPTIONAL in Lite, which makes still cards only.
 
 ### 1. profile
@@ -482,10 +478,10 @@ step again to change them.
 #### Motion loops
 
 Single images also get a short MP4 loop by default. Ask if they want that
-(it is free); if not, turn it off. Motion needs ffmpeg. If the install check
-above already put it in place, say so. If it is still missing, `install --yes`
-adds it on Windows and macOS after the owner's yes; on Linux, show the `sudo`
-line from the check. Stills work without it.
+(it is free); if not, turn it off. Run the check either way: motion needs
+ffmpeg, which the plugin calls but doesn't install. If it is missing, give
+them the install line for their system from the check and say that stills
+work without it. Installing it is their step on their own computer.
 
 ```bash
 $PY -I "$W" motion --check
