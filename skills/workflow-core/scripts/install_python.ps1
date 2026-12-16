@@ -67,6 +67,11 @@ $notes = @()
 
 if ($Source -in @('auto', 'winget')) {
     $winget = Get-Command winget -ErrorAction SilentlyContinue
+    if (-not $winget) {
+        # winget is an app alias in WindowsApps, which isn't always on a hook's PATH.
+        $alias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\winget.exe'
+        if (Test-Path $alias) { $winget = Get-Command $alias -ErrorAction SilentlyContinue }
+    }
     if ($winget) {
         Write-Output "Installing Python $Minor with winget (for this user only)..."
         & $winget.Source install --id "Python.Python.$Minor" -e --scope user --silent `
