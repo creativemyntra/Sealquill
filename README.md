@@ -272,6 +272,7 @@ explains each one and how to keep the risk at none.
 | `/memory [search words \| usage]` | Shows or searches the workflow memory (ranked), or token use |
 | `/grill [plan <monday> \| <ITEM-ID>]` | Hard questions before you approve; optional |
 | `/setup [section]` | Re-runs setup, or one section of it |
+| `/setup tips --off` | Stops the occasional tips about features you haven't used (`--on` brings them back) |
 | `approve plan <monday>` | Approves the week's plan |
 | `approve drafts <monday>` | Approves the drafts, when the draft stop is on |
 | `approve <ITEM-ID>` | Approves one item's exact final text, first comment, visual words and video, and writes its ready-to-post pack |

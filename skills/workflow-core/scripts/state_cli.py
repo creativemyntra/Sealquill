@@ -643,6 +643,14 @@ def cmd_summary(root, args) -> int:
                      "approve design-rule <ID>")
     if not (root / "denylist.txt").is_file():
         lines.append(f"- denylist.txt missing: publishing stays blocked until {wf_state.owner_name(root)} fills it in")
+    if getattr(args, "hook", False):
+        try:
+            import tips  # noqa: E402
+            tip = tips.take(root)
+            if tip:
+                lines.append(tips.HOOK_LINE.format(tip))
+        except Exception:  # a session start must never fail on a tip
+            pass
     print("\n".join(lines))
     return 0
 
