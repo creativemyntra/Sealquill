@@ -17,11 +17,21 @@ Best on a laptop without Python, or with only the Microsoft Store shortcut.
    session. Record whether winget or the python.org installer was used.
 4. Ask Claude to schedule a test post with no approval. Expect the publish
    guard to block it.
-5. If Git Bash isn't installed, repeat steps 2 and 4: hooks then run in
+5. Run `/setup install`. Expect one question naming the drawing libraries,
+   time zone data and ffmpeg. Say yes. Expect "Everything this mode needs is
+   here" with no admin prompt.
+6. Run `/start`. Expect "N of 13 steps done" and the next step. Stop partway,
+   start a new session, and expect the session start to name the same step.
+   Run `/start` again and carry on to a first draft and its picture.
+7. After the first post reaches review, start a new session. Expect at most
+   one tip. Run `/setup tips --off` and expect no tip the next day.
+8. If Git Bash isn't installed, repeat steps 2 and 4: hooks then run in
    PowerShell.
 
-Record: Windows version, Git Bash yes or no, the notice text, and any hook
-error word for word.
+Record: Windows version, Git Bash yes or no, the notice text, whether winget
+installed ffmpeg, and any hook error word for word. A hook error should be one
+plain line starting "Sealquill skipped its"; if you see a Python traceback
+instead, note it.
 
 ## 1. Install in the Claude app
 

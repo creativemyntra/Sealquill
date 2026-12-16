@@ -18,7 +18,7 @@ For a full walk-through of every feature in each place the plugin runs, see
   `py -3` or a fresh install by itself. To use a particular Python, set
   `SEALQUILL_PYTHON` to its path.
   Time zone names such as `Asia/Kolkata` need the `tzdata` package on
-  Windows (`$PY -m pip install tzdata`, or `py -3 -m pip install tzdata` in PowerShell), or use an offset like `+05:30`. Rendered visuals need Pillow and a drawing library. `/setup install` checks
+  Windows (`/setup install` adds it on your yes), or use an offset like `+05:30`. Rendered visuals need Pillow and a drawing library. `/setup install` checks
   everything in one pass and asks once; on your yes it installs Pillow, CairoSVG and resvg into a private
   Python in the state folder (nothing system-wide). resvg needs no Cairo library, so nothing else is needed.
 - Optional, for motion loops and slide videos: ffmpeg. On your yes, `/setup install --yes` adds it
@@ -173,10 +173,12 @@ delete it yourself.
 - Marketplace add fails with a permission error or asks for a password: the
   repository is private. Sign in to GitHub with an account that can read it
   (for example `gh auth login`), or use a local copy as above.
-- Visuals fail with "CairoSVG is missing" or "no library called cairo": run
-  `python3 -m pip install cairosvg pillow` and install the Cairo library
-  (`brew install cairo` on a Mac, `sudo apt install libcairo2` on Debian or
-  Ubuntu).
+- Visuals fail with "can't draw pictures yet", "CairoSVG is missing" or "no
+  library called cairo": run `/setup install` and say yes. It adds resvg,
+  which needs no Cairo library.
+- Dates fail with "no time zone data" (Python on Windows): run
+  `/setup install` and say yes, or set the time zone as an offset like
+  `+05:30`.
 
 ## Moving from LinkedIn Content Workflow
 

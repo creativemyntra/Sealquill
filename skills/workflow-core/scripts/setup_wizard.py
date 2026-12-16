@@ -332,7 +332,7 @@ def installable(root: pathlib.Path, mode: str, rows: list) -> list:
     """What `install --yes` would put in place, in plain words."""
     plan = []
     if not any(r[0] == "PASS" for r in rows if r[1].startswith("Pillow")):
-        plan.append("the drawing libraries (Pillow, CairoSVG and resvg, about 50 MB, into a private Python "
+        plan.append("the drawing libraries and time zone data (Pillow, CairoSVG, resvg and tzdata, about 50 MB, into a private Python "
                     "in your state folder)")
     ff = next((r for r in rows if r[1].startswith("ffmpeg")), None)
     if ff and ff[0] != "PASS" and wants_ffmpeg(root, mode) and tools_env.ffmpeg_installer():
@@ -732,7 +732,7 @@ def cmd_motion(root, args) -> int:
         mark(p, "motion")
     profile = save(root, up)
     ok, _, detail = motion_row(profile)
-    print(("Motion loops on. " if args.on else "Motion loops off. ") + detail)
+    print("Motion loops " + detail)
     if args.on:
         print("Each approved single image also gets a short MP4 loop and its poster frame. "
               "Carousels and ebooks stay as documents.")

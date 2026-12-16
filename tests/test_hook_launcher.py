@@ -168,6 +168,24 @@ class ShellLauncherTest(unittest.TestCase):
                                        "cwd": str(self.root)}, bin_dir)
         self.assertEqual(verdict(proc), "allow")
 
+    def test_a_crash_shows_one_plain_line(self):
+        bin_dir = tool_dir(self.root, with_python=False, store_stub=False)
+        fake = bin_dir / "crashpy"
+        fake.write_text("#!/bin/sh\ncase \"$1\" in -c) exit 0 ;; esac\n"
+                        "echo 'Traceback (most recent call last):' >&2\necho 'ValueError: boom' >&2\nexit 1\n")
+        fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+        env_cmd = f'SEALQUILL_PYTHON="{fake}"; TMPDIR="{self.root}"; export SEALQUILL_PYTHON TMPDIR; ' \
+                  + command("SessionStart", "state_cli.py")
+        proc = self.run_hook(env_cmd, {"cwd": str(self.root)}, bin_dir)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("Sealquill skipped its state_cli step", proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertIn("ValueError: boom", (self.root / "sealquill-hook-error.txt").read_text())
+        # A plain message from a script that exits 2 on purpose still reaches the user as it is.
+        fake.write_text("#!/bin/sh\ncase \"$1\" in -c) exit 0 ;; esac\necho 'Type the approval again.' >&2\nexit 2\n")
+        proc = self.run_hook(env_cmd, {"cwd": str(self.root)}, bin_dir)
+        self.assertEqual((proc.returncode, proc.stderr.strip()), (2, "Type the approval again."))
+
 
 class HooksFileTest(unittest.TestCase):
     def test_every_hook_runs_through_both_launchers(self):
@@ -269,6 +287,24 @@ class WindowsLauncherTest(unittest.TestCase):
                                     "cwd": str(self.root)}, no_python=False)
                 self.assertEqual(verdict(proc), "deny", proc.stdout + proc.stderr)
                 self.assertIn("[publish guard]", proc.stdout)
+
+    def test_powershell_crash_shows_one_plain_line(self):
+        shells = powershells()
+        if not shells:
+            self.skipTest("no PowerShell")
+        fake = self.root / "crashpy.cmd"
+        fake.write_text('@echo off\r\nif "%~1"=="-c" exit /b 0\r\n'
+                        'echo Traceback (most recent call last): 1>&2\r\necho ValueError: boom 1>&2\r\nexit /b 1\r\n')
+        for shell in shells:
+            with self.subTest(shell=shell):
+                cmd = command("SessionStart", "state_cli.py").replace("${CLAUDE_PLUGIN_ROOT}", "${env:CLAUDE_PLUGIN_ROOT}")
+                env = dict(self.env(no_python=False), SEALQUILL_PYTHON=str(fake))
+                proc = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                                       "-Command", cmd], input="{}", capture_output=True, text=True,
+                                      encoding="utf-8", env=env, cwd=self.root, timeout=120)
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn("Sealquill skipped its state_cli step", proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
 
 
 if __name__ == "__main__":

@@ -67,6 +67,23 @@ OUT = {"approved", "scheduled", "manual", "published"}
 
 # ---------------------------------------------------------------- time
 
+def _private_tzdata() -> bool:
+    """Python on Windows has no time zone database. `/setup install` puts the tzdata package into the
+    private Python in the state folder; borrow it from there. Pure data, so any Python version can read it."""
+    try:
+        import importlib
+        import wf_state
+        base = wf_state.state_dir() / "tools" / "venv"
+        for site in list(base.glob("Lib/site-packages")) + list(base.glob("lib/python3*/site-packages")):
+            if (site / "tzdata").is_dir() and str(site) not in sys.path:
+                sys.path.append(str(site))
+                importlib.invalidate_caches()
+                return True
+    except Exception:
+        pass
+    return False
+
+
 def zone(name: str):
     """A tzinfo for an IANA name (Asia/Kolkata), UTC, or a fixed offset like +05:30."""
     name = (name or "").strip()
@@ -82,14 +99,20 @@ def zone(name: str):
         from zoneinfo import ZoneInfo, available_timezones
         return ZoneInfo(name)
     except Exception as exc:  # unknown name, or no time zone data on this computer
+        if _private_tzdata():
+            try:
+                ZoneInfo.clear_cache()
+                return ZoneInfo(name)
+            except Exception:
+                pass
         try:
             no_data = not available_timezones()
         except Exception:
             no_data = True
         if no_data:  # Windows Python ships without the time zone database
             raise ValueError(f"this computer's Python has no time zone data, so {name!r} can't be read. "
-                             "Install it once with `$PY -m pip install tzdata`, or use an offset "
-                             "like +05:30 instead") from exc
+                             "Run /setup install and say yes to add it, or use an offset like +05:30 "
+                             "instead") from exc
         raise ValueError(f"unknown time zone {name!r} (use a name like Asia/Kolkata, or an offset like +05:30)") \
             from exc
 
