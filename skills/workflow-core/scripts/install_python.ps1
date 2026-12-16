@@ -32,12 +32,12 @@ function Find-Python {
     foreach ($name in @('py', 'python', 'python3')) {
         $cmd = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if (-not $cmd) { continue }
-        # Python bundled inside another tool (Azure CLI and the like) isn't for general use.
-        if ($cmd.Source -match '\\Microsoft SDKs\\|\\Azure\\CLI') { continue }
         $pre = @(); if ($name -eq 'py') { $pre = @('-3') }
         if (Test-Exe $cmd.Source $pre) {
-            $path = & $cmd.Source @pre -c 'import sys; print(sys.executable)'
-            return "$path".Trim()
+            $path = "$(& $cmd.Source @pre -c 'import sys; print(sys.executable)')".Trim()
+            # Python bundled inside another tool (Azure CLI and the like) isn't for general use.
+            if ($path -match '\\Microsoft SDKs\\|\\Azure\\CLI') { continue }
+            return $path
         }
     }
     # A Python installed in this session isn't on this window's PATH yet.
