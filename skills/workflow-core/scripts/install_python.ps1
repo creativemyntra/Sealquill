@@ -41,9 +41,14 @@ function Find-Python {
         }
     }
     # A Python installed in this session isn't on this window's PATH yet.
-    $roots = @("$env:LOCALAPPDATA\Programs\Python", "$env:ProgramFiles\Python*", "$env:LOCALAPPDATA\Python\pythoncore-*")
-    $found = Get-ChildItem -Path $roots -Filter python.exe -Recurse -Depth 2 -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -notmatch '\\(venv|\.venv|Lib)\\' } |
+    # Resolve the folders first: a wildcard path that matches nothing makes a recursive
+    # Get-ChildItem search its parent folder instead, which finds other tools' Python.
+    $roots = @("$env:LOCALAPPDATA\Programs\Python", "$env:ProgramFiles\Python*", "$env:LOCALAPPDATA\Python\pythoncore-*") |
+        ForEach-Object { Get-Item -Path $_ -ErrorAction SilentlyContinue } |
+        Where-Object { $_.PSIsContainer } | ForEach-Object { $_.FullName }
+    if (-not $roots) { return $null }
+    $found = Get-ChildItem -LiteralPath $roots -Filter python.exe -Recurse -Depth 2 -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch '\\(venv|\.venv|Lib)\\' -and $_.FullName -notmatch '\\Microsoft SDKs\\|\\Azure\\CLI' } |
         Sort-Object { $_.VersionInfo.FileVersionRaw } -Descending
     foreach ($f in $found) { if (Test-Exe $f.FullName) { return $f.FullName } }
     return $null
