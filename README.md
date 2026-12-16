@@ -208,9 +208,10 @@ checks: [docs/APP-TEST.md](docs/APP-TEST.md).
 
 - Claude Code with plugin support (checked on 2.1.347), or a Claude app with
   plugins.
-- Python 3.9 or later, reachable as `python3`. The workflow uses only the
-  standard library. On Windows, check that `python3 --version` works in the
-  shell Claude Code uses; the hooks can't run without it.
+- Python 3.9 or later, standard library only. If it's missing, `/setup`
+  installs it on your yes (on Windows for your user only, no admin). Works
+  on Windows in Git Bash and PowerShell; the Store `python3` shortcut is never
+  used. Details: [docs/INSTALL.md](docs/INSTALL.md#windows).
 - Visuals: CairoSVG and Pillow plus the Cairo library. `/setup install` checks
   all of it in one pass and, on your yes, installs CairoSVG and Pillow into a
   private Python in your state folder; it prints the line to run for Cairo.

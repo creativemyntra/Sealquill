@@ -7,14 +7,18 @@ For a full walk-through of every feature in each place the plugin runs, see
 
 - Claude Code with plugin support. The plugin is validated on 2.1.347; the
   one-step install line needs 2.1.275 or later.
-- Python 3.9 or later, available as `python3`. The workflow itself needs no
-  packages. On Windows, the python.org installer often adds only `python` and
-  `py`: run `python3 --version` in the shell Claude Code uses (Git Bash or
-  PowerShell), and if it isn't found, install Python from the Microsoft Store
-  or add a `python3` alias. Without `python3` the hooks and every workflow
-  script fail, so fix this before `/setup`.
+- Python 3.9 or later. You don't have to install it yourself: if it's
+  missing, `/setup` asks once and, on your yes, installs it. On Windows it
+  installs Python 3.13 for your user only, with no admin rights (winget, or
+  the signed python.org installer). On a Mac it offers Homebrew; on Linux it
+  shows the `apt` line for you to run. Until Python is there, the hooks never
+  show an error: posting, paid pictures and LinkedIn scraping stay blocked and
+  the session start shows one notice. The plugin never runs the Windows
+  `python3` shortcut that opens the Microsoft Store; it finds `python`,
+  `py -3` or a fresh install by itself. To use a particular Python, set
+  `SEALQUILL_PYTHON` to its path.
   Time zone names such as `Asia/Kolkata` need the `tzdata` package on
-  Windows (`python3 -m pip install tzdata`), or use an offset like `+05:30`. Rendered visuals need CairoSVG and Pillow plus the system Cairo library. `/setup install` checks them
+  Windows (`$PY -m pip install tzdata`, or `py -3 -m pip install tzdata` in PowerShell), or use an offset like `+05:30`. Rendered visuals need CairoSVG and Pillow plus the system Cairo library. `/setup install` checks them
   in one pass; on your yes it installs CairoSVG and Pillow into a private Python in the state folder
   (nothing system-wide), and prints the line for Cairo (on a Mac, `brew install cairo`).
 - Optional, for motion loops and slide videos: ffmpeg (on a Mac,
@@ -29,6 +33,19 @@ For a full walk-through of every feature in each place the plugin runs, see
   public.
 - A working folder for your LinkedIn work. The plugin keeps your data in
   `./linkedin-state` inside it (or wherever `LINKEDIN_STATE_DIR` points).
+
+## Windows
+
+- Claude Code runs hooks in Git Bash when it is installed, otherwise in
+  PowerShell. Sealquill's hooks work in both (Windows PowerShell 5.1 and
+  PowerShell 7), and its guards cover the PowerShell tool as well as Bash.
+- First run on a new laptop: install the plugin, open your LinkedIn folder in
+  Claude Code, run `/setup` and say yes to the Python install. Setup carries
+  on in the same session; no restart is needed.
+- If something else on the computer still opens the Microsoft Store when it
+  types `python`, you can turn off the `python.exe` and `python3.exe` entries
+  under Settings > Apps > Advanced app settings > App execution aliases.
+  Sealquill doesn't need this and never changes it.
 
 ## Install from the marketplace
 
