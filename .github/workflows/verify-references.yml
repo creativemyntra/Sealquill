@@ -60,6 +60,7 @@ jobs:
           $env:PATH = ($keep -join ';')
           $py = ((& powershell -NoProfile -ExecutionPolicy Bypass -File skills/workflow-core/scripts/install_python.ps1 -Check) | Select-Object -Last 1) -replace '^PYTHON_OK ', ''
           $env:LINKEDIN_STATE_DIR = Join-Path $env:RUNNER_TEMP 'sq-state'
+          & $py -I skills/workflow-core/scripts/setup_wizard.py motion --on
           & $py -I skills/workflow-core/scripts/setup_wizard.py install
           Write-Host "check-only exit: $LASTEXITCODE"
           & $py -I skills/workflow-core/scripts/setup_wizard.py install --yes

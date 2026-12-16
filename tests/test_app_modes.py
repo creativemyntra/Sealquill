@@ -175,7 +175,10 @@ class AppModesTest(tw.WorkflowTest):
             ff.assert_called_once()
 
     def test_engine_draws_with_resvg_when_cairo_is_missing(self):
+        import importlib.util
         import types
+        if importlib.util.find_spec("PIL") is None:
+            self.skipTest("Pillow not installed here; the Windows CI job renders with resvg for real")
         sys.path.insert(0, str(SCRIPTS.parent.parent / "visual-engine" / "scripts"))
         import engine
         fake = types.SimpleNamespace(svg_to_bytes=lambda **kw: b"PNG:" + kw["svg_string"][:4].encode())
