@@ -105,6 +105,7 @@ These are illustrations of how the plugin can be set up, not customer stories.
 Start a new session so the hooks load, then:
 
 ```text
+/start            # new here? goes step by step to your first draft, and resumes
 /setup            # one section at a time, ends with a health check
 /weekly-cycle     # runs the stages that are due and stops at each stop
 /lw-status        # shows what waits on you
@@ -265,6 +266,7 @@ explains each one and how to keep the risk at none.
 
 | You type | What happens |
 | --- | --- |
+| `/start` | Guides a new user from an empty folder to a first post ready for review; resumes where you stopped |
 | `/weekly-cycle` | Runs the stages that are due and stops at each stop |
 | `/lw-status` | Shows what waits on you |
 | `/memory [search words \| usage]` | Shows or searches the workflow memory (ranked), or token use |

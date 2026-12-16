@@ -599,9 +599,17 @@ def cmd_summary(root, args) -> int:
         meta, _ = wf_state.read_item(path)
         counts.setdefault(meta.get("week", "?"), {}).setdefault(meta.get("status", "?"), []).append(path.stem)
     lines = ["LinkedIn workflow state:"]
-    if not root.is_dir() or not wf_state.load_profile(root)["owner_name"]:
-        lines.append("- setup not finished: run /setup (it walks through profile, voice, blocked names "
-                     "and workflow plan)")
+    try:
+        import first_run  # noqa: E402
+        if not first_run.finished(root):
+            rows = first_run.steps(root)
+            nxt = next((r for r in rows if not r[1]), None)
+            if nxt:
+                lines.append(f"- first run: {sum(1 for r in rows if r[1])} of {len(rows)} steps done; next: "
+                             f"{first_run._lower(nxt[2])}. Offer to continue with /start.")
+    except Exception:  # the summary must never fail on the first run
+        if not wf_state.load_profile(root)["owner_name"]:
+            lines.append("- setup not finished: run /setup")
     for week in sorted(counts)[-3:]:
         gate_a = "approved" if wf_state.plan_approved(root, week) else f"waiting on {wf_state.owner_name(root)}"
         parts = ", ".join(f"{s}: {len(ids)}" for s, ids in sorted(counts[week].items()))
