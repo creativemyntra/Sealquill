@@ -107,9 +107,23 @@ case "$name" in
                         esac
                         ;;
                     mcp__*)
-                        case "$tool" in
-                            *__list_*|*__get_*|*__account_context*|*__post_stats*|*__profile_stats*|*__linkedin_company_lookup*|*__linkedin_list_mentionables*|*__company_get_*|*__company_list_*) ;;
-                            *) deny "$NOPY" ;;
+                        # The connector, however Claude prefixes it (mcp__claude_ai_Publora__ too).
+                        srv=${tool#mcp__}
+                        srv=$(printf '%s' "${srv%%__*}" | tr 'A-Z' 'a-z')
+                        short=$(printf '%s' "${tool##*__}" | tr 'A-Z' 'a-z')
+                        case "$srv" in
+                            *publora*)
+                                case "$tool" in
+                                    *__list_*|*__get_*|*__account_context*|*__post_stats*|*__profile_stats*|*__linkedin_company_lookup*|*__linkedin_list_mentionables*|*__company_get_*|*__company_list_*) ;;
+                                    *) deny "$NOPY" ;;
+                                esac
+                                ;;
+                            *)
+                                # Another connector that only mentions LinkedIn (an Apify actor): reads pass.
+                                case "$short" in
+                                    *create*|*publish*|*schedule*|*post|*post[-_.]*|*share*|*comment*|*react*|*reply*|*send*|*delete*|*remove*|*update*|*edit*|*upload*|*complete*|*attach*|*like*|*follow*|*connect*|*invite*|*message*) deny "$NOPY" ;;
+                                esac
+                                ;;
                         esac
                         ;;
                 esac

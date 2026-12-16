@@ -643,6 +643,11 @@ def cmd_summary(root, args) -> int:
                      "approve design-rule <ID>")
     if not (root / "denylist.txt").is_file():
         lines.append(f"- denylist.txt missing: publishing stays blocked until {wf_state.owner_name(root)} fills it in")
+    try:
+        import install_check  # noqa: E402
+        lines += ["- " + ln for ln in install_check.findings(wf_state.plugin_root())]
+    except Exception:  # the summary must never fail on this check
+        pass
     if getattr(args, "hook", False):
         try:
             import tips  # noqa: E402

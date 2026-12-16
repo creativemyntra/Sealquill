@@ -1111,7 +1111,13 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
     add(bool(fmts), "post formats set", ", ".join(fmts) if fmts else "no known format: run /setup mode", warn=True)
     add(state["profile"], "owner name set", profile["owner_name"])
     add((root / "denylist.txt").is_file(), "blocked-names list exists",
-        "publishing stays blocked until it does")
+        "publishing stays blocked until it does (no names to block: /setup names --none)")
+    try:
+        import install_check  # noqa: E402
+        others = install_check.findings(plugin)
+    except Exception as exc:  # the health check must never fail on this check
+        others = [f"couldn't read the plugin list: {exc}"]
+    add(not others, "no other copies or Python-by-name hooks", " | ".join(others), warn=True)
     add(state["voice"], "voice ready (from enough posts, or the interview)", voice_problem(root), warn=True)
     add(state["story"], "story bank started", "", warn=True)
     add(state["pillars"], "focus and pillars set", "", warn=True)
