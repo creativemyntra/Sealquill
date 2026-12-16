@@ -6,8 +6,8 @@ All notable changes to this plugin. The format follows
 
 ## [0.14.0]
 
-One yes in setup installs everything pictures and videos need, and `/start`
-guides a new user to a first draft.
+One yes in setup installs everything pictures and videos need, `/start`
+guides a new user to a first draft, and problems show as one plain line.
 
 ### Added
 
@@ -27,6 +27,13 @@ guides a new user to a first draft.
 - Occasional tips about features you haven't used yet: at most one a day at
   the start of a session, after the first post reaches review, never in a
   scheduled run. `/setup tips --off` turns them off.
+- Plainer messages where things go wrong: a hook that crashes shows one line
+  ("Sealquill skipped its ... step after an unexpected error. Nothing was
+  posted or lost.") and keeps the details in a file, instead of a Python
+  traceback; guards still block on any error. Messages that used to say
+  `pip install` now say `/setup install`.
+- Time zone names work on Windows: `/setup install` adds the time zone data,
+  and the calendar reads it from the private Python.
 - Windows CI: the one-yes install runs for real, then a card and a motion
   loop render on a runner with no Cairo.
 

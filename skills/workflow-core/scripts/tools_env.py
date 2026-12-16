@@ -34,9 +34,10 @@ REEXEC_FLAG = "SEALQUILL_TOOLS_PY"
 
 
 def pip_libs(version=None) -> list:
-    """What the private Python gets. resvg's package needs Python 3.10 or newer."""
+    """What the private Python gets. resvg's package needs Python 3.10 or newer. tzdata is the time zone
+    database, which Python on Windows doesn't ship; the calendar reads it from here."""
     version = version or sys.version_info
-    return ["pillow", "cairosvg"] + (["resvg-py"] if tuple(version[:2]) >= (3, 10) else [])
+    return ["pillow", "cairosvg", "tzdata"] + (["resvg-py"] if tuple(version[:2]) >= (3, 10) else [])
 
 
 def venv_dir(root: pathlib.Path) -> pathlib.Path:

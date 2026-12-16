@@ -271,7 +271,7 @@ def need_pillow() -> None:
     try:
         import PIL  # noqa: F401
     except ImportError:
-        raise SystemExit("Pillow is needed to check pictures: run $PY -m pip install pillow, then try again.")
+        raise SystemExit("Pillow is needed to check pictures: run /setup install and say yes, then try again.")
 
 
 def is_image(raw: bytes) -> bool:

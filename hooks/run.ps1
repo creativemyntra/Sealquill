@@ -43,8 +43,30 @@ else {
 if ($py) {
     $env:PYTHONUTF8 = '1'
     $script = Join-Path $scripts $name
-    $data | & $py @pre -I $script @rest
-    exit $LASTEXITCODE
+    # Guards decide allow or deny themselves and block on any error of their own.
+    if ($name -like 'guard_*') {
+        $data | & $py @pre -I $script @rest
+        exit $LASTEXITCODE
+    }
+    # Any other hook: an unexpected crash shows one plain line, not a Python traceback.
+    $ErrorActionPreference = 'Continue'
+    $err = New-Object System.Collections.Generic.List[string]
+    $data | & $py @pre -I $script @rest 2>&1 | ForEach-Object {
+        if ($_ -is [System.Management.Automation.ErrorRecord]) { $err.Add($_.ToString()) }
+        else { [Console]::Out.WriteLine($_) }
+    }
+    $rc = $LASTEXITCODE
+    $text = $err -join "`n"
+    if ($rc -ne 0 -and $text -match 'Traceback \(most recent call last\)') {
+        $log = Join-Path ([IO.Path]::GetTempPath()) 'sealquill-hook-error.txt'
+        try { [IO.File]::WriteAllText($log, $text, $utf8) } catch { $log = '' }
+        $where = ''
+        if ($log) { $where = " Details: $log" }
+        [Console]::Error.WriteLine("Sealquill skipped its $($name -replace '\.py$', '') step after an unexpected error. Nothing was posted or lost. Run /setup health to check.$where")
+        exit 1
+    }
+    if ($text) { [Console]::Error.WriteLine($text) }
+    exit $rc
 }
 
 # ---- no Python --------------------------------------------------------------

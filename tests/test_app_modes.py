@@ -125,8 +125,8 @@ class AppModesTest(tw.WorkflowTest):
         self.assertIn(ff[0], ("PASS", "OPTIONAL"))
 
     def test_resvg_only_where_its_package_runs(self):
-        self.assertEqual(tools_env.pip_libs((3, 9)), ["pillow", "cairosvg"])
-        self.assertEqual(tools_env.pip_libs((3, 13)), ["pillow", "cairosvg", "resvg-py"])
+        self.assertEqual(tools_env.pip_libs((3, 9)), ["pillow", "cairosvg", "tzdata"])
+        self.assertEqual(tools_env.pip_libs((3, 13)), ["pillow", "cairosvg", "tzdata", "resvg-py"])
 
     def test_ffmpeg_installs_for_the_user_on_windows_and_mac_but_not_with_sudo(self):
         with mock.patch.object(tools_env, "winget_path", return_value="winget.exe"):
@@ -188,6 +188,21 @@ class AppModesTest(tw.WorkflowTest):
             with mock.patch.object(engine, "resvg_py", fake), mock.patch.dict(os.environ, {"SEALQUILL_RENDERER": ""}):
                 self.assertTrue(engine.svg_to_png('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>')
                                 .startswith(b"\x89PNG"))
+
+    def test_calendar_borrows_time_zone_data_from_the_private_python(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import post_calendar
+        site = self.root / "tools" / "venv" / "Lib" / "site-packages"
+        (site / "tzdata").mkdir(parents=True)
+        with mock.patch.dict(os.environ, {"LINKEDIN_STATE_DIR": str(self.root)}):
+            try:
+                self.assertTrue(post_calendar._private_tzdata())
+                self.assertIn(str(site), sys.path)
+            finally:
+                if str(site) in sys.path:
+                    sys.path.remove(str(site))
+        with self.assertRaisesRegex(ValueError, "unknown time zone"):
+            post_calendar.zone("Nowhere/Atlantis")
 
     def test_system_lines_are_known_commands(self):
         with mock.patch.object(tools_env, "system_kind", return_value="mac"):

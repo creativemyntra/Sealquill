@@ -16,11 +16,7 @@ The engine behind four skills: `metaphor-image`, `explainer-visual`, `carousel-b
 
 ## Setup (once per machine)
 
-```bash
-$PY -m pip install cairosvg pillow
-```
-
-CairoSVG needs the system Cairo library (present on most Linux images; on a Mac `brew install cairo`). Run `/setup health` to check the libraries, the fonts and the brand file.
+Run `/setup install`. It checks what is there and asks once; on the owner's yes it puts Pillow and a drawing library (CairoSVG, or resvg where the Cairo library is missing) into a private Python in the state folder, and the drawing scripts use it by themselves. Never install anything without that yes. Run `/setup health` to check the libraries, the fonts and the brand file.
 
 In chat on claude.ai the install runs in the chat's sandbox each time. If the sandbox can't install CairoSVG, say so and hand over the spec; the visual can be made later in Claude Code or Cowork.
 

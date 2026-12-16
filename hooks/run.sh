@@ -51,7 +51,26 @@ if [ -n "$PY" ]; then
     PYTHONUTF8=1
     export PYTHONUTF8
     # $PY is unquoted on purpose: "py -3" is two words.
-    exec $PY -I "$scripts/$name" "$@"
+    case "$name" in
+        # Guards decide allow or deny themselves and block on any error of their own.
+        guard_*) exec $PY -I "$scripts/$name" "$@" ;;
+    esac
+    # Any other hook: an unexpected crash shows one plain line, not a Python traceback.
+    exec 3>&1
+    err=$($PY -I "$scripts/$name" "$@" 2>&1 1>&3)
+    rc=$?
+    exec 3>&-
+    case "$err" in
+        *"Traceback (most recent call last)"*)
+            log="${TMPDIR:-/tmp}/sealquill-hook-error.txt"
+            printf '%s\n' "$err" > "$log" 2>/dev/null || log=""
+            printf 'Sealquill skipped its %s step after an unexpected error. Nothing was posted or lost. Run /setup health to check.%s\n' \
+                "${name%.py}" "${log:+ Details: $log}" >&2
+            exit 1
+            ;;
+    esac
+    [ -n "$err" ] && printf '%s\n' "$err" >&2
+    exit $rc
 fi
 
 # ---- no Python ------------------------------------------------------------
