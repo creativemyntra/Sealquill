@@ -130,6 +130,8 @@ Chat works in a sandbox, and the `linkedin-state` folder may not be there in the
 
 ## First run: the setup wizard
 
+New here? Type `/start`. It takes you from an empty folder to your first post ready for review, one step at a time: the software check, your profile, voice, blocked names, topics and posting days, then the first week plan, the first draft and its picture. It reads where things stand from your state folder, so you can stop at any point and type `/start` again to carry on. Until your first post reaches review, each new session reminds you of the next step. It stops for your answers, for any install (only after your yes), for the plan approval and for your final approval, and it never posts or schedules.
+
 Type `/setup` in the folder (Claude Code or Cowork) or the chat where you will work. The wizard creates `linkedin-state/`, asks one section at a time and ends with a health check. It never posts, schedules, commits or pushes. You can stop at any point; typing `/setup` again carries on from the first section not done. To redo one part, type `/setup <section>`, for example `/setup voice`.
 
 ### The sections in order

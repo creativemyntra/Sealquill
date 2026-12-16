@@ -6,7 +6,8 @@ All notable changes to this plugin. The format follows
 
 ## [0.14.0]
 
-One yes in setup installs everything pictures and videos need.
+One yes in setup installs everything pictures and videos need, and `/start`
+guides a new user to a first draft.
 
 ### Added
 
@@ -19,6 +20,10 @@ One yes in setup installs everything pictures and videos need.
   Cairo is there and resvg otherwise (`SEALQUILL_RENDERER` picks one).
 - ffmpeg is found right after it is installed, before the terminal picks up
   the new PATH.
+- `/start` guides a new user from an empty folder to a first post ready for
+  review, one step at a time, and resumes where they stopped: the steps are
+  read from the state folder, so nothing extra is saved. Until the first post
+  reaches review, the session start names the next step.
 - Windows CI: the one-yes install runs for real, then a card and a motion
   loop render on a runner with no Cairo.
 
