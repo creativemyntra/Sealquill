@@ -49,7 +49,7 @@ always come from the spec, never from the picture.
    - `headline`: 10 words or fewer, one italic phrase.
    - Scene labels: one to five words each, taken from the post.
    - `takeaway`: one sentence from the post.
-3. Render: `python3 -I "$LVE/render.py" spec.json out/` (set `LVE` as the workflow-core skill says)
+3. Render: `$PY -I "$LVE/render.py" spec.json out/` (set `LVE` as the workflow-core skill says)
 4. Open the PNG at full size and the `-sheet.png` at 360 px. Run the first-glance test and the anti-generic checklist. Fix and re-render until both pass and `qa.json` is green.
 5. Save the image in the week's folder in the state folder and note the scene in the post log.
 

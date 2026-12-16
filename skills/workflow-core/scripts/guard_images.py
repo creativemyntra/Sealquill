@@ -48,8 +48,8 @@ VOICE_TOOL = re.compile(r"text[-_]?to[-_]?speech|voiceover[-_]?generat|generate[
                         r"(?:^|__|_)tts(?:_|$)", re.I)
 _CORE = re.escape(str(wf_state.core_dir() / "scripts"))
 _ENGINE = re.escape(str(wf_state.engine_dir()))
-OWN_SCRIPT = re.compile(r"python3?\s+(?:-I\s+)?[\"']?" + _CORE + r"/images\.py[\"']?")
-OWN_VOICE = re.compile(r"python3?\s+(?:-I\s+)?[\"']?(?:" + _CORE + r"/voice\.py|" + _ENGINE +
+OWN_SCRIPT = re.compile(r"(?:python3?(?:\.exe)?|py(?:\.exe)?\s+-3|\$\{?PY\}?)\s+(?:-I\s+)?[\"']?" + _CORE + r"/images\.py[\"']?")
+OWN_VOICE = re.compile(r"(?:python3?(?:\.exe)?|py(?:\.exe)?\s+-3|\$\{?PY\}?)\s+(?:-I\s+)?[\"']?(?:" + _CORE + r"/voice\.py|" + _ENGINE +
                        r"/render\.py)[\"']?")
 
 
@@ -124,7 +124,7 @@ def main() -> int:
     tool = str(data.get("tool_name", ""))
     tool_input = data.get("tool_input") or {}
     try:
-        if tool == "Bash":
+        if tool in ("Bash", "PowerShell"):
             check_bash(str(tool_input.get("command", "")))
         elif tool.startswith("mcp__") and GENERATE_TOOL.search(tool):
             check_mcp(wf_state.state_dir(data.get("cwd")), tool)

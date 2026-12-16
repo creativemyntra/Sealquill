@@ -91,7 +91,7 @@ plain, neutral writing.
 5. **Humanize.** Run the `humanizer` skill in rewrite mode on the draft, then
    in audit mode. Fix every blocker.
 6. **Check.** Fill `## Claims` and `## Sources`, cut what has no source, then
-   run `python3 -I "$LWC/lint_content.py" <item.md>`
+   run `$PY -I "$LWC/lint_content.py" <item.md>`
    and fix each error by rewriting.
 7. **Hand over.** Write `## Visual text` (the few words the picture needs)
    and set the item to `drafted`. For a post that explains a setup, a

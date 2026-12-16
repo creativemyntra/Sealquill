@@ -32,7 +32,7 @@ Steps, for each item at `plan-approved` with type post, poll or comment:
    story bank or voice profile. A claim you can't source is cut:
    `state_cli.py cut-unsourced <ID>` removes it and lists it under
    `## Cut claims`. Then make sure the post still reads well.
-4. Run `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/lint_content.py" <item.md>`
+4. Run `$PY -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/lint_content.py" <item.md>`
    and fix every error by rewriting, not by adding `allow:`.
 5. `state_cli.py set-status <ID> drafted`.
 Then run `state_cli.py check post-writer --week <monday>`.

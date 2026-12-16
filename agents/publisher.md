@@ -13,7 +13,7 @@ or publish these items, and named the time or agreed the plan's times. An
 approval of the text is not an instruction to publish at a time they haven't
 seen.
 
-Then run `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/state_cli.py" guard-check`.
+Then run `$PY -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/state_cli.py" guard-check`.
 If it exits 4, the scheduling guards are not running in this session: make no
 Publora call at all, treat every item as a manual item (step 5) and tell the
 owner why in one line. Never write the heartbeat file or run a hook script by
@@ -25,7 +25,7 @@ Pre-flight, once for the whole batch, before any Publora write:
   is connected, the scheduled-queue limit, how many posts are queued now, and
   the scheduling horizon in days. Don't guess a number you didn't see: leave
   that flag out.
-- Run `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/publish_preflight.py" check <ID> [<ID> ...]
+- Run `$PY -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/publish_preflight.py" check <ID> [<ID> ...]
   --connected yes|no --queue-limit N --queued N --horizon-days N --apply`.
   It sends each item to Publora or to its ready-to-post pack, with the
   reason, and moves pack items to `manual` (their card says why). Anything it

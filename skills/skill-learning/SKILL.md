@@ -13,13 +13,13 @@ and the owner's confirmed changes live beside them in the state folder.
 
 ```bash
 S="$LWC/skill_learning.py"
-python3 -I "$S" note --skill post-drafting --item W2030-01-07-01 \
+$PY -I "$S" note --skill post-drafting --item W2030-01-07-01 \
   --text "owner's words" --rule "Keep the hook to one short line"
-python3 -I "$S" note --skill content-planning --standing \
+$PY -I "$S" note --skill content-planning --standing \
   --text "owner's words" --rule "Offer a poll slot every week"
-python3 -I "$S" propose          # at the weekly review
-python3 -I "$S" status
-python3 -I "$S" overrides post-drafting
+$PY -I "$S" propose          # at the weekly review
+$PY -I "$S" status
+$PY -I "$S" overrides post-drafting
 ```
 
 ## Before using any skill

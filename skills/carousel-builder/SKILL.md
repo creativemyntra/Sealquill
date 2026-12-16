@@ -36,7 +36,7 @@ Drop the scene page or the summary for a shorter post. The renderer stops a caro
 1. Write the page plan as one line per page. Each line must make sense alone.
 2. Keep words from the post: 40 words to read per page at most.
 3. Use the same `series` header on every page so the PDF reads as one document.
-4. Render: `python3 -I "$LVE/render.py" spec.json out/` (set `LVE` as the workflow-core skill says)
+4. Render: `$PY -I "$LVE/render.py" spec.json out/` (set `LVE` as the workflow-core skill says)
 5. Open `-sheet.png`. Every page at 360 px must pass the first-glance test on its own. Re-render until `qa.json` is green.
 6. Save the PDF in the week's folder in the state folder.
 

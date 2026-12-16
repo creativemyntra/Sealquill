@@ -16,11 +16,17 @@ copied into the sandbox. A script outside a skill folder would not be there.
 LWC="${CLAUDE_PLUGIN_ROOT:+$CLAUDE_PLUGIN_ROOT/skills/workflow-core/scripts}"
 [ -f "$LWC/wf_state.py" ] || LWC="$(dirname "$(find / -maxdepth 8 -path '*/workflow-core/scripts/wf_state.py' -not -path '/proc/*' 2>/dev/null | head -n 1)")"
 [ -f "$LWC/wf_state.py" ] && echo "LWC=$LWC" || echo "workflow-core scripts not found: load the workflow-core skill, then run this again"
+PY=; for c in "$SEALQUILL_PYTHON" python3 python "py -3"; do [ -n "$c" ] && $c -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1 && { PY="$c"; break; }; done
+[ -z "$PY" ] && [ -n "$LOCALAPPDATA" ] && for d in "$(cygpath -u "$LOCALAPPDATA" 2>/dev/null)"/Programs/Python/Python3*; do [ -f "$d/python.exe" ] && PATH="$d:$PATH" && PY=python; done
+[ -n "$PY" ] && echo "PY=$PY" || echo "No Python 3.9+ found: run /setup, which offers to install it"
 ```
 
-Every workflow skill writes script paths as `"$LWC/<script>.py"`. Shell
-variables do not always survive between commands, so put the two `LWC` lines
-at the top of any command block that uses `$LWC` if it is not set.
+Every workflow skill writes script paths as `"$LWC/<script>.py"` and runs
+them with `$PY -I` (left unquoted, because on Windows it can be `py -3`).
+`$PY` is a Python that really runs: on Windows the name `python3` is often
+only a shortcut to the Microsoft Store, so never type `python3` yourself.
+Shell variables do not always survive between commands, so put the `LWC` and
+`PY` lines at the top of any command block that uses them if they are not set.
 
 The visual engine is found the same way:
 
@@ -34,7 +40,7 @@ copied in.
 
 ## What works where
 
-Check with `python3 -I "$LWC/setup_wizard.py" doctor` (row "Running in").
+Check with `$PY -I "$LWC/setup_wizard.py" doctor` (row "Running in").
 The surface comes from the environment; `LINKEDIN_SURFACE` overrides it.
 
 - **Claude Code (CLI, IDE, desktop Code tab):** everything runs. Hooks guard
@@ -59,7 +65,7 @@ scheduling call mechanically, so the workflow does not make one there.
 Before any Publora call, run:
 
 ```bash
-python3 -I "$LWC/state_cli.py" guard-check
+$PY -I "$LWC/state_cli.py" guard-check
 ```
 
 - Exit 0: the hooks are running in this session (they wrote a heartbeat in the

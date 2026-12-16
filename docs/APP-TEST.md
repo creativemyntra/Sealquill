@@ -3,6 +3,26 @@
 A short list to try the plugin in the Claude desktop app, on the web and on
 mobile. Use sample text, not a real post. Nothing here schedules or posts.
 
+## 0. Windows laptop, fresh start (Claude Code)
+
+Best on a laptop without Python, or with only the Microsoft Store shortcut.
+
+1. Update the marketplace and the plugin (`/plugin marketplace update
+   creativemyntra`, then update `sealquill`), and start a new Claude Code
+   session in an empty folder.
+2. Expect no "hook failed" lines. With no Python, expect one notice at the
+   start saying `/setup` can install it.
+3. Run `/setup`. Expect one question about installing Python 3.13 for your
+   user. Say yes. Expect `PYTHON_OK` and setup carrying on in the same
+   session. Record whether winget or the python.org installer was used.
+4. Ask Claude to schedule a test post with no approval. Expect the publish
+   guard to block it.
+5. If Git Bash isn't installed, repeat steps 2 and 4: hooks then run in
+   PowerShell.
+
+Record: Windows version, Git Bash yes or no, the notice text, and any hook
+error word for word.
+
 ## 1. Install in the Claude app
 
 Plugins are added in the Claude desktop app or on claude.ai under

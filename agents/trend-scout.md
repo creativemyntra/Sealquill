@@ -21,7 +21,7 @@ Steps:
    only if deep research is on, score each candidate, pick the anchor.
 4. Write `weeks/<monday>/research.md` in the skill's format: the research
    run lines, and every source with its kind, link and date checked.
-5. Run `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/state_cli.py" check trend-scout --week <monday>`
+5. Run `$PY -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/state_cli.py" check trend-scout --week <monday>`
    and fix anything it reports.
 
 Report back in a few lines: the anchor topic, its angle for the owner's audience, its source,

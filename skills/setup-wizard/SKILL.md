@@ -12,10 +12,48 @@ the owner answers, and `setup_wizard.py` saves the answers into the state
 folder (`LINKEDIN_STATE_DIR`, else `./linkedin-state`). That folder is personal
 and gitignored. Nothing in this skill posts, schedules, commits or pushes.
 
+## First: Python
+
+Every script here needs Python 3.9 or later. The workflow-core lines that set
+`LWC` also set `PY`. If they print "No Python 3.9+ found", nothing else in
+setup can run yet, so sort out Python first:
+
+- **Windows** (`uname -s` starts with MINGW or MSYS, or `$OS` is
+  `Windows_NT`): ask once, in these words or close to them: "Sealquill needs
+  Python, and this computer doesn't have it yet. Should I install Python 3.13
+  for you now? It installs for your user only, needs no admin rights, and
+  accepts Python's free licence." Only on the owner's yes, run:
+
+  ```bash
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$LWC/install_python.ps1"
+  ```
+
+  It tries winget first, then the official python.org installer (checked for
+  the Python Software Foundation's signature), both per user. The last line is
+  `PYTHON_OK <path>` or `PYTHON_FAILED <reason>`. On `PYTHON_OK`, run the
+  workflow-core lines again (they find the new Python without a restart) and
+  carry on with setup. On `PYTHON_FAILED`, say what failed in one line and
+  offer the manual route: install Python 3.13 from python.org with "Add
+  python.exe to PATH" ticked, then run `/setup` again.
+- **macOS:** ask once whether to install it with Homebrew
+  (`brew install python`); if Homebrew is missing, point to the python.org
+  installer.
+- **Linux:** show `sudo apt install python3 python3-venv` (or the dnf line) and
+  let the owner run it; don't run `sudo` yourself.
+
+If Python is there but `python3` still shows "Python was not found ...
+Microsoft Store" somewhere, the hooks and skills already skip that shortcut.
+Only if it still gets in the way, tell the owner in one line they can turn off
+the `python.exe` and `python3.exe` entries under Settings > Apps > Advanced app
+settings > App execution aliases. Never change that setting by script, and
+never install anything from a hook or a scheduled run.
+
+## Start
+
 ```bash
 W="$LWC/setup_wizard.py"
-python3 -I "$LWC/state_cli.py" init   # creates the folder from templates
-python3 -I "$W" status                                        # which sections are done
+$PY -I "$LWC/state_cli.py" init   # creates the folder from templates
+$PY -I "$W" status                                        # which sections are done
 ```
 
 ## How to run it
@@ -47,7 +85,7 @@ message, with Lite as the default the owner accepts with "yes":
   Claude Code or Cowork on the owner's own computer.
 
 ```bash
-python3 -I "$W" mode lite        # or: mode full; no value shows both
+$PY -I "$W" mode lite        # or: mode full; no value shows both
 ```
 
 The script prints any `gate ...` lines that match the mode. Setup never flips a
@@ -58,16 +96,17 @@ their voice, brand, names and rules stay as they are.
 Then check the software in one pass:
 
 ```bash
-python3 -I "$W" install          # check only; prints a line to run for anything missing
+$PY -I "$W" install          # check only; prints a line to run for anything missing
 ```
 
 - If CairoSVG and Pillow are missing, ask once: "Should I install CairoSVG and
   Pillow? They go into a private Python inside your state folder (about 40 MB,
   free), nothing system-wide." Only on the owner's yes, run
-  `python3 -I "$W" install --yes`. Never in a scheduled run (it refuses).
-- Cairo, ffmpeg and Python itself are system software. Show the owner the
-  exact line the check printed, let them run it, then run `install` again.
-  Don't run `sudo`, `brew` or `winget` yourself.
+  `$PY -I "$W" install --yes`. Never in a scheduled run (it refuses).
+- Cairo and ffmpeg are system software. Show the owner the exact line the
+  check printed, let them run it, then run `install` again. Don't run `sudo`,
+  `brew` or `winget` yourself for these (Python is the one exception, handled
+  above on the owner's yes).
 - ffmpeg shows as OPTIONAL in Lite, which makes still cards only.
 
 ### 1. profile
@@ -76,7 +115,7 @@ Ask for the name to show as owner, the LinkedIn profile URL (optional) and
 the time zone (for example `Asia/Kolkata`).
 
 ```bash
-python3 -I "$W" profile --owner "<name>" --linkedin-url "<url>" --timezone "<tz>"
+$PY -I "$W" profile --owner "<name>" --linkedin-url "<url>" --timezone "<tz>"
 ```
 
 ### 2. connectors
@@ -102,7 +141,7 @@ pick. Both stay off unless they turn them on:
   may schedule.
 
 ```bash
-python3 -I "$W" connectors --scheduler publora|none --scraper apify|none
+$PY -I "$W" connectors --scheduler publora|none --scraper apify|none
 ```
 
 Don't connect anything or open sign-in pages yourself. If the owner wants a
@@ -126,7 +165,7 @@ short interview when they have fewer than 5 posts.
 3. Record how many posts it came from:
 
 ```bash
-python3 -I "$W" voice --posts 10 --source pasted    # pasted | search | scraper
+$PY -I "$W" voice --posts 10 --source pasted    # pasted | search | scraper
 ```
 
 4. Fewer than 5 posts: run the short interview (stories, positions, practical
@@ -135,14 +174,14 @@ python3 -I "$W" voice --posts 10 --source pasted    # pasted | search | scraper
    Fill `story-bank.md` from the answers, then:
 
 ```bash
-python3 -I "$W" voice --interview-done
+$PY -I "$W" voice --interview-done
 ```
 
    With 5 or more posts the interview is optional; offer it for stories and
    opinions.
 
 ```bash
-python3 -I "$W" voice --check
+$PY -I "$W" voice --check
 ```
 
 ### 4. story
@@ -153,7 +192,7 @@ cases they can talk about, and things that are off limits. Use the
 names out of the file entirely.
 
 ```bash
-python3 -I "$W" story --check
+$PY -I "$W" story --check
 ```
 
 ### 5. names
@@ -163,7 +202,7 @@ colleagues, private project names. These go only into the local
 `denylist.txt`; the content check blocks them.
 
 ```bash
-python3 -I "$W" names --add "<name>" --add "<name>"     # or: names --none
+$PY -I "$W" names --add "<name>" --add "<name>"     # or: names --none
 ```
 
 ### 6. pillars
@@ -171,7 +210,7 @@ python3 -I "$W" names --add "<name>" --add "<name>"     # or: names --none
 Ask for the main focus in one line and the content pillars (two to five).
 
 ```bash
-python3 -I "$W" pillars --focus "<focus>" --pillar "<pillar>" --pillar "<pillar>"
+$PY -I "$W" pillars --focus "<focus>" --pillar "<pillar>" --pillar "<pillar>"
 ```
 
 ### 7. workflow
@@ -186,7 +225,7 @@ posts go to Publora or are posted by hand. Explain the gates in plain words:
   owner. On by default.
 
 ```bash
-python3 -I "$W" workflow --posts-per-week 3 --days Tue,Wed,Thu --times 14:00 --channel publora
+$PY -I "$W" workflow --posts-per-week 3 --days Tue,Wed,Thu --times 14:00 --channel publora
 ```
 
 If the owner has no view, offer the reach defaults: three posts a week on
@@ -197,7 +236,7 @@ one story, one framework and one opinion post, a poll at most once a month,
 links in the first comment rather than the post, and two or three hashtags.
 The owner can change the mix, polls a month and links in the body with
 `/setup reach`, which runs
-`python3 -I "$W" reach --mix story,framework,opinion --polls-per-month 1 --links-in-body off`.
+`$PY -I "$W" reach --mix story,framework,opinion --polls-per-month 1 --links-in-body off`.
 
 Then offer the posting-time test once, as an option with its catch: it
 alternates whole weeks between a morning and an afternoon time for four
@@ -206,7 +245,7 @@ few weeks of posts is a small sample, so the result is a hint, not proof.
 Start it only on the owner's yes:
 
 ```bash
-python3 -I "$LWC/reach_plan.py" time-test start --morning 08:30 --afternoon 14:00 --weeks 4
+$PY -I "$LWC/reach_plan.py" time-test start --morning 08:30 --afternoon 14:00 --weeks 4
 ```
 
 `time-test stop` ends it early. The weekly review compares the two times and
@@ -239,7 +278,7 @@ The owner's workflow choices. Ask each one plainly and save the answers.
   (optional routines as well; scheduled runs stop at drafts).
 
 ```bash
-python3 -I "$W" choices --stops plan,final --publish manual --research free \
+$PY -I "$W" choices --stops plan,final --publish manual --research free \
   --trending on --upcoming on --start on-demand
 ```
 
@@ -263,7 +302,7 @@ their signed-in browser with Claude in Chrome.
    connected; no impressions).
 
 ```bash
-python3 -I "$W" chrome --result ready --analytics chrome
+$PY -I "$W" chrome --result ready --analytics chrome
 ```
 
 Before they pick `chrome`, warn in one line: LinkedIn limits automated access
@@ -294,13 +333,13 @@ For every reference, ask whose it is and pass `--owner`:
   or an asset; the command refuses it and says so.
 
 ```bash
-python3 -I "$W" refs add --file ~/brand/logo.png --kind logo --owner own
-python3 -I "$W" refs add --file ~/Downloads/admired-post.png --kind look --owner third-party --note "the colour blocks"
-python3 -I "$W" refs add --url https://example.com/portfolio --kind theme --owner own
-python3 -I "$W" refs add --file ~/brand/MyBrand-Bold.otf --kind font --owner own
-python3 -I "$W" refs list
-python3 -I "$W" refs check
-python3 -I "$W" refs --none        # no references: the brand step works from answers or a preset
+$PY -I "$W" refs add --file ~/brand/logo.png --kind logo --owner own
+$PY -I "$W" refs add --file ~/Downloads/admired-post.png --kind look --owner third-party --note "the colour blocks"
+$PY -I "$W" refs add --url https://example.com/portfolio --kind theme --owner own
+$PY -I "$W" refs add --file ~/brand/MyBrand-Bold.otf --kind font --owner own
+$PY -I "$W" refs list
+$PY -I "$W" refs check
+$PY -I "$W" refs --none        # no references: the brand step works from answers or a preset
 ```
 
 LinkedIn pages can't be read by a fetch. When they give a LinkedIn link, the
@@ -324,7 +363,7 @@ colour is really in the references it cites.
 Then make the brand guide from the profile and show it to the owner:
 
 ```bash
-python3 -I "$LWC/brand_kit.py" propose
+$PY -I "$LWC/brand_kit.py" propose
 ```
 
 It writes a one-page guide (`<state>/brand/guide/brand-guide.png` and `.pdf`):
@@ -351,7 +390,7 @@ where it is and bring it in; it does not replace the references or the brand
 guide, it sits beside them:
 
 ```bash
-python3 -I "$LWC/design_import.py" stage --from PATH
+$PY -I "$LWC/design_import.py" stage --from PATH
 ```
 
 `PATH` is the folder or its `SKILL.md`. Text, JSON, YAML, CSV and pictures are
@@ -393,10 +432,10 @@ night blue with a glow, cyan accent, for posts about AI agents), and pass only
 what differs.
 
 ```bash
-python3 -I "$W" brand --preset clean --accent "#0F766E" --author "THEIR NAME" --look "calm, editorial"
-python3 -I "$W" brand --preset calm --logo ref-1a2b3c4d5e --image-style "flat line drawings" --motion-pace calm
-python3 -I "$W" brand --skip --preset calm      # no brand of their own: a neutral preset
-python3 -I "$W" brand --check
+$PY -I "$W" brand --preset clean --accent "#0F766E" --author "THEIR NAME" --look "calm, editorial"
+$PY -I "$W" brand --preset calm --logo ref-1a2b3c4d5e --image-style "flat line drawings" --motion-pace calm
+$PY -I "$W" brand --skip --preset calm      # no brand of their own: a neutral preset
+$PY -I "$W" brand --check
 ```
 
 If the command reports a bad colour or a missing font file, tell the owner
@@ -423,10 +462,10 @@ Ask what the tool charges, in their words, for `--cost-note`; every picture
 request shows it.
 
 ```bash
-python3 -I "$W" images --tool canva --cost-note "uses Canva credits"
-python3 -I "$W" images --tool api --base-url https://api.example.com/v1 --model MODEL \
+$PY -I "$W" images --tool canva --cost-note "uses Canva credits"
+$PY -I "$W" images --tool api --base-url https://api.example.com/v1 --model MODEL \
         --key-env LINKEDIN_IMAGE_API_KEY --cost-note "charged per picture"
-python3 -I "$W" images --tool none
+$PY -I "$W" images --tool none
 ```
 
 Tell the owner how pictures are made from then on: the visual designer asks
@@ -445,9 +484,9 @@ them the install line for their system from the check and say that stills
 work without it. Installing it is their step on their own computer.
 
 ```bash
-python3 -I "$W" motion --check
-python3 -I "$W" motion --off      # stills only
-python3 -I "$W" motion --on       # back on
+$PY -I "$W" motion --check
+$PY -I "$W" motion --off      # stills only
+$PY -I "$W" motion --on       # back on
 ```
 
 The loop's feel follows the brand's motion pace (`brand --motion-pace`).
@@ -460,11 +499,11 @@ one-time download of about 350 MB into the state folder, which `--install`
 does. That is an install on their computer, so run it only on their yes.
 
 ```bash
-python3 -I "$W" narration --check
-python3 -I "$W" narration --on                 # free voice (Kokoro), af_heart
-python3 -I "$W" narration --install            # one time, on their yes
-python3 -I "$W" narration --voice am_michael --speed 1.0 --captions on
-python3 -I "$W" narration --off
+$PY -I "$W" narration --check
+$PY -I "$W" narration --on                 # free voice (Kokoro), af_heart
+$PY -I "$W" narration --install            # one time, on their yes
+$PY -I "$W" narration --voice am_michael --speed 1.0 --captions on
+$PY -I "$W" narration --off
 ```
 
 A paid voice (`--tool api --base-url https://... --model M --api-voice V
@@ -488,7 +527,7 @@ the prompts.
   review pack.
 
 ```bash
-python3 -I "$W" routines --enable reach-review,weekly-plan   # or: routines --none
+$PY -I "$W" routines --enable reach-review,weekly-plan   # or: routines --none
 ```
 
 This only records the choice. Creating the routine itself is a separate step
@@ -497,7 +536,7 @@ the owner confirms in their Claude app.
 ### 14. health
 
 ```bash
-python3 -I "$W" doctor
+$PY -I "$W" doctor
 ```
 
 Show the result. For each FAIL, say what to fix and which section fixes it.

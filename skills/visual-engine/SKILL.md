@@ -17,7 +17,7 @@ The engine behind four skills: `metaphor-image`, `explainer-visual`, `carousel-b
 ## Setup (once per machine)
 
 ```bash
-python3 -m pip install cairosvg pillow
+$PY -m pip install cairosvg pillow
 ```
 
 CairoSVG needs the system Cairo library (present on most Linux images; on a Mac `brew install cairo`). Run `/setup health` to check the libraries, the fonts and the brand file.
@@ -86,7 +86,7 @@ kit, the templates, the guide and the logo beside it.
 ## Render
 
 ```bash
-python3 -I "$LVE/render.py" <spec.json> <out_dir> [--name slug] [--brand brand.json] [--state linkedin-state] [--motion | --no-motion] [--seconds N] [--item ID] [--voiceover | --no-voiceover] [--show-another | --version NAME]
+$PY -I "$LVE/render.py" <spec.json> <out_dir> [--name slug] [--brand brand.json] [--state linkedin-state] [--motion | --no-motion] [--seconds N] [--item ID] [--voiceover | --no-voiceover] [--show-another | --version NAME]
 ```
 
 Output in `out_dir`:
@@ -113,7 +113,7 @@ For a single image, when `motion.on` is true in `profile.json` (the default), th
 
 The brand's `motion.pace` sets the feel: `calm` (slow, soft), `steady` or `lively` (quick, with a small settle). `--seconds N` changes the length inside the loop range; `--motion` or `--no-motion` overrides the profile for one render. Ebooks stay as documents; carousels also get a slide video (below).
 
-Every limit (LinkedIn's length, size, shape and frame rate, and the loop range) is in the workflow-core skill's `config/video_limits.json`; `scripts/motion.py` checks the finished file against it with ffprobe, and a failed check makes the render exit 1. Check any video with `python3 -I scripts/motion.py check <file.mp4>`. A mostly still loop can come out under LinkedIn's minimum file size, so the encoder raises the quality until it is over it.
+Every limit (LinkedIn's length, size, shape and frame rate, and the loop range) is in the workflow-core skill's `config/video_limits.json`; `scripts/motion.py` checks the finished file against it with ffprobe, and a failed check makes the render exit 1. Check any video with `$PY -I scripts/motion.py check <file.mp4>`. A mostly still loop can come out under LinkedIn's minimum file size, so the encoder raises the quality until it is over it.
 
 ## Slide videos
 

@@ -18,3 +18,54 @@ jobs:
         run: python3 .github/scripts/check_repo.py
       - name: Plugin tests
         run: python3 -m unittest discover -s tests -v
+
+  windows:
+    # Windows the way a new user has it: hooks run in Git Bash and in PowerShell
+    # (5.1 and 7), with and without Python, and the setup installer puts a real
+    # Python in place for the user only.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Hook launchers in Git Bash and PowerShell, with and without Python
+        shell: pwsh
+        run: python -m unittest tests.test_hook_launcher -v
+      - name: Install Python per user from python.org, then run the hooks with no Python on PATH
+        shell: pwsh
+        run: |
+          $keep = $env:PATH -split ';' | Where-Object { $_ -and ($_ -like '*\WindowsApps*' -or -not ((Test-Path (Join-Path $_ 'python.exe')) -or (Test-Path (Join-Path $_ 'py.exe')))) }
+          $env:PATH = ($keep -join ';')
+          $out = & powershell -NoProfile -ExecutionPolicy Bypass -File skills/workflow-core/scripts/install_python.ps1 -Source python.org
+          $out | ForEach-Object { Write-Host $_ }
+          if (-not (@($out)[-1] -like 'PYTHON_OK *')) { throw "installer did not report PYTHON_OK" }
+          if (@($out)[-1] -notlike "*$env:LOCALAPPDATA*") { throw "Python was not installed for this user: $(@($out)[-1])" }
+          $env:CLAUDE_PLUGIN_ROOT = (Get-Location).Path
+          $hooks = Get-Content hooks/hooks.json -Raw | ConvertFrom-Json
+          $cmd = $hooks.hooks.PreToolUse[0].hooks[0].command
+          $payload = '{"tool_name":"PowerShell","tool_input":{"command":"py schedule_post.py"},"cwd":"."}'
+          foreach ($shell in @('powershell', 'pwsh')) {
+            $res = $payload | & $shell -NoProfile -NonInteractive -Command ($cmd -replace '\$\{CLAUDE_PLUGIN_ROOT\}', '${env:CLAUDE_PLUGIN_ROOT}')
+            Write-Host "$shell -> $res"
+            if ("$res" -notmatch '\[publish guard\]') { throw "$shell did not run the Python guard with the newly installed Python" }
+          }
+          $res = $payload | & 'C:\Program Files\Git\bin\sh.exe' -c $cmd
+          Write-Host "git bash -> $res"
+          if ("$res" -notmatch '\[publish guard\]') { throw "Git Bash did not run the Python guard with the newly installed Python" }
+          $again = & powershell -NoProfile -ExecutionPolicy Bypass -File skills/workflow-core/scripts/install_python.ps1 -Check
+          Write-Host $again
+          if (-not ("$again" -like '*PYTHON_OK*')) { throw "-Check did not find the installed Python" }
+
+  windows-winget:
+    # winget is not on every runner image, so this job only reports.
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Python per user with winget
+        shell: pwsh
+        run: |
+          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { Write-Host 'winget not on this runner'; exit 0 }
+          $keep = $env:PATH -split ';' | Where-Object { $_ -and ($_ -like '*\WindowsApps*' -or -not ((Test-Path (Join-Path $_ 'python.exe')) -or (Test-Path (Join-Path $_ 'py.exe')))) }
+          $env:PATH = ($keep -join ';')
+          $out = & powershell -NoProfile -ExecutionPolicy Bypass -File skills/workflow-core/scripts/install_python.ps1 -Source winget
+          $out | ForEach-Object { Write-Host $_ }
+          if (-not (@($out)[-1] -like 'PYTHON_OK *')) { throw "winget install did not give a working Python" }

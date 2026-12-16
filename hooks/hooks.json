@@ -6,12 +6,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/state_cli.py\" summary --hook",
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" state_cli.py summary --hook; exit $?\n#> > $null; & \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\" state_cli.py summary --hook; exit $LASTEXITCODE",
             "timeout": 20
           },
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/memory_cli.py\" inject --hook",
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" memory_cli.py inject --hook; exit $?\n#> > $null; & \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\" memory_cli.py inject --hook; exit $LASTEXITCODE",
             "timeout": 20
           }
         ]
@@ -22,7 +22,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/record_approval.py\"",
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" record_approval.py; exit $?\n#> > $null; & \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\" record_approval.py; exit $LASTEXITCODE",
             "timeout": 20
           }
         ]
@@ -30,31 +30,31 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "mcp__.*[Pp]ublora.*|mcp__.*[Ll]inked[Ii]n.*|Bash",
+        "matcher": "mcp__.*[Pp]ublora.*|mcp__.*[Ll]inked[Ii]n.*|Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/guard_publish.py\"",
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" guard_publish.py; exit $?\n#> > $null; & \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\" guard_publish.py; exit $LASTEXITCODE",
             "timeout": 20
           }
         ]
       },
       {
-        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/guard_ledger.py\"",
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" guard_ledger.py; exit $?\n#> > $null; & \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\" guard_ledger.py; exit $LASTEXITCODE",
             "timeout": 20
           }
         ]
       },
       {
-        "matcher": "mcp__.*([Gg]enerate[-_]?[Ii]mage|[Ii]mage[-_]?[Gg]enerat|[Gg]enerate[-_][Vv]ector[-_][Ii]llustration|[Tt]ext[-_]to[-_][Ii]mage|[Cc]reate[-_][Ii]mage|[Tt]ext[-_]?[Tt]o[-_]?[Ss]peech|[Vv]oiceover[-_]?[Gg]enerat|[Gg]enerate[-_]?([Ss]peech|[Vv]oice)|_tts_|__tts).*|Bash",
+        "matcher": "mcp__.*([Gg]enerate[-_]?[Ii]mage|[Ii]mage[-_]?[Gg]enerat|[Gg]enerate[-_][Vv]ector[-_][Ii]llustration|[Tt]ext[-_]to[-_][Ii]mage|[Cc]reate[-_][Ii]mage|[Tt]ext[-_]?[Tt]o[-_]?[Ss]peech|[Vv]oiceover[-_]?[Gg]enerat|[Gg]enerate[-_]?([Ss]peech|[Vv]oice)|_tts_|__tts).*|Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/guard_images.py\"",
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" guard_images.py; exit $?\n#> > $null; & \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\" guard_images.py; exit $LASTEXITCODE",
             "timeout": 20
           }
         ]
@@ -64,7 +64,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/guard_chrome.py\"",
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" guard_chrome.py; exit $?\n#> > $null; & \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\" guard_chrome.py; exit $LASTEXITCODE",
             "timeout": 20
           }
         ]
@@ -74,7 +74,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/guard_scraper.py\"",
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" guard_scraper.py; exit $?\n#> > $null; & \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\" guard_scraper.py; exit $LASTEXITCODE",
             "timeout": 20
           }
         ]
@@ -86,7 +86,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/lint_hook.py\"",
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" lint_hook.py; exit $?\n#> > $null; & \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\" lint_hook.py; exit $LASTEXITCODE",
             "timeout": 20
           }
         ]
@@ -97,12 +97,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/memory_cli.py\" build --quiet",
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" memory_cli.py build --quiet; exit $?\n#> > $null; & \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\" memory_cli.py build --quiet; exit $LASTEXITCODE",
             "timeout": 20
           },
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/usage_cli.py\" record --hook",
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" usage_cli.py record --hook; exit $?\n#> > $null; & \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\" usage_cli.py record --hook; exit $LASTEXITCODE",
             "timeout": 20
           }
         ]
@@ -113,7 +113,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/usage_cli.py\" record --hook",
+            "command": "echo `# <#` >/dev/null; sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" usage_cli.py record --hook; exit $?\n#> > $null; & \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ps1\" usage_cli.py record --hook; exit $LASTEXITCODE",
             "timeout": 20
           }
         ]

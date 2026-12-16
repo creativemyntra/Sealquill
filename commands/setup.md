@@ -3,7 +3,9 @@ description: "Set up the LinkedIn content workflow step by step: Lite or Full mo
 argument-hint: "[mode|install|profile|connectors|voice|story|names|pillars|workflow|reach|choices|chrome|refs|brand|images|motion|narration|routines|health]"
 ---
 
-Load the `setup-wizard` skill and follow it.
+Load the `setup-wizard` skill and follow it. If Python is missing, its first
+step offers to install it (on Windows through winget or the python.org
+installer, per user, no admin) and does so only after the owner's yes.
 
 If an argument was given ("$ARGUMENTS"), run only that section, then the
 health check. Otherwise run `status` first and continue from the first

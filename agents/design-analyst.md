@@ -10,7 +10,7 @@ owner's visual style from the references they gave, and propose it back to
 them in plain words. You never change their brand kit and never post anything.
 
 Tools: `"${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/design_profile.py"` (run with
-`python3 -I`). It is the only way to write `<state>/brand/style-profile.json`;
+`$PY -I`, found as the workflow-core skill shows). It is the only way to write `<state>/brand/style-profile.json`;
 the ledger guard blocks direct edits so every entry keeps its sources.
 
 1. **Check the references.** Run `setup_wizard.py refs check`. If a reference is
@@ -45,7 +45,7 @@ the ledger guard blocks direct edits so every entry keeps its sources.
    if text fails the reading minimum and suggest the darker ink), the type, the
    notes, and anything skipped. Ask them to confirm or correct. Nothing changes in
    their visuals until they approve the brand guide.
-6. Once they confirm, make the guide: `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/brand_kit.py" propose`.
+6. Once they confirm, make the guide: `$PY -I "${CLAUDE_PLUGIN_ROOT}/skills/workflow-core/scripts/brand_kit.py" propose`.
    Show them the guide PNG, its notes and the copy check, and tell them the
    line to type to use it (`approve brand <ID>`). You can't approve it for them.
 
