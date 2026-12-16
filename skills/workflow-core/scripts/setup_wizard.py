@@ -270,6 +270,12 @@ def cmd_mode(root, args) -> int:
     return 0
 
 
+def wants_ffmpeg(root: pathlib.Path, mode: str) -> bool:
+    """Full mode, or motion loops on (the default), use ffmpeg."""
+    profile = wf_state.load_profile(root)
+    return mode == "full" or (profile.get("motion") or {}).get("on", True)
+
+
 def cmd_install(root, args) -> int:
     ensure_state(root)
     mode = wf_state.load_profile(root).get("mode") or "lite"
@@ -277,16 +283,25 @@ def cmd_install(root, args) -> int:
         if wf_state.scheduled_run():
             print("Installing needs the owner's yes, so it never runs in a scheduled run.", file=sys.stderr)
             return 3
+        stopped = []
         if tools_env.picture_python(root):
-            print("CairoSVG and Pillow are already there; nothing to install.")
+            print("Drawing libraries are already there.")
         else:
             ok, result = tools_env.install(root)
-            if not ok:
-                print(f"Install stopped: {result}", file=sys.stderr)
-                return 1
-            print(f"Installed CairoSVG and Pillow into {tools_env.venv_dir(root)}. The drawing scripts use it "
-                  "by themselves; hooks and the workflow stay on your normal Python.")
-            save(root, lambda p: p.setdefault("tools", {}).update({"python": result}))
+            if ok:
+                print(f"Installed the drawing libraries into {tools_env.venv_dir(root)}. The drawing scripts use "
+                      "it by themselves; hooks and the workflow stay on your normal Python.")
+                save(root, lambda p: p.setdefault("tools", {}).update({"python": result}))
+            else:
+                stopped.append(f"drawing libraries: {result}")
+        if wants_ffmpeg(root, mode):
+            ok, result = tools_env.install_ffmpeg()
+            if ok:
+                print(f"ffmpeg is ready: {result}")
+            else:
+                stopped.append(result)
+        for why in stopped:
+            print(f"Install stopped: {why}", file=sys.stderr)
     rows = tools_env.check(root, mode)
     print(f"Software check for {mode.title()} on {tools_env.platform_note()}:")
     for level, name, detail, line in rows:
@@ -294,18 +309,34 @@ def cmd_install(root, args) -> int:
         if line:
             print(f"         run: {line}")
     missing = [r for r in rows if r[0] == "MISSING"]
-    if not missing:
+    if not missing and not (args.yes and stopped):
         print("Everything this mode needs is here.")
         save(root, lambda p: mark(p, "install"))
         return 0
-    if any(r[1].startswith("CairoSVG") for r in missing) and not args.yes:
-        print("Should I install CairoSVG and Pillow? Say yes and I'll run `/setup install --yes`: it makes a "
-              "private Python inside your state folder and installs both there (about 40 MB, free), "
-              "nothing system-wide.")
-    if any(r[1].startswith(("Cairo library", "ffmpeg", "Python")) for r in missing):
-        print("The other lines are system software, so you run them yourself; then run `/setup install` again "
-              "and it checks once more.")
+    if args.yes:
+        return 1
+    plan = installable(root, mode, rows)
+    if plan:
+        print("Should I install " + " and ".join(plan) + "? Say yes and I'll run `/setup install --yes`. "
+              "Everything goes in for your user only, with no admin rights, and costs nothing.")
+    manual = [r for r in missing if r[3] and not r[3].startswith("/setup")]
+    if manual:
+        print("The lines that start with sudo need your password, so you run them yourself; then run "
+              "`/setup install` again and it checks once more.")
     return 1
+
+
+def installable(root: pathlib.Path, mode: str, rows: list) -> list:
+    """What `install --yes` would put in place, in plain words."""
+    plan = []
+    if not any(r[0] == "PASS" for r in rows if r[1].startswith("Pillow")):
+        plan.append("the drawing libraries (Pillow, CairoSVG and resvg, about 50 MB, into a private Python "
+                    "in your state folder)")
+    ff = next((r for r in rows if r[1].startswith("ffmpeg")), None)
+    if ff and ff[0] != "PASS" and wants_ffmpeg(root, mode) and tools_env.ffmpeg_installer():
+        plan.append("ffmpeg for motion loops and slide videos (" +
+                    ("with winget" if tools_env.system_kind() == "windows" else "with Homebrew") + ")")
+    return plan
 
 
 def cmd_profile(root, args) -> int:
@@ -1101,7 +1132,7 @@ def doctor(root: pathlib.Path) -> list[tuple[str, str, str]]:
     pic_py = tools_env.picture_python(root)
     add(bool(pic_py), "image libraries for visuals",
         ("in the private Python in the state folder" if pic_py and pic_py != sys.executable else "")
-        if pic_py else "missing CairoSVG or Pillow: run /setup install", warn=True)
+        if pic_py else "pictures can't be drawn yet: run /setup install and say yes", warn=True)
     bpath = brand_file(root)
     try:
         brand = brand_mod.load(bpath if bpath.is_file() else None)

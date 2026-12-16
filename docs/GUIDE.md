@@ -2,7 +2,7 @@
 
 ## Overview
 
-Sealquill is a Claude plugin by Amar Singh (version 0.13.0). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
+Sealquill is a Claude plugin by Amar Singh (version 0.14.0). It runs LinkedIn posting as a weekly workflow: research trends, plan the week, write posts in your own voice, draw branded visuals and short videos, check every post against your rules, and publish only after you approve the exact final text.
 
 It is built for any professional who posts on LinkedIn. Your topics, voice, brand and rules come from a setup wizard, not from the plugin, so nothing personal ships with it.
 
@@ -54,9 +54,8 @@ This covers Claude Code in a terminal, in VS Code or JetBrains, and in the Code 
 | --- | --- | --- |
 | Claude Code | Runs the plugin | Validated on 2.1.346; the one-step install needs 2.1.275 or later |
 | Python 3.9 or later | Runs the workflow scripts and hooks | Usually already installed; check with `python3 --version` |
-| cairosvg and Pillow | Draw the visuals | `pip install cairosvg pillow` |
-| Cairo library | Needed by cairosvg | macOS: `brew install cairo`; Ubuntu: `sudo apt install libcairo2`; Windows: follow the CairoSVG install notes |
-| ffmpeg (optional) | Motion loops and slide videos | macOS: `brew install ffmpeg`; Ubuntu: `sudo apt install ffmpeg`; Windows: `winget install ffmpeg` |
+| Drawing libraries | Draw the visuals | `/setup install`, then say yes: Pillow, CairoSVG and resvg go into a private Python in the state folder |
+| ffmpeg (optional) | Motion loops and slide videos | Windows and macOS: the same yes installs it (winget, Homebrew); Ubuntu: `sudo apt install ffmpeg` |
 | Access to the repo | The repo is private for now | Be added as a collaborator, or use a local copy |
 
 ### Install steps
@@ -137,7 +136,7 @@ Type `/setup` in the folder (Claude Code or Cowork) or the chat where you will w
 
 | # | Section | What it asks and saves |
 | --- | --- | --- |
-| 0 | `mode`, `install` | Lite (the default) or Full, then a one-pass software check. On your yes, `install` puts CairoSVG and Pillow into a private Python in your state folder |
+| 0 | `mode`, `install` | Lite (the default) or Full, then a one-pass software check. On your yes, `install` puts the drawing libraries into a private Python in your state folder and adds ffmpeg where it can |
 | 1 | `profile` | Your name, LinkedIn profile link and time zone |
 | 2 | `connectors` | Finds a scheduler (Publora) and a scraper (Apify) if connected. Flags: `--scheduler publora\|none --scraper apify\|none` |
 | 3 | `voice` | Builds your voice profile from your past posts: pasted, found by free web search, or pulled by the scraper. Adds a short interview if you have fewer than 5 posts |
@@ -170,28 +169,30 @@ Pick one when you start. Lite is the default for new users; switch any time with
 | Results review | You paste the numbers | Paste, Chrome or the scraper (each with its warning) |
 | Learning | Feedback notes | Notes plus design and skill-change proposals |
 | Routines | None | Optional weekly plan, draft batch and results review |
-| Software | Python 3, CairoSVG, Pillow, Cairo | The same plus ffmpeg, and the voice model if you turn voiceover on |
+| Software | Python 3 and the drawing libraries | The same plus ffmpeg, and the voice model if you turn voiceover on |
 
 Setup never changes an approval stop for you. When a mode needs a different stop, it prints the line, for example `gate plan off`, and you type it. Final approval is on in both modes.
 
 ### The software check
 
-`/setup install` checks everything in one pass and prints the exact line for your computer for anything missing:
+`/setup install` checks everything in one pass and ends with one question:
 
 ```text
-Software check for Lite on Darwin (mac):
-PASS     Python 3.9 or newer  (3.12.4)
-MISSING  CairoSVG and Pillow (drawing)
-         run: /setup install (asks first, then installs them into the state folder)
+Software check for Full on Windows (windows):
+PASS     Python 3.9 or newer  (3.13.1)
+MISSING  Pillow and a drawing library (pictures)
+         run: /setup install --yes (asks first; installs into the state folder only)
 MISSING  Cairo library (used by CairoSVG)
-         run: brew install cairo
-OPTIONAL ffmpeg (motion loops and slide videos)
+         run: /setup install --yes (adds resvg, which needs no Cairo)
+MISSING  ffmpeg (motion loops and slide videos)  (stills only until it's there)
+         run: /setup install --yes (asks first)
 OPTIONAL Free Kokoro voice  (narration is off)
+Should I install the drawing libraries (...) and ffmpeg for motion loops and slide videos (with winget)? ...
 ```
 
-- CairoSVG and Pillow: Claude asks first. On your yes it makes a private Python inside `linkedin-state/tools/venv` and installs both there (about 40 MB, free). Nothing goes into your system Python, which also avoids the "externally managed environment" refusal on newer Macs and Linux. The drawing scripts switch to it by themselves; the workflow and the hooks stay on your normal Python.
-- Cairo, ffmpeg and Python itself are system software, so you run the line yourself (Claude never runs `sudo`, `brew` or `winget`), then run `/setup install` again.
-- On Windows, Cairo comes with the GTK runtime for Windows; the check says so.
+- One yes installs all of it, for your user only and with no admin rights. The drawing libraries go into a private Python inside `linkedin-state/tools/venv` (about 50 MB, free), so nothing goes into your system Python. resvg draws without the Cairo library; CairoSVG is used where Cairo is already there.
+- ffmpeg comes from winget on Windows and Homebrew on macOS. On Linux it needs `sudo`, so Claude shows the line and you run it.
+- If Python itself is missing, `/setup` offers to install it first (see [INSTALL](INSTALL.md#windows)). Nothing is ever installed from a hook or a scheduled run.
 
 ### Your workflow choices (section 8)
 
@@ -781,7 +782,7 @@ Start with `/setup health` (or `/setup doctor`). It shows where you are running 
 
 | Problem | Fix |
 | --- | --- |
-| "Cairo" or "cairosvg" error | Install the Cairo library (see the PC install table) and `pip install cairosvg pillow` |
+| "can't draw pictures yet", "Cairo" or "cairosvg" error | Run `/setup install` and say yes: it adds resvg, which needs no Cairo |
 | Only a spec, no picture, in chat | The chat sandbox could not install the drawing tools. Render it later in Claude Code or Cowork |
 | No video, only the image | ffmpeg is missing or motion is off. Run `/setup motion --check` |
 | Voice install refused | Expected off your computer. Install on a PC or desktop Cowork with `/setup narration --install` |

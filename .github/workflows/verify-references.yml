@@ -53,6 +53,24 @@ jobs:
           $again = & powershell -NoProfile -ExecutionPolicy Bypass -File skills/workflow-core/scripts/install_python.ps1 -Check
           Write-Host $again
           if (-not ("$again" -like '*PYTHON_OK*')) { throw "-Check did not find the installed Python" }
+      - name: One yes in /setup installs the drawing tools and ffmpeg, then a card and a loop render without Cairo
+        shell: pwsh
+        run: |
+          $keep = $env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'ffmpeg.exe')) }
+          $env:PATH = ($keep -join ';')
+          $py = ((& powershell -NoProfile -ExecutionPolicy Bypass -File skills/workflow-core/scripts/install_python.ps1 -Check) | Select-Object -Last 1) -replace '^PYTHON_OK ', ''
+          $env:LINKEDIN_STATE_DIR = Join-Path $env:RUNNER_TEMP 'sq-state'
+          & $py -I skills/workflow-core/scripts/setup_wizard.py motion --on
+          & $py -I skills/workflow-core/scripts/setup_wizard.py install
+          Write-Host "check-only exit: $LASTEXITCODE"
+          & $py -I skills/workflow-core/scripts/setup_wizard.py install --yes
+          if ($LASTEXITCODE -ne 0) { throw "install --yes did not finish with everything in place" }
+          '{"slug":"smoke","pages":[{"layout":"metaphor","kicker":"Playbook","headline":"Check the *playbook* first","scene":{"type":"inspect","flaw_label":"Check the playbook"},"takeaway":"Read it before you send it."}]}' | Set-Content -Encoding utf8 smoke.json
+          & $py -I skills/visual-engine/scripts/render.py smoke.json smoke-out --state $env:LINKEDIN_STATE_DIR --motion
+          if ($LASTEXITCODE -ne 0) { throw "render failed" }
+          Get-ChildItem smoke-out | ForEach-Object { Write-Host $_.Name $_.Length }
+          if (-not (Test-Path smoke-out/smoke.png)) { throw "no picture" }
+          if (-not (Test-Path smoke-out/smoke.mp4)) { throw "no motion loop" }
 
   windows-winget:
     # winget is not on every runner image, so this job only reports.

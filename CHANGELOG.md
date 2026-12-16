@@ -4,6 +4,24 @@ All notable changes to this plugin. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.14.0]
+
+One yes in setup installs everything pictures and videos need.
+
+### Added
+
+- One yes in `/setup install` puts in place everything pictures and videos
+  need, for the user only and with no admin rights: Pillow, CairoSVG and
+  resvg in a private Python in the state folder, and ffmpeg through winget on
+  Windows or Homebrew on macOS. On Linux, ffmpeg needs `sudo`, so the check
+  prints the line. Scheduled runs and hooks never install anything.
+- Pictures draw without the Cairo library: the engine uses CairoSVG where
+  Cairo is there and resvg otherwise (`SEALQUILL_RENDERER` picks one).
+- ffmpeg is found right after it is installed, before the terminal picks up
+  the new PATH.
+- Windows CI: the one-yes install runs for real, then a card and a motion
+  loop render on a runner with no Cairo.
+
 ## [0.13.0]
 
 Works on Windows from the first launch, and setup installs Python for you.

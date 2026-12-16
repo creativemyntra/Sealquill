@@ -27,11 +27,27 @@ import re
 
 from PIL import Image, ImageDraw, ImageFont
 
+# Shapes and pictures are drawn by resvg (needs nothing else) or CairoSVG (needs the
+# system Cairo library); words are drawn by Pillow either way.
+try:
+    import resvg_py
+except ImportError:
+    resvg_py = None
 try:
     import cairosvg
-except ImportError:  # pragma: no cover
-    raise SystemExit("CairoSVG is missing. Install the image libraries once with: "
-                     "$PY -m pip install cairosvg pillow")
+except (ImportError, OSError):  # OSError: CairoSVG is there but the Cairo library isn't
+    cairosvg = None
+if resvg_py is None and cairosvg is None:  # pragma: no cover
+    raise SystemExit("Sealquill can't draw pictures yet. Run /setup install and say yes: it installs the "
+                     "drawing libraries into your state folder, nothing system-wide.")
+
+
+def svg_to_png(doc: str) -> bytes:
+    """PNG bytes for an SVG document. SEALQUILL_RENDERER=cairo or resvg picks one when both are there."""
+    want = os.environ.get("SEALQUILL_RENDERER", "")
+    if cairosvg is not None and (want != "resvg" or resvg_py is None):
+        return cairosvg.svg2png(bytestring=doc.encode("utf-8"))
+    return bytes(resvg_py.svg_to_bytes(svg_string=doc, skip_system_fonts=True))
 
 import pathlib
 
@@ -307,7 +323,7 @@ class Page:
         doc = (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
                f'width="{self.w * S}" height="{self.h * S}" '
                f'viewBox="0 0 {self.w} {self.h}"><rect width="100%" height="100%" fill="{self.bg}"/>{body}</svg>')
-        png = cairosvg.svg2png(bytestring=doc.encode("utf-8"))
+        png = svg_to_png(doc)
         img = Image.open(io.BytesIO(png)).convert("RGB")
         d = ImageDraw.Draw(img)
         for op in ([] if backdrop_only else self.text_ops):
