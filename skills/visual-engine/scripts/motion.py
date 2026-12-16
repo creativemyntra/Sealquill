@@ -72,16 +72,30 @@ def limits(path=None):
     return data
 
 
+def _where(name):
+    """On PATH, or where /setup install puts it (winget links on Windows, Homebrew on macOS)."""
+    found = shutil.which(name)
+    if found:
+        return found
+    try:
+        import core_path  # noqa: E402
+        sys.path.insert(0, str(core_path.scripts_dir()))
+        import tools_env  # noqa: E402
+        return tools_env.ffmpeg_path(name)
+    except ImportError:
+        return None
+
+
 def ffmpeg_path():
-    return shutil.which("ffmpeg")
+    return _where("ffmpeg")
 
 
 def ffprobe_path():
-    return shutil.which("ffprobe")
+    return _where("ffprobe")
 
 
-INSTALL_HINT = ("Install ffmpeg to get motion loops (macOS: brew install ffmpeg; Debian or Ubuntu: "
-                "sudo apt install ffmpeg; Windows: winget install ffmpeg). Still images work without it.")
+INSTALL_HINT = ("Run /setup install and say yes to add ffmpeg for motion loops (Windows and macOS install it "
+                "for you; on Linux run: sudo apt install ffmpeg). Still images work without it.")
 
 
 # ---------------------------------------------------------------- timeline

@@ -105,7 +105,7 @@ class AppModesTest(tw.WorkflowTest):
         self.wizard("mode", "lite")
         out = self.wizard("install")
         self.assertIn("Software check for Lite", out.stdout)
-        for row in ("Python 3.9 or newer", "CairoSVG and Pillow", "Cairo library", "ffmpeg", "Kokoro"):
+        for row in ("Python 3.9 or newer", "Pillow and a drawing library", "Cairo library", "ffmpeg", "Kokoro"):
             self.assertIn(row, out.stdout)
 
     def test_install_refuses_in_a_scheduled_run(self):
@@ -115,14 +115,76 @@ class AppModesTest(tw.WorkflowTest):
         self.assertIn("owner's yes", out.stderr)
 
     def test_missing_libraries_point_to_setup_install_and_ask_first(self):
-        with mock.patch.object(tools_env, "missing_here", return_value=["cairosvg", "pillow"]), \
+        with mock.patch.object(tools_env, "missing_here", return_value=["renderer", "pillow"]), \
                 mock.patch.object(tools_env, "venv_python", return_value=None):
             rows = tools_env.check(self.root, "lite")
-        row = next(r for r in rows if r[1].startswith("CairoSVG"))
+        row = next(r for r in rows if r[1].startswith("Pillow"))
         self.assertEqual(row[0], "MISSING")
         self.assertIn("/setup install", row[3])
         ff = next(r for r in rows if r[1].startswith("ffmpeg"))
         self.assertIn(ff[0], ("PASS", "OPTIONAL"))
+
+    def test_resvg_only_where_its_package_runs(self):
+        self.assertEqual(tools_env.pip_libs((3, 9)), ["pillow", "cairosvg"])
+        self.assertEqual(tools_env.pip_libs((3, 13)), ["pillow", "cairosvg", "resvg-py"])
+
+    def test_ffmpeg_installs_for_the_user_on_windows_and_mac_but_not_with_sudo(self):
+        with mock.patch.object(tools_env, "winget_path", return_value="winget.exe"):
+            cmd = tools_env.ffmpeg_installer("windows")
+        self.assertEqual(cmd[:4], ["winget.exe", "install", "--id", "Gyan.FFmpeg"])
+        self.assertIn("--scope", cmd)
+        self.assertEqual(cmd[cmd.index("--scope") + 1], "user")
+        with mock.patch.object(tools_env, "brew_path", return_value="/opt/homebrew/bin/brew"):
+            self.assertEqual(tools_env.ffmpeg_installer("mac"), ["/opt/homebrew/bin/brew", "install", "ffmpeg"])
+        with mock.patch.object(tools_env, "winget_path", return_value=None):
+            self.assertIsNone(tools_env.ffmpeg_installer("windows"))
+        self.assertIsNone(tools_env.ffmpeg_installer("apt"))
+        with mock.patch.object(tools_env, "ffmpeg_path", return_value=None), \
+                mock.patch.object(tools_env, "system_kind", return_value="apt"), \
+                mock.patch.object(tools_env.subprocess, "run") as ran:
+            ok, why = tools_env.install_ffmpeg(stream=lambda *_: None)
+        ran.assert_not_called()
+        self.assertFalse(ok)
+        self.assertIn("sudo apt install ffmpeg", why)
+
+    def test_check_offers_the_one_yes_install_for_ffmpeg_where_it_can(self):
+        with mock.patch.object(tools_env, "ffmpeg_path", return_value=None), \
+                mock.patch.object(tools_env, "system_kind", return_value="windows"), \
+                mock.patch.object(tools_env, "winget_path", return_value="winget.exe"):
+            rows = tools_env.check(self.root, "full")
+        ff = next(r for r in rows if r[1].startswith("ffmpeg"))
+        self.assertEqual(ff[0], "MISSING")
+        self.assertIn("/setup install --yes", ff[3])
+        with mock.patch.object(tools_env, "ffmpeg_path", return_value=None), \
+                mock.patch.object(tools_env, "system_kind", return_value="apt"):
+            rows = tools_env.check(self.root, "full")
+        ff = next(r for r in rows if r[1].startswith("ffmpeg"))
+        self.assertEqual(ff[3], "sudo apt install ffmpeg")
+
+    def test_install_yes_adds_ffmpeg_only_when_motion_or_full_wants_it(self):
+        import setup_wizard
+        args = mock.Mock(yes=True)
+        with mock.patch.dict(os.environ, self.env), \
+                mock.patch.object(tools_env, "picture_python", return_value=sys.executable), \
+                mock.patch.object(tools_env, "install_ffmpeg", return_value=(True, "ffmpeg")) as ff:
+            setup_wizard.save(self.root, lambda p: p.update({"mode": "lite", "motion": {"on": False}}))
+            setup_wizard.cmd_install(self.root, args)
+            ff.assert_not_called()
+            setup_wizard.save(self.root, lambda p: p.update({"motion": {"on": True}}))
+            setup_wizard.cmd_install(self.root, args)
+            ff.assert_called_once()
+
+    def test_engine_draws_with_resvg_when_cairo_is_missing(self):
+        import types
+        sys.path.insert(0, str(SCRIPTS.parent.parent / "visual-engine" / "scripts"))
+        import engine
+        fake = types.SimpleNamespace(svg_to_bytes=lambda **kw: b"PNG:" + kw["svg_string"][:4].encode())
+        with mock.patch.object(engine, "cairosvg", None), mock.patch.object(engine, "resvg_py", fake):
+            self.assertEqual(engine.svg_to_png("<svg/>"), b"PNG:<svg")
+        if engine.cairosvg is not None:
+            with mock.patch.object(engine, "resvg_py", fake), mock.patch.dict(os.environ, {"SEALQUILL_RENDERER": ""}):
+                self.assertTrue(engine.svg_to_png('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>')
+                                .startswith(b"\x89PNG"))
 
     def test_system_lines_are_known_commands(self):
         with mock.patch.object(tools_env, "system_kind", return_value="mac"):
